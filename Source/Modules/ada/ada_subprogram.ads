@@ -79,6 +79,12 @@ is
          freeing_Symbol     : unbounded_String;
          frees_a_Result     : Boolean := False;
 
+         --  Of a function which returns a type of which the compiler is asked: the function of the wrapper which frees
+         --  the copy that it gives of an object (see 'c_Function'). The procedure which imports that one is of the type,
+         --  and the transformer gives it ('give_each_Copy_what_frees_it').
+         --
+         copy_Freer         : unbounded_String;
+
          --  How it gives what it returns, where that is no value: by a reference, or in the object which its last
          --  parameter, 'Result', points to (see 'c_Function').
          --

@@ -603,6 +603,9 @@
 //   asked, and it then has the fragment 'SwigAdaHandleOrObject' written, where it writes a use of its functions.
 //   (Until 2026-12-26 a parameter was the address of an object, and a result the value itself: a handle which one
 //   function returned could not be given to another, and a structure was returned to an Ada which took an address.)
+//   The copy which a result is, of an object, is the caller's to free: 'ada_frees' is the body of the function of the
+//   wrapper which frees one of the type, with the address as '$1', and does nothing with a handle. The module writes
+//   that function for each such type which a function returns, and the specs have a procedure 'free_<type>' for it.
 
 %typemap (ctype)                    SWIGTYPE SWIG_ADA_HANDLE_OR_OBJECT   "void *"
 
@@ -625,6 +628,17 @@
 #else
 %{
   $result = swig_ada_give (&$1, sizeof ($1), SWIG_ADA_IS_AN_OBJECT ($1));
+%}
+#endif
+
+%typemap (ada_frees)                SWIGTYPE SWIG_ADA_HANDLE_OR_OBJECT
+#ifdef __cplusplus
+%{
+  swig_ada_opaque< $1_ltype >::freed ($1);
+%}
+#else
+%{
+  swig_ada_free_copy ($1, SWIG_ADA_IS_AN_OBJECT (*($&1_ltype) $1));
 %}
 #endif
 
@@ -1224,6 +1238,12 @@ struct swig_ada_opaque
   {
     return new T (SWIG_STD_MOVE (value));
   }
+
+  /* That copy is deleted, once Ada has done with it. */
+  static void freed (void *address)
+  {
+    delete static_cast<T *> (address);
+  }
 };
 
 template <typename T>
@@ -1245,6 +1265,11 @@ struct swig_ada_opaque<T, false>
 
     memcpy (&address, &value, sizeof (T));
     return address;
+  }
+
+  /* A handle is no copy: there is nothing to free. */
+  static void freed (void *)
+  {
   }
 };
 #else
@@ -1285,6 +1310,84 @@ SWIGINTERN void *swig_ada_give (const void *returned, size_t size, int is_an_obj
 
   return given;
 }
+
+SWIGINTERN void swig_ada_free_copy (void *given, int is_an_object)
+{
+  if (is_an_object)   free (given);     /* The copy which 'swig_ada_give' made. A handle is no copy. */
+}
+#endif
+%}
+
+/* -----------------------------------------------------------------------------
+ * The checks of the types which the interface file alone declares, where the binding has one by value as an address
+ * and no function of the wrapper stands between Ada and C++ to ask what it is (a fragment, as above, which the Ada
+ * module has written where it writes such a check: 'handle_Checks' of its source generator).
+ * ----------------------------------------------------------------------------- */
+
+%fragment ("SwigAdaHandleChecks", "header") %{
+/* What a pointer to a function takes or returns by value, Ada passes as an address, with no function of this file
+   between the two; and a variable or a member is read as one. Each is right for a handle of the size of an address,
+   and for nothing else: a structure is passed otherwise, and a smaller number is read with what stands after it.
+   The checks ask the compiler, of C++11 or of C11. Defining SWIG_ADA_NO_HANDLE_CHECKS leaves them out. */
+#if !defined (SWIG_ADA_NO_HANDLE_CHECKS)
+#if defined (__cplusplus)
+#if __cplusplus >= 201103L
+#include <type_traits>
+
+template <typename T, typename = void>
+struct swig_ada_is_defined : std::false_type {};     /* Whether the compiler has the definition of a type. */
+
+template <typename T>
+struct swig_ada_is_defined<T, decltype (void (sizeof (T)))> : std::true_type {};
+
+/* What C++ passes and returns as it does an address: a number, an enumeration or a pointer, of the size of one. A
+   type which is not defined is a class, and is none. */
+template <typename T, bool = swig_ada_is_defined<T>::value>
+struct swig_ada_is_passed_as_an_address
+{
+  enum { value = 0 };
+};
+
+template <typename T>
+struct swig_ada_is_passed_as_an_address<T, true>
+{
+  enum { value =    (std::is_integral<T>::value || std::is_enum<T>::value || std::is_pointer<T>::value)
+                 && sizeof (T) == sizeof (void *) };
+};
+
+/* What takes the room of an address, and is no class, union or array. */
+template <typename T, bool = swig_ada_is_defined<T>::value>
+struct swig_ada_is_held_as_an_address
+{
+  enum { value = 0 };
+};
+
+template <typename T>
+struct swig_ada_is_held_as_an_address<T, true>
+{
+  enum { value = std::is_scalar<T>::value && sizeof (T) == sizeof (void *) };
+};
+
+#  define SWIG_ADA_IS_PASSED_AS_AN_ADDRESS(Type)      swig_ada_is_passed_as_an_address< Type >::value
+#  define SWIG_ADA_IS_HELD_AS_AN_ADDRESS(Type)        swig_ada_is_held_as_an_address< Type >::value
+#  define SWIG_ADA_HANDLE_CHECK(Condition, Message)   static_assert (Condition, Message);
+#endif
+#elif defined (__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
+/* GCC and Clang say of what kind a type is: 1 is an integer, 2 a character, 3 an enumeration, 4 a truth value and
+   5 a pointer, and 12 is a structure and 13 a union. Another compiler is asked for the size alone. A type which is
+   not defined has no size, and the compiler says that in place of the message of the check. */
+#  if defined (__GNUC__)
+#    define SWIG_ADA_KIND_OF(Type)                    __builtin_classify_type (*(Type *) 0)
+#    define SWIG_ADA_IS_PASSED_AS_AN_ADDRESS(Type)    (   sizeof (Type) == sizeof (void *)                               \
+                                                       && SWIG_ADA_KIND_OF (Type) >= 1 && SWIG_ADA_KIND_OF (Type) <= 5)
+#    define SWIG_ADA_IS_HELD_AS_AN_ADDRESS(Type)      (   sizeof (Type) == sizeof (void *)                               \
+                                                       && SWIG_ADA_KIND_OF (Type) != 12 && SWIG_ADA_KIND_OF (Type) != 13)
+#  else
+#    define SWIG_ADA_IS_PASSED_AS_AN_ADDRESS(Type)    (sizeof (Type) == sizeof (void *))
+#    define SWIG_ADA_IS_HELD_AS_AN_ADDRESS(Type)      (sizeof (Type) == sizeof (void *))
+#  endif
+#  define SWIG_ADA_HANDLE_CHECK(Condition, Message)   _Static_assert (Condition, Message);
+#endif
 #endif
 %}
 

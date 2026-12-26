@@ -68,7 +68,7 @@ is
    --- Globals
    --
 
-   usage_help_Text : constant array (1 .. 10) of access String
+   usage_help_Text : constant array (1 .. 11) of access String
      := [new String'("Ada Options (available with -ada)"),
          new String'("       -comments       - Give each declaration the comment which its header has for it: one which Doxygen reads, as '-doxygen' does, or else a plain one which stands against it"),
          new String'("       -compiler-macros - Define the macros by which GCC tells what it is (__GNUC__), and those of '-platform-macros'"),
@@ -76,6 +76,7 @@ is
          new String'("       -debug-log      - Write a record of what the module does to 'swig4ada-debug.log'"),
          new String'("       -doxygen        - Give each declaration the comment which its header has for it, where that is one which Doxygen reads ('/** */', '///')"),
          new String'("       -namespace <package> - Make the packages of the module children of <package>, which must exist"),
+         new String'("       -no-check-handles - Leave out of the wrapper the checks that a type which the interface file alone declares is a handle, where no wrapper function asks"),
          new String'("       -no-check-layout - Check the layout of a class, when the wrapper is compiled, only where its record is laid out here"),
          new String'("       -platform-macros - Define the macros by which GCC tells the data of the platform (__SIZEOF_LONG__, __LP64__, __x86_64__, __linux__)"),
          new String'("       -thicken        - Give each subprogram which takes or returns a string of C a form which takes and returns a 'String', in a package body, each constant which is such a string that string of Ada, and each variable and member which holds one a function which reads it as one, and a procedure which sets it where it holds its characters itself")];
@@ -791,6 +792,11 @@ is
                Self.all_layout_Checks := False;
                swig_mark_Arg (Each);
 
+            elsif the_Command = "-no-check-handles"
+            then
+               Self.checks_the_Handles := False;
+               swig_mark_Arg (Each);
+
             elsif the_Command = "-cpp-exceptions"
             then
                Self.passes_cpp_Exceptions := True;
@@ -1311,6 +1317,10 @@ is
    function  why_not_Callable           (Self : access Item;   the_Function : in Node_Pointer) return String;
    function  copies_what_cannot_be      (the_Constructor : in Node_Pointer;   the_Class : in Node_Pointer) return Boolean;
    procedure bind_what_frees_its_Result (Self : access Item;   the_Node : in Node_Pointer;   the_Function : in c_Function.view);
+   procedure bind_what_frees_its_Copy   (Self : access Item;   the_Node : in Node_Pointer;   the_Function : in c_Function.view);     -- (After it.)
+   procedure note_what_no_Wrapper_asks_of (Self : access Item;   the_Type : in SwigType_Pointer;
+                                                                  held_as  : in c_Type.view    := null;
+                                                                  in_Scope : in Symtab_Pointer := null);                               -- (After those.)
    function  c_library_Type             (Self : access Item;   Named : in String;   written_in_a_Class : in Boolean := False) return c_Type.view;     -- (Below, ahead of 'demand_c_Type_for'.)
    function  utf_8_Type                 (Self : access Item;   Named : in String;   written_in_a_Class : in Boolean := False) return c_Type.view;     -- (Beside it.)
    function  library_File_of            (Name : in String) return String;     -- (Beside them.)
@@ -2113,6 +2123,7 @@ is
          new_Variable.cpp_Name := +full_Name;     -- With its namespaces, by which two variables of one name are told apart.
          new_Variable.is_Static        := True;
          new_Variable.may_be_Set       := may_be_Set (the_Node);
+         note_what_no_Wrapper_asks_of (Self, the_swig_Type);     -- Where it is held by value, as an address which nothing asks of.
          new_Variable.Comment_is (Comment_of (Self, the_Node));     -- Where the tool is asked to keep it ('-doxygen').
          new_Variable.is_class_Pointer := is_Pointer;                                         -- TODO: Simplify these 'is_pointer' variables.
          new_Variable.is_Pointer       :=        SwigType_isReference        (the_swig_Type) /= 0
@@ -4431,6 +4442,7 @@ is
          if not Self.adds_to_an_imported_Class
          then
             bind_what_frees_its_Result (Self, the_Node, the_new_Function);     -- Where the function gives a new object, and the interface says how it is freed.
+            bind_what_frees_its_Copy   (Self, the_Node, the_new_Function);     -- Where it returns a type of which the compiler is asked.
          end if;
 
          if         through_its_Wrapper
@@ -4568,6 +4580,7 @@ is
             if not Self.adds_to_an_imported_Class
             then
                bind_what_frees_its_Result (Self, the_Node, the_new_Function);
+               bind_what_frees_its_Copy   (Self, the_Node, the_new_Function);
             end if;
          end;
       end if;
@@ -4729,6 +4742,7 @@ is
             new_Variable.is_Static        := False;
             new_Variable.is_class_Pointer := is_Pointer;
             new_Variable.may_be_Set       := may_be_Set (the_Node);
+            note_what_no_Wrapper_asks_of (Self, swig_Type);     -- Where it is held by value, as an address which nothing asks of.
             new_Variable.Comment_is (Comment_of (Self, the_Node));     -- Where the tool is asked to keep it ('-doxygen').
             new_Variable.is_Private       := check_Attribute (the_Node, "access", "private");
 
@@ -5146,6 +5160,7 @@ is
       begin
          new_Variable.is_Static        := True;
          new_Variable.may_be_Set       := may_be_Set (the_Node);
+         note_what_no_Wrapper_asks_of (Self, the_swig_Type);     -- Where it is held by value, as an address which nothing asks of.
          new_Variable.Comment_is (Comment_of (Self, the_Node));     -- Where the tool is asked to keep it ('-doxygen').
          new_Variable.is_class_Pointer := SwigType_isPointer   (the_swig_Type) /= 0;
          new_Variable.is_Pointer       :=        SwigType_isReference        (the_swig_Type) /= 0
@@ -5912,6 +5927,162 @@ is
 
 
 
+   procedure bind_what_frees_its_Copy (Self : access Item;   the_Node : in Node_Pointer;   the_Function : in c_Function.view)
+   --
+   --  A function which returns by value a type of which the compiler is asked ('is_asked_of_the_Compiler': one which
+   --  an interface file alone declares) gives Ada an address: one which holds a handle itself, or that of a copy of
+   --  the object, on the heap, which the caller then owns. The interface does not define the type, so the tool writes
+   --  no destructor of it, and until 2026-12-27 nothing of the binding freed that copy: one of C was freed by 'free',
+   --  and one of C++ by a function which the interface file added, or was lost.
+   --
+   --  The wrapper is given a function for each such type of a module, which frees a copy of an object and does
+   --  nothing with a handle. Its body is the 'ada_frees' typemap of the type, which the library gives beside those
+   --  that ask ('SWIGTYPE SWIG_ADA_HANDLE_OR_OBJECT' of 'ada.swg'): the typemap of the result says that the compiler
+   --  is asked ('handle'), and nothing of the type is read here. The function of the model is told of it
+   --  ('copy_Freer'), and the transformer gives the type its procedure, 'free_<type>', once the names of the module
+   --  are known and only where a function which returns the type is bound ('give_each_Copy_what_frees_it'). The place
+   --  of the function is noted, as that of a wrapper function is: where no function which returns the type comes to be
+   --  bound, nothing names it, and it is taken out again ('leave_out_the_unused_wrapper_Functions' of 'top'), as it
+   --  names a type which the wrapper may then have no name for.
+   --
+   is
+      use type c_Function.view;
+      use type c_Type.view;
+      use type swig_Module.swig_Module_view;
+
+      function less_its_Margins (the_Text : in String) return String
+      --
+      --  The code of a typemap less the blanks and the line ends which stand around it.
+      --
+      is
+         First : Natural := the_Text'First;
+         Last  : Natural := the_Text'Last;
+      begin
+         while First <= Last and then the_Text (First) in ' ' | ASCII.HT | ASCII.LF | ASCII.CR
+         loop
+            First := First + 1;
+         end loop;
+
+         while Last >= First and then the_Text (Last) in ' ' | ASCII.HT | ASCII.LF | ASCII.CR
+         loop
+            Last := Last - 1;
+         end loop;
+
+         return the_Text (First .. Last);
+      end less_its_Margins;
+
+   begin
+      if        the_Function = null
+        or else the_Function.return_Type = null
+        or else Attribute (the_Node, "tmap:out:handle") /= "asked"     -- The typemap of the result says that the compiler is asked.
+      then
+         return;
+      end if;
+
+      declare
+         the_Module : constant unbounded_String := (if Self.current_Module = null then +"" else Self.current_Module.Name);
+         Key        : constant unbounded_String := the_Module & " " & the_Function.return_Type.Name;
+         Sought     :          String_Pointer   with Unreferenced;
+      begin
+         if Self.copies_Freed.contains (Key)     -- Another function of the module which returns the type.
+         then
+            the_Function.copy_Freer := Self.copies_Freed.Element (Key);
+            return;
+         end if;
+
+         set_Attribute (doh_Node (the_Node), "tmap:ada_frees", "");
+         Sought := Swig_typemap_lookup (const_String (-"ada_frees"), the_Node, const_String (-"object"), null);
+
+         declare
+            the_Code : constant String := less_its_Margins (Attribute (the_Node, "tmap:ada_frees"));
+         begin
+            if the_Code = ""
+            then
+               return;
+            end if;
+
+            declare
+               the_Symbol : constant unbounded_String := wrapper_Symbol (Self,   "ada_free_" & to_String (the_Module)
+                                                                               & "_"         & to_String (the_Function.return_Type.Name));
+               First      : constant Natural          := Natural (DohLen (DOH_Pointer (Self.f_Ada)));
+            begin
+               print_to (DOH_Pointer (Self.f_Ada),   (if Self.in_cpp_Mode then "extern ""C"" " else "")
+                                                   & "void " & to_String (the_Symbol) & " (void *object)" & NL
+                                                   & "{"                                                 & NL
+                                                   & "  " & the_Code                                     & NL
+                                                   & "}"                                                 & NL & NL);
+
+               if not Self.only_the_Model
+               then
+                  Self.wrapper_Functions.append (a_wrapper_Function' (Symbol  => the_Symbol,
+                                                                      Section => of_Ada,
+                                                                      First   => First,
+                                                                      Last    => Natural (DohLen (DOH_Pointer (Self.f_Ada)))));
+               end if;
+
+               Self.copies_Freed.insert (Key, the_Symbol);
+               the_Function.copy_Freer := the_Symbol;
+            end;
+         end;
+      end;
+   end bind_what_frees_its_Copy;
+
+
+
+   procedure note_what_no_Wrapper_asks_of (Self : access Item;   the_Type : in SwigType_Pointer;
+                                                                  held_as  : in c_Type.view    := null;
+                                                                  in_Scope : in Symtab_Pointer := null)
+   --
+   --  Notes of a type which a pointer to a function takes or returns by value, or which a variable or a member is of
+   --  (as it is, or an array of them), that it is one of which the compiler is asked ('is_asked_of_the_Compiler'),
+   --  where it is. The binding has it as an address there, with no function of the wrapper between Ada and C++ to
+   --  ask what it is: the parameter and the result of the access type are that address, which C++ gives and takes as
+   --  the value itself, and the variable is read as one. That is right for a handle of the size of an address, a
+   --  pointer or a number, and for nothing else: a structure is passed otherwise, and a smaller number is read with
+   --  what stands after it.
+   --
+   --  The type is told the name by which the wrapper names it ('asked_Name'), and the source generator has the
+   --  wrapper hold each such use which the specs come to declare against the compiler ('handle_Checks'), so that a
+   --  binding which would be wrong does not build. (Until 2026-12-27 nothing held it.) 'held_as' is the type of the
+   --  model, where the caller has it; it is sought by its name else.
+   --
+   is
+      use type C.int;
+      use type c_Type.view;
+      use type SwigType_Pointer;
+
+      the_Element : constant SwigType_Pointer := (if the_Type = null then null
+                                                                     else SwigType_strip_qualifiers (without_its_Dimensions (the_Type)));
+   begin
+      if        the_Element = null
+        or else not is_asked_of_the_Compiler (Self, the_Element, in_Scope)
+      then
+         return;
+      end if;
+
+      declare
+         Plain     : constant unbounded_String := +without_leading_Qualifiers (+doh_Item (the_Element));
+         Resolved  : constant unbounded_String := +doh_Item (SwigType_typedef_resolve_all (the_Element));
+         the_Model : constant c_Type.view      := (if    held_as /= null                                  then held_as
+                                                   elsif Self.swig_type_Map_of_c_type.contains (Plain)    then Self.swig_type_Map_of_c_type.Element (Plain)
+                                                   elsif Self.swig_type_Map_of_c_type.contains (Resolved) then Self.swig_type_Map_of_c_type.Element (Resolved)
+                                                   else  null);
+         Qualified : constant SwigType_Pointer := Swig_symbol_type_qualify (the_Element, in_Scope);
+         the_Name  : constant String           := +doh_Item (SwigType_str (Qualified, null));
+      begin
+         if        the_Model = null
+           or else the_Model.asked_Name /= ""     -- It is noted already.
+         then
+            return;
+         end if;
+
+         the_Model.asked_Name_is (+(if Self.in_cpp_Mode then from_the_global_Scope (the_Name) else the_Name));
+         Self.asked_with_no_Wrapper.append (the_Model);
+      end;
+   end note_what_no_Wrapper_asks_of;
+
+
+
    function member_Variable (Self : access Item;   the_Node : in Node_Pointer;   the_Name : in String;
                                                    in_Scope : in Node_Pointer     := null;
                                                    as_Type  : in SwigType_Pointer := null) return c_Variable.view
@@ -6016,6 +6187,7 @@ is
 
       new_Variable.is_class_Pointer := SwigType_isPointer (the_swig_Type) /= 0;
       new_Variable.may_be_Set       := may_be_Set (the_Node);
+      note_what_no_Wrapper_asks_of (Self, the_swig_Type);     -- Where it is held by value, as an address which nothing asks of.
       new_Variable.Comment_is (Comment_of (Self, the_Node));     -- Where the tool is asked to keep it ('-doxygen').
       new_Variable.is_Private       := check_Attribute (the_Node, "access", "private");
 
@@ -14348,6 +14520,7 @@ is
 
       the_ada_subProgram.gives_a_new_Object := the_c_Function.gives_a_new_Object;
       the_ada_subProgram.freeing_Symbol     := the_c_Function.freeing_Symbol;
+      the_ada_subProgram.copy_Freer         := the_c_Function.copy_Freer;
       the_ada_subProgram.frees_a_Result     := the_c_Function.frees_a_Result;
 
       the_ada_subProgram.returns_a_Reference           := the_c_Function.returns_a_Reference;
@@ -14780,6 +14953,11 @@ is
                            new_Parameter.may_change_its_Object   :=          refers_to_a_Variable
                                                                     and then Attribute (the_Parameter, "tmap:in:byvalue") = "";
                            new_Parameter.is_of_a_standard_Array  := of_a_standard_Array;
+
+                           if not through_the_Wrapper
+                           then   -- Nothing of the wrapper asks the compiler what a pointer to a function takes.
+                              note_what_no_Wrapper_asks_of (Self, param_swigType, held_as => new_Parameter.my_Type);
+                           end if;
 
                            --  The default argument of a function which has one form alone, of all its arguments (as in C,
                            --  or with 'compactdefaultargs'), for which the core marks the parameters ('compactdefargs'),

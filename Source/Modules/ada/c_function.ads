@@ -86,6 +86,12 @@ is
          freeing_Symbol     : unbounded_String;
          frees_a_Result     : Boolean := False;
 
+         --  Of a function which returns by value a type of which the compiler is asked ('is_asked_of_the_Compiler' of
+         --  the module body), and so gives Ada the address of a copy where the type is an object: the function of the
+         --  wrapper which frees that copy, and does nothing with a handle (see 'bind_what_frees_its_Copy').
+         --
+         copy_Freer         : unbounded_String;
+
          --  How it gives what it returns, where that is no value: by a reference, to an object which the function or
          --  its class still holds; or in an object of the caller, which its last parameter, 'Result', points to (a class
          --  which C++ constructs, returned by value: see 'new_c_Function').

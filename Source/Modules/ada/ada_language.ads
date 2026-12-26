@@ -429,6 +429,9 @@ private
          given_a_Passing      : namespace_Sets.Set;         -- The types which the module has given the typemap that moves an object which is passed by value, or asks.
          results_Freed        : keyword_Maps.Map;           -- The functions, each by its class, name and type of result, for which a procedure that frees a result is bound,
                                                             -- with the function of the wrapper which that procedure imports.
+         copies_Freed         : keyword_Maps.Map;           -- The types of which the compiler is asked and which a function returns, each by its module and its name, with
+                                                            -- the function of the wrapper which frees a copy of one ('bind_what_frees_its_Copy').
+         asked_with_no_Wrapper : c_Type.Vector;             -- The types which the binding has by value as an address with nothing to ask what each is ('asked_Name' of 'c_Type').
 
          a_Namespaces      : namespace_sets.Set;                 -- TODO: Make a hashed set, as length ordering is no longer important.
 
@@ -500,6 +503,7 @@ private
          following_a_using_Declaration : Boolean := False;          -- The functions of a 'using' declaration of the current class are being handed on.
          uses_std_Strings  : Boolean := False;                      -- A spec of the module needs 'swig.std_Strings', whose functions the wrapper must then hold.
          all_layout_Checks : Boolean := True;                       -- Check the layout of every class in the wrapper file (unless '-no-check-layout').
+         checks_the_Handles : Boolean := True;                      -- Check in the wrapper file that a type which no wrapper function asks of is a handle (unless '-no-check-handles').
          passes_cpp_Exceptions : Boolean := False;                  -- A C++ exception leaves the wrapper, for Ada to handle ('-cpp-exceptions').
          gives_String_Forms    : Boolean := False;                  -- A subprogram which takes or returns a string of C has a form which takes and returns a 'String', and a constant which is one has it as a string of Ada ('-thicken').
          keeps_Comments        : Boolean := False;                  -- A declaration of a spec has the comment which the header or the interface file has for it: one of Doxygen ('-doxygen'), or a plain one too ('-comments').

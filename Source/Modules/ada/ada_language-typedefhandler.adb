@@ -662,6 +662,8 @@ begin
                                                                          accessed_Function => new_c_Function);
                new_c_Function.Parameters := Self.to_c_Parameters (function_Parameters);
 
+               note_what_no_Wrapper_asks_of (Self, SwigType_Pointer (the_return_Type), held_as => new_c_Function.return_Type);
+
                name_as_Chosen (new_c_function_Pointer);
                Self.register (new_c_function_Pointer, its_swig_Type);
                Self.prior_c_Declaration  := new_c_function_Pointer.all'Access;
@@ -695,6 +697,9 @@ begin
                dlog ("function_return_Type: '" & function_return_Type & "'");
 
                new_c_Function.Parameters := Self.to_c_Parameters (function_Parameters);
+
+               note_what_no_Wrapper_asks_of (Self, SwigType_Pointer (the_return_Type), held_as => new_c_Function.return_Type);
+
                new_c_Typdef_function     := c_type.new_typedef_Function (Namespace      => Self.current_c_Namespace,
                                                                          Name           => the_type_Name,
                                                                          typed_Function => new_c_Function);

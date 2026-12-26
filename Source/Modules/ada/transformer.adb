@@ -15,6 +15,7 @@ with
      doh_Support,
 
      GMP.discrete,
+     ada_Parameter,
      ada_Variable,
      c_Declarable,
      c_Function,
@@ -3428,6 +3429,86 @@ is
             next (Cursor);
          end loop;
       end add_ada_subProgram_for_each_c_Function;
+
+
+      --  A function which returns by value a type of which the compiler is asked (one which an interface file alone
+      --  declares) gives Ada an address: one which holds a handle itself, or that of a copy of the object, on the heap,
+      --  which the caller then owns. Each such type which a function of the module returns is given a procedure which
+      --  frees that copy, in the binding package: 'free_<type>', which imports the function of the wrapper that the
+      --  handler wrote for the type ('copy_Freer' of the function, from 'bind_what_frees_its_Copy' of the module body),
+      --  and which does nothing with a handle. It is given here, once every function of the module is made: so it is
+      --  given only where a function which returns the type is bound, and no name of the interface gives way to one
+      --  which the tool invents. Where the name is taken (a library may have a 'free_<type>' of its own), the procedure
+      --  is prefixed ('the_free_<type>'), and numbered where that is taken too. (Until 2026-12-27 nothing of the
+      --  binding freed such a copy.)
+      --
+      give_each_Copy_what_frees_it :
+      declare
+         Given : name_Sets.Set;     -- The functions of the wrapper which have their procedure.
+
+         function is_Taken (Name : in unbounded_String) return Boolean
+         is (        Result.Package_binding.declares_a_Type       (to_String (Name))
+             or else has_a_child_Package                          (Result.Package_binding, Name)
+             or else Result.Package_binding.declares_a_Variable   (to_String (Name))
+             or else Result.Package_binding.declares_a_Literal    (to_String (Name), as_a_Constant => True)
+             or else not Result.Package_binding.Subprograms_named (to_String (Name)).is_Empty
+             or else Result.Package_binding.hides_a_Package       (to_String (Name)));
+
+         procedure give_what_frees_the_Copy (of_the_Function : in ada_subProgram.view)
+         is
+            the_Symbol : constant String := to_String (of_the_Function.copy_Freer);
+         begin
+            if        the_Symbol = ""
+              or else Given.contains (the_Symbol)
+            then
+               return;
+            end if;
+
+            Given.insert (the_Symbol);
+
+            declare
+               Plain     : constant String              := "free_" & to_String (of_the_Function.return_Type.Name);
+               the_Name  :          unbounded_String    := +Plain;
+               Count     :          Positive            := 1;
+               the_Freer :          ada_subProgram.view;
+            begin
+               if is_Taken (the_Name)
+               then
+                  the_Name := +("the_" & Plain);
+
+                  while is_Taken (the_Name)
+                  loop
+                     Count    := Count + 1;
+                     the_Name := +("the_" & Plain & "_" & ada.Strings.fixed.Trim (Count'Image, ada.Strings.Left));
+                  end loop;
+               end if;
+
+               the_Freer := ada_subProgram.new_ada_subProgram (the_Name,
+                                                               c_type_Map_of_ada_type.Element (fetch_c_Type (+"void")));
+
+               the_Freer.Parameters.append (ada_Parameter.new_ada_Parameter (+"Copy", of_the_Function.return_Type));
+               the_Freer.link_Symbol    := of_the_Function.copy_Freer;
+               the_Freer.is_in_Wrapper  := True;
+               the_Freer.frees_a_Result := True;
+
+               Result.Package_binding.add (the_Freer);
+            end;
+         end give_what_frees_the_Copy;
+
+      begin
+         for Each of Result.Package_binding.Subprograms     -- A copy of them, so the package may be added to.
+         loop
+            give_what_frees_the_Copy (of_the_Function => Each);
+         end loop;
+
+         for each_Package of Result.new_Packages
+         loop
+            for Each of each_Package.Subprograms
+            loop
+               give_what_frees_the_Copy (of_the_Function => Each);
+            end loop;
+         end loop;
+      end give_each_Copy_what_frees_it;
 
 
       --  An enumeration which C++ gives no literal ('enum class align_val_t : std::size_t;', which declares the type alone) is

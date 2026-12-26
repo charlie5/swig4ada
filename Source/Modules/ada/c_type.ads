@@ -233,6 +233,14 @@ is
    --  A typedef of an instance of a template of which the interface makes none, or of a type within one, is no such
    --  type ('unshown_Template', below): the tool knows it for what it is, and what takes or returns one is not bound.
 
+   procedure asked_Name_is               (Self : access Item;   Now : in unbounded_String);
+   function  asked_Name                  (Self : access Item) return unbounded_String;
+   --
+   --  The name by which the wrapper names the type, where the type is such a one and the binding has it by value with
+   --  no function of the wrapper to ask what it is: in what a pointer to a function takes or returns, in a variable
+   --  or in a member. There the binding is right for a handle of the size of an address alone, which the wrapper has
+   --  the compiler hold ('handle_Checks' of the source generator). Null of any other type.
+
    type an_unshown_Template is (None, Instance, Type_of_an_Instance);
 
    procedure unshown_Template_is         (Self : access Item;   Now : in an_unshown_Template);
@@ -730,6 +738,7 @@ private
          array_Form        :        c_Type.view;
          pointer_Form      :        c_Type.view;
          unshown_Template  :        an_unshown_Template := None;
+         asked_Name        :        unbounded_String;                      -- See the function.
          is_a_Class_to_the_Compiler : Boolean := False;      -- Of a class which is declared and not defined (see the function).
          is_defined_Constant :      Boolean    := False;
          alignment_is_not_Known :   Boolean    := False;     -- A typedef states one which is not worked out.

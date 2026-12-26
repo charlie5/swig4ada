@@ -1706,6 +1706,21 @@ begin
       end if;
    end;
 
+   --  The checks of the types which the binding has by value as an address, with nothing to ask what each is (see
+   --  'handle_Checks' of the source generator). What they ask the compiler by is a fragment of the library. They are
+   --  left out with '-no-check-handles', for a binding whose program reaches each such object by its address alone.
+   --
+   declare
+      the_Checks : constant String := (if Self.checks_the_Handles then ada_Language.source_Generator.handle_Checks (Self)
+                                                                  else "");
+   begin
+      if the_Checks /= ""
+      then
+         Swig_fragment_emit (to_Doh ("SwigAdaHandleChecks"));
+         print_to (DOH_Pointer (Self.f_Ada), the_Checks);
+      end if;
+   end;
+
    --  The functions which make an object of a class whose layout is not known, and which C++ alone makes (see
    --  'make_the_unsized_Classes_opaque' of the source generator).
    --

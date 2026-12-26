@@ -82,6 +82,9 @@ is
             new_c_Function            := c_function.new_c_Function   (to_unbounded_String ("anonymous"),
                                                                       Self.demand_c_Type_for (doh_swigType (as_passed_with_no_Wrapper (Self'Access, SwigType_Pointer (function_return_Type)))));
             new_c_Function.Parameters := Self.to_c_Parameters        (function_Parameters);
+
+            note_what_no_Wrapper_asks_of (Self'Access, SwigType_Pointer (function_return_Type), held_as => new_c_Function.return_Type);
+
             new_c_function_Pointer    := c_type.new_function_Pointer (Namespace         =>  Self.current_c_Namespace,
                                                                       Name              => +the_doh_swigType,
                                                                       accessed_Function =>  new_c_Function);

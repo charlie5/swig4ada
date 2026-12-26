@@ -50,6 +50,7 @@ is
                                             defining_Module        => <>,
                                             array_Form             => null,
                                             unshown_Template       => None,
+                                            asked_Name             => <>,
                                             is_a_Class_to_the_Compiler => False,
                                             is_defined_Constant    => False,
                                             alignment_is_not_Known => False,
@@ -86,6 +87,7 @@ is
                                             defining_Module        => <>,
                                             array_Form             => null,
                                             unshown_Template       => None,
+                                            asked_Name             => <>,
                                             is_a_Class_to_the_Compiler => False,
                                             is_defined_Constant    => False,
                                             alignment_is_not_Known => False,
@@ -510,6 +512,22 @@ is
              and then not the_Base.my.is_a_Class_to_the_Compiler
              and then the_Base.my.unshown_Template = None;
    end may_be_a_Handle;
+
+
+
+   procedure asked_Name_is (Self : access Item;   Now : in unbounded_String)
+   is
+   begin
+      Self.my.asked_Name := Now;
+   end asked_Name_is;
+
+
+
+   function asked_Name (Self : access Item) return unbounded_String
+   is
+   begin
+      return Self.my.asked_Name;
+   end asked_Name;
 
 
 

@@ -9383,6 +9383,210 @@ is
 
 
 
+   function handle_Checks (Self : access ada_Language.item) return String
+   --
+   --  Gives, for the wrapper file, a check of each type which an interface file alone declares, where the specs have
+   --  it by value as an address and no function of the wrapper stands between Ada and C++ to ask the compiler what it
+   --  is ('asked_Name' of 'c_Type', from 'note_what_no_Wrapper_asks_of' of the module body): in what a pointer to a
+   --  function takes or returns, in a variable, and in a member. The binding is right there for a handle of the size
+   --  of an address, a pointer or a number, and for nothing else, so the wrapper has the compiler hold that it is
+   --  one: a binding which would pass a structure as an address, or read a smaller number with what stands after
+   --  it, does not build. (Until 2026-12-27 nothing held it, and such a binding misbehaved when it was run.)
+   --
+   --  A check is written for what the specs of the module declare, and for nothing which was left out: the uses are
+   --  sought in the Ada model. The checks are left out of a compilation which defines 'SWIG_ADA_NO_HANDLE_CHECKS'.
+   --
+   is
+      the_Checks : unbounded_String;
+      the_Asked  : ada_Type.Vector;                  -- The types of Ada of those types of which nothing asks,
+      the_Names  : name_Lists.Vector;                -- and the name by which the wrapper names each.
+      is_Named   : Name_Sets.Set;                    -- The types which have their typedef, each by its place among those.
+      is_Written : Name_Sets.Set;                    -- The checks which are written.
+
+
+      function Place_of (the_Type : in ada_Type.view) return Natural
+      is
+      begin
+         for Each in 1 .. Natural (the_Asked.Length)
+         loop
+            if the_Asked.Element (Each) = the_Type
+            then
+               return Each;
+            end if;
+         end loop;
+
+         return 0;
+      end Place_of;
+
+
+      function held_by (the_Type : in ada_Type.view) return ada_Type.view     -- What an array holds, or the type itself.
+      is (if         the_Type /= null
+            and then the_Type.all in ada_Type.composite.an_array.item'Class
+          then held_by (ada_Type.composite.an_array.view (the_Type).element_Type)
+          else the_Type);
+
+
+      procedure check (the_Type : in ada_Type.view;   the_Macro : in String;   the_Fault : in String)
+      --
+      --  Writes the check of a type which is one of those, with what the binding does with it there.
+      --
+      is
+         Place : constant Natural := Place_of (the_Type);
+      begin
+         if Place = 0
+         then
+            return;
+         end if;
+
+         declare
+            the_Number : constant String := ada.Strings.fixed.Trim (Natural'Image (Place), ada.Strings.Left);
+            the_Name   : constant String := the_Names.Element (Place);
+            Shown      : constant String := (if         the_Name'Length > 2
+                                               and then the_Name (the_Name'First .. the_Name'First + 1) = "::"
+                                             then the_Name (the_Name'First + 2 .. the_Name'Last)
+                                             else the_Name);
+            the_Check  : constant String :=   "SWIG_ADA_HANDLE_CHECK (" & the_Macro & " (swig_ada_asked_" & the_Number & "), "
+                                            & """swig4ada: '" & Shown & "' is " & the_Fault
+                                            & ", and is no handle of that size: show the tool the definition of the type."")" & NL;
+         begin
+            if is_Written.contains (the_Check)
+            then
+               return;
+            end if;
+
+            if not is_Named.contains (the_Number)
+            then
+               is_Named.insert (the_Number);
+               append (the_Checks, "typedef " & the_Name & " swig_ada_asked_" & the_Number & ";" & NL);
+            end if;
+
+            is_Written.insert (the_Check);
+            append (the_Checks, the_Check);
+         end;
+      end check;
+
+
+      procedure check_what_is_passed (by_the_Pointer : in ada_Type.view)
+      is
+         the_Function : constant ada_subProgram.view := ada_Type.elementary.an_access.to_subProgram.view (by_the_Pointer).accessed_subProgram;
+         the_Fault    : constant String              :=   "passed as an address by the pointer to a function '"
+                                                        & to_String (by_the_Pointer.qualified_Name) & "'";
+      begin
+         check (the_Function.return_Type, "SWIG_ADA_IS_PASSED_AS_AN_ADDRESS", the_Fault);
+
+         for Each of the_Function.Parameters
+         loop
+            check (Each.my_Type, "SWIG_ADA_IS_PASSED_AS_AN_ADDRESS", the_Fault);
+         end loop;
+      end check_what_is_passed;
+
+
+      procedure check_what_is_held (by_the_Variable : access ada_Variable.item'Class;   of_the_Package : in ada_Package.view)
+      is
+      begin
+         check (held_by (by_the_Variable.my_Type),
+                "SWIG_ADA_IS_HELD_AS_AN_ADDRESS",
+                  "read as an address in '" & to_String (of_the_Package.qualified_Name) & "."
+                & to_String (by_the_Variable.Name) & "'");
+      end check_what_is_held;
+
+
+      procedure check_the_Declarations (of_the_Package : in ada_Package.view)
+      is
+      begin
+         if of_the_Package = null
+         then
+            return;
+         end if;
+
+         for Each of of_the_Package.Types
+         loop
+            if Each.all in ada_Type.elementary.an_access.to_subProgram.item'Class
+            then
+               check_what_is_passed (by_the_Pointer => Each);
+            end if;
+         end loop;
+
+         for Each of of_the_Package.Variables
+         loop
+            check_what_is_held (Each, of_the_Package);
+         end loop;
+
+         --  A member: a component of a record which Ada lays out, and what a function reaches by a pointer, of a class
+         --  which C++ alone makes (as a class with a member of such a type is, whose size is not known).
+         --
+         if         of_the_Package.cpp_class_Type /= null
+           and then not of_the_Package.cpp_class_Type.is_Opaque
+         then
+            for Each in 1 .. of_the_Package.cpp_class_Type.component_Count
+            loop
+               if not of_the_Package.cpp_class_Type.Components (Each).is_Private
+               then
+                  check_what_is_held (of_the_Package.cpp_class_Type.Components (Each), of_the_Package);
+               end if;
+            end loop;
+         end if;
+
+         for Each of of_the_Package.Subprograms
+         loop
+            if Each.reached_Member /= null
+            then
+               check_what_is_held (Each.reached_Member, of_the_Package);
+            end if;
+         end loop;
+      end check_the_Declarations;
+
+   begin
+      --  The types of Ada of those of which nothing asks, where each is still one which may be a handle: a class which
+      --  the interface came to define after what noted it is a record now, which Ada passes and holds as C++ does.
+      --
+      for Each of Self.asked_with_no_Wrapper
+      loop
+         if         Each.may_be_a_Handle
+           and then Self.c_type_Map_of_ada_type.contains (Each)
+         then
+            the_Asked.append (Self.c_type_Map_of_ada_type.Element (Each));
+            the_Names.append (to_String (Each.asked_Name));
+         end if;
+      end loop;
+
+      if the_Asked.is_Empty
+      then
+         return "";
+      end if;
+
+      check_the_Declarations (Self.Module_top.Ada.Package_top);
+      check_the_Declarations (Self.Module_top.Ada.Package_binding);
+      check_the_Declarations (Self.Module_top.Ada.Package_pointers);
+      check_the_Declarations (Self.Module_top.Ada.Package_pointer_pointers);
+
+      for Each of Self.Module_top.Ada.new_Packages
+      loop
+         check_the_Declarations (Each);
+      end loop;
+
+      if the_Checks = ""
+      then
+         return "";
+      end if;
+
+      return (
+                     NL
+                   & "/* The types which the interface file alone declares, where the binding has one by value as an address and" & NL
+                   & "   no function of the wrapper asks the compiler what it is: in what a pointer to a function takes or returns," & NL
+                   & "   in a variable and in a member. A check which fails means that the type is no handle of the size of an" & NL
+                   & "   address (a pointer, or a number of that size), and that the binding would pass or read it wrongly: show the" & NL
+                   & "   tool the definition of the type. Defining SWIG_ADA_NO_HANDLE_CHECKS leaves the checks out. */" & NL
+                   & NL
+                   & "#if defined (SWIG_ADA_HANDLE_CHECK)" & NL
+                   & NL
+                   & to_String (the_Checks)
+                   & NL
+                   & "#endif" & NL);
+   end handle_Checks;
+
+
+
    function class_Names (Self : access ada_Language.item) return String
    --
    --  Gives, for each class of the module which C++ can name, a line with the package of its record, a tab, and the

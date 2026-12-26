@@ -880,6 +880,7 @@ begin
                   Self.prior_c_Declaration := the_new_Function.all'Access;
 
                   bind_what_frees_its_Result (Self, the_Node, the_new_Function);     -- Where it gives a new object, and the interface says how it is freed.
+                  bind_what_frees_its_Copy   (Self, the_Node, the_new_Function);     -- Where it returns a type of which the compiler is asked.
                end;
             end if;
 
@@ -918,6 +919,7 @@ begin
                   then   -- What the 'get' function makes anew is freed as the interface says ('%attributeval', whose function
                          -- gives a new object of the value which it returns).
                      bind_what_frees_its_Result (Self, the_Node, the_Accessor);
+                     bind_what_frees_its_Copy   (Self, the_Node, the_Accessor);
                   end if;
                end;
             end if;
