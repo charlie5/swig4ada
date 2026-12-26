@@ -3968,6 +3968,21 @@ A component which has the name of one of a parent of the Ada type is given a num
 </p>
 
 <p>
+What no compiler takes does not end the run.
+A member which would hold an object of its own class, as it is written, through a typedef,
+in an array or through a member of another class
+(<tt>struct A { struct A inner; int a; };</tt>), is left out with warning 862, and its
+class is one which C or C++ alone makes, whose other members are reached by functions.
+A class which is defined again (<tt>typedef struct TAG { int a; } First;
+typedef struct TAG { First inner; int b; } Second;</tt>) is bound as it is defined first:
+the later definition is left out with warning 861, and what is declared with it is of the
+first, so <tt>Second</tt> is another name of <tt>First</tt>.
+A header comes to that where a macro which stands between <tt>struct</tt> and the brace of
+each of its structures is defined by a header which SWIG is not shown, and so is the tag of
+them all: show SWIG that header too (<tt>%include</tt>, or <tt>-D</tt>).
+</p>
+
+<p>
 A base class may have a function which takes or returns a pointer to a class that is
 derived from it.
 The package of the base then has only a limited view of that of the derived class, and
@@ -5641,15 +5656,15 @@ they are about, and may be turned off like any other (<tt>-w861</tt>,
 <td>861</td>
 <td><tt>SWIGWARN_ADA_NOT_BOUND</tt></td>
 <td>A declaration is left out of the binding: a type is not known, a value cannot be
-stated in Ada, or an overload cannot be told apart. With <tt>-cpp-exceptions</tt>, a class
-which is thrown is given no exception.</td>
+stated in Ada, an overload cannot be told apart, or a class is defined again. With
+<tt>-cpp-exceptions</tt>, a class which is thrown is given no exception.</td>
 </tr>
 
 <tr>
 <td>862</td>
 <td><tt>SWIGWARN_ADA_LAYOUT</tt></td>
 <td>A record may not have the layout of its class: a base class or a member could not
-be bound, or its size is not known.</td>
+be bound, a member would hold an object of the class itself, or its size is not known.</td>
 </tr>
 
 <tr>
