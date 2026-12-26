@@ -206,3 +206,28 @@ inline int count_of_far     (const Looped_far&   l)   { return l.count + 3; }
 inline int first_of_twice   (const Twice_first&  t)   { return t.a; }
 inline int second_of_twice  (const Twice_second& t)   { return t.a + 1; }
 inline int after_those      ()                        { return 17; }
+
+
+/* An enumeration which is declared and never defined, and names no underlying type, which C++ does not take and GNU C
+   does: a function and a member function which take or return one as it is are left out (861), with their functions
+   of the wrapper, and what stands beside them is bound. One which names its type ('enum class Made;') is whole but
+   for its literals, and what takes it is bound. (Until 2026-12-26 each was bound, and the wrapper did not compile.) */
+
+enum class Made;
+
+#ifdef SWIG
+enum Unmade;
+int      take_unmade (Unmade u);
+Unmade   give_unmade ();
+#endif
+
+struct Maker
+{
+#ifdef SWIG
+  int    put   (Unmade u);
+#endif
+  int    kept  ()                     { return 3; }
+  Made   same  (Made m)               { return m; }
+};
+
+inline int beside_unmade ()           { return 29; }

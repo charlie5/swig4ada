@@ -3272,5 +3272,11 @@ begin
       check (again_after_those = 17,                               "and what follows them is bound");
    end A_Structure_which_is_defined_again;
 
+   --  'fe_level' is declared and never defined: 'fe_set', 'fe_get' and 'fe_set_t' take or return one as it is, and
+   --  'fe_at' points to one. Each is left out, with its function of the wrapper. (Until 2026-12-26 the first three
+   --  were bound, and the wrapper file of this case would not have compiled.)
+   --
+   check (fe_other (2) = 42,     "a function is bound beside those which take or return an enumeration that is declared and never defined");
+
    finish;
 end Tester;

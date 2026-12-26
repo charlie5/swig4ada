@@ -36,7 +36,10 @@ example.h:25: Warning 861: Unable to bind the function 'set_box' of class 'Keepe
 example.h:25: Warning 861: Unable to bind the function 'box' of class 'Keeper', as one of its types is not known.
 example.h:162: Warning 861: Unable to bind the function 'construct' of class 'Sampler', as one of its types is not known.
 example.h:163: Warning 861: Unable to bind the function 'put' of class 'Sampler', as one of its types is not known.
+example.h:227: Warning 861: Unable to bind the function 'put' of class 'Maker', as its type 'Unmade' is an enumeration which is declared and not defined in the interface, so its size is not known.
 example.h:132: Warning 861: Unable to bind the function 'seeded_by', as one of its types is not known.
+example.h:220: Warning 861: Unable to bind the function 'take_unmade', as its type 'Unmade' is an enumeration which is declared and not defined in the interface, so its size is not known.
+example.h:221: Warning 861: Unable to bind the function 'give_unmade', as its type 'Unmade' is an enumeration which is declared and not defined in the interface, so its size is not known.
 example.i:1: Warning 862: The layout of class 'Boxed' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 862: The layout of class 'Holder' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 862: The layout of class 'Owner' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.

@@ -2830,3 +2830,20 @@ static int loop_count_of_far    (struct loop_far*   l)    { return l->count + 3;
 static int again_of_first       (again_first*       t)    { return t->a; }
 static int again_of_second      (again_second_ptr   t)    { return t->a + 1; }
 static int again_after_those    (void)                    { return 17; }
+
+
+/* An enumeration which is declared and never defined ('enum fe_level;', which GNU C takes): the compiler has no
+   size for it, so a function which takes or returns one as it is, or by a typedef of it, is left out (861) with its
+   function of the wrapper, as is one which points to it, and what stands beside them is bound. (Until 2026-12-26
+   the first three were bound, and the wrapper did not compile: it declared an object of the enumeration. Found by
+   'credentials.h' of Samba, whose 'enum smb_signing_setting;' no header defines.) Each is declared alone here, as
+   nothing can define a function of such a parameter. */
+
+enum fe_level;
+typedef enum fe_level fe_level_t;
+
+int                fe_set       (int* held, enum fe_level l);
+enum fe_level      fe_get       (int* held);
+int                fe_set_t     (fe_level_t l);
+int                fe_at        (enum fe_level* l);
+static int         fe_other     (int x)                          { return x + 40; }

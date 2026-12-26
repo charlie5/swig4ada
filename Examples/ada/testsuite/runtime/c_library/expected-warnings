@@ -54,6 +54,7 @@ example.h:1583: Warning 861: Unable to bind the variable 'ek_place', as its type
 example.h:1582: Warning 861: Unable to bind the variable 'ek_row', as it is of an enumeration whose size is not known.
 example.h:1581: Warning 861: Unable to bind the variable 'ek_typed_now', as it is of an enumeration whose size is not known.
 example.h:1580: Warning 861: Unable to bind the variable 'ek_current', as it is of an enumeration whose size is not known.
+example.h:2848: Warning 861: Unable to bind the function 'fe_at', as the type 'fe_level*' of its parameter 'l' leads to an enumeration whose size is not known.
 example.h:1596: Warning 861: Unable to bind the function 'ek_ask', as the type 'p.f(void).ek_opened' of its parameter 'give' leads to an enumeration whose size is not known.
 example.h:1595: Warning 861: Unable to bind the function 'ek_walk', as the type 'ek_step_t' of its parameter 'step' leads to an enumeration whose size is not known.
 example.h:1594: Warning 861: Unable to bind the function 'ek_by_typed', as the type 'ek_pointer_t' of its parameter 'where' leads to an enumeration whose size is not known.
@@ -69,6 +70,9 @@ example.h:2685: Warning 862: The member 'mark' of class 'marked' is of a class w
 example.i:31: Warning 862: The member 'hidden' of class 'Info' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
 example.h:1202: Warning 861: Unable to bind the function 'grid_rows', as its type 'grid_t' is defined constant and has no tag, so the wrapper can declare no object of it which it then gives a value: it is passed by a pointer alone.
 example.h:1216: Warning 861: Unable to bind the function 'step_twice', as its type 'step_t' is defined constant and has no tag, so the wrapper can declare no object of it which it then gives a value: it is passed by a pointer alone.
+example.h:2845: Warning 861: Unable to bind the function 'fe_set', as its type 'fe_level' is an enumeration which is declared and not defined in the interface, so its size is not known.
+example.h:2846: Warning 861: Unable to bind the function 'fe_get', as its type 'fe_level' is an enumeration which is declared and not defined in the interface, so its size is not known.
+example.h:2847: Warning 861: Unable to bind the function 'fe_set_t', as its type 'fe_level_t' is an enumeration which is declared and not defined in the interface, so its size is not known.
 example.i:1: Warning 862: The layout of class 'Al_named' is not known, as its bases and members are not placed by C++ as its record has them: C alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 862: The layout of class 'struct al_named_holder' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 862: The layout of class 'struct packed_open' is not known, as its bases and members are not placed by C++ as its record has them: C alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.

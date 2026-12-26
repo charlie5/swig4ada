@@ -13,6 +13,7 @@ with
      warnings.Looped_far,
      warnings.Twice_first,
      warnings.Twice_second,
+     warnings.Maker,
      interfaces.C,
      Checks;
 
@@ -137,6 +138,22 @@ begin
       check (second_of_twice (the_Second'unchecked_Access) = 10,     "and the name of the later definition is one of the first");
       check (after_those = 17,                                       "and what follows them is bound");
    end A_Structure_which_is_defined_again;
+
+   --  'Unmade' is an enumeration which is declared and never defined, and names no underlying type: 'take_unmade',
+   --  'give_unmade' and 'Maker::put' take or return one, and are left out with their functions of the wrapper. 'Made'
+   --  names its type by being scoped, and is whole but for its literals. (Until 2026-12-26 the three were bound, and
+   --  the wrapper file did not compile.)
+   --
+   beside_an_Enumeration_which_is_never_defined :
+   declare
+      use type Standard.warnings.Made;
+      the_Maker : constant Standard.warnings.Maker.Item := Standard.warnings.Maker.construct;
+   begin
+      check (beside_unmade = 29,                                 "a function is bound beside those which take or return an enumeration that is declared and never defined");
+      check (Standard.warnings.Maker.kept (the_Maker) = 3,       "and a member function beside one which takes it");
+      check (Standard.warnings.Maker.same (the_Maker, Standard.warnings.nil) = Standard.warnings.Made'(Standard.warnings.nil),
+                                                                 "and one which takes and returns an enumeration that is declared with its type");
+   end beside_an_Enumeration_which_is_never_defined;
 
    finish;
 end Tester;
