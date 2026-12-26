@@ -65,6 +65,14 @@ is
    function  get_Attribute (Node : in doh_Node;   Named : in String) return doh_Node;
    function  Attribute     (Node : in doh_Node;   Named : in String) return String;
 
+   function whole_Text      (Self : in doh_Item)                        return String;
+   function whole_Attribute (Node : in doh_Node;   Named : in String)   return String;
+   --
+   --  Every character of a string of the core, by its length: a nul among them is one of them, where 'to_String' and
+   --  'Attribute' give the characters ahead of the first nul, as a string of C is read. The core holds the text of a
+   --  string literal so ('stringval' of '"ab\0cd"' is of five characters), and an array of characters which the
+   --  literal fills has each of them. (2026-12-27; until then such an array was as long as its string up to the nul.)
+
    function check_Attribute (Node : in doh_Node;  Named : in String;
                                                   Value : in String) return Boolean;
 

@@ -1176,7 +1176,12 @@ DOHString *DohNewString(const DOHString_or_char *so) {
   str->str = (char *)DohMalloc(max);
   str->maxsize = max;
   if (s) {
-    strcpy(str->str, s);
+    /* swig4ada: the characters are copied by their number, as the length is taken ('CopyString' and
+     * 'DohString_append' do so). Upstream copies them as a string of C and keeps the length of the whole: of a
+     * string which has a nul among its characters (the text of the literal "ab\0cd", which the scanner hands on
+     * through this) the copy then had what the heap held in the place of what follows the nul. */
+    memcpy(str->str, s, l);
+    str->str[l] = 0;
     str->len = l;
     str->sp = l;
   } else {

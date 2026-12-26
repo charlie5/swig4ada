@@ -12627,6 +12627,10 @@ is
    --  The text which a C string stands for (the core's 'stringval'), written so as to stand between the quotes of an
    --  Ada string literal: a quote is doubled, and a control character is joined in by its position.
    --
+   --  The type of that character is named from 'Standard', as a declaration of the spec may have its name and none
+   --  has that of the package ('#define CHARACTER "c"' ahead of '#define TABBED "a\tb"': until 2026-12-27 the type
+   --  was named alone, the constant hid it, and the spec did not compile).
+   --
    is
       Result : unbounded_String;
    begin
@@ -12637,7 +12641,7 @@ is
             append (Result, """""");
          elsif Each < ' ' or else Each >= Character'Val (127)
          then
-            append (Result, """ & Character'Val (" & ada.Strings.fixed.Trim (Natural'Image (Character'Pos (Each)), ada.Strings.Left) & ") & """);
+            append (Result, """ & standard.Character'Val (" & ada.Strings.fixed.Trim (Natural'Image (Character'Pos (Each)), ada.Strings.Left) & ") & """);
          else
             append (Result, Each);
          end if;

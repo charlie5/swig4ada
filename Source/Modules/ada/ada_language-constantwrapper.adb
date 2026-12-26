@@ -1669,7 +1669,7 @@ begin
             Opening     : constant String           :=   (if Self.in_cpp_Mode then "extern ""C"" { extern " else "")     -- 'extern', as a constant of C++ has no linkage else.
                                                        & "const " & in_the_Wrapper & "* const " & to_String (the_Symbol) & " = ";
             Closing     : constant String           := (if Self.in_cpp_Mode then "; }" else ";");
-            the_Literal : constant String           := the_Prefix & '"' & as_C_literal_Text (Attribute (the_Node, "stringval")) & '"';
+            the_Literal : constant String           := the_Prefix & '"' & as_C_literal_Text (whole_Attribute (the_Node, "stringval")) & '"';     -- A nul among its characters too.
          begin
             if Self.current_Module = Self.Module_top'Access     -- That of a module which is imported is in its own wrapper.
             then

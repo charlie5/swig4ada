@@ -551,7 +551,11 @@ begin
      and then to_String (the_Element.Name) = "char"
      and then Dimensions = 1
    then
-      for Each of String'(Attribute (the_Node, "stringval"))
+      --  Each character of the literal is an element, a nul among them too ('const char two_parts [] = "ab\0cd";' is of
+      --  six): the text is read by its length ('whole_Attribute'). (Until 2026-12-27 it was read as a string of C, and
+      --  the array was as long as its string up to that nul.)
+      --
+      for Each of String'(whole_Attribute (the_Node, "stringval"))
       loop
          add (character_Value (Natural'Image (Character'Pos (Each))));
       end loop;
@@ -577,7 +581,7 @@ begin
       --  'wchar_t' it is one which Ada cannot state, and the array is left out.
       --
       declare
-         the_Text      : constant String              := Attribute (the_Node, "stringval");
+         the_Text      : constant String              := whole_Attribute (the_Node, "stringval");     -- A nul among its characters too.
          is_UTF_16     : constant Boolean             := to_String (the_Element.less_its_Typedefs.Name) = "char16_t";
          the_Positions : constant character_Positions := (if is_UTF_16 then in_UTF_16 (Positions_of (the_Text))
                                                                         else            Positions_of (the_Text));
@@ -627,7 +631,7 @@ begin
    end if;
 
    if string_Element /= ""
-   then   -- The array is a string, and says what string of Ada it is.
+   then   -- The array is a string, and says what string of Ada it is: the characters ahead of its first nul, as C reads it.
       note_the_Text (the_Variable, Attribute (the_Node, "stringval"), the_Element => to_String (string_Element));
    end if;
 

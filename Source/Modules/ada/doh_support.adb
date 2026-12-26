@@ -1,7 +1,8 @@
 with
      DOHs.Binding,
      swig_Core.Binding,
-     ada.Text_IO;
+     ada.Text_IO,
+     system;
 
 
 package body doh_Support
@@ -150,6 +151,47 @@ is
    begin
       return +doh_String (get_Attribute (Node, Named));
    end Attribute;
+
+
+
+   function whole_Text (Self : in doh_Item) return String
+   is
+      use DOHs.Pointers.C_DOH_Pointers;
+      use type C.int,
+               system.Address;
+   begin
+      if Self = null
+      then
+         return "";
+      end if;
+
+      declare
+         Length : constant C.int          := DohLen  (Self);
+         Data   : constant system.Address := DohData (Self);
+      begin
+         if        Length <= 0
+           or else Data = system.null_Address
+         then
+            return "";
+         end if;
+
+         declare
+            the_Text : String (1 .. Natural (Length));
+            pragma Import (Ada, the_Text);
+            for the_Text'Address use Data;
+         begin
+            return the_Text;
+         end;
+      end;
+   end whole_Text;
+
+
+
+   function whole_Attribute (Node : in doh_Node;   Named : in String) return String
+   is
+   begin
+      return whole_Text (doh_String (get_Attribute (Node, Named)));
+   end whole_Attribute;
 
 
 
