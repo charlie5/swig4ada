@@ -1699,7 +1699,9 @@ A typedef of a structure, or of a pointer to one, has a package of its own, whos
 XML_ParserStruct *XML_Parser;</tt> of expat is <tt>expat.XML_Parser.Item</tt>, by which its
 functions are written.
 A pointer to a type which the interface does not show at all (<tt>typedef FILE
-*stream;</tt>, with no declaration of <tt>FILE</tt>) is an address.
+*stream;</tt>, with no declaration of <tt>FILE</tt>) is an address, and so is a typedef of a
+reference to one (<tt>typedef FILE &amp;stream_ref;</tt>): the wrapper asks nothing of
+either, as each is an address whatever it points or refers to.
 A function which takes or returns such a structure itself, and not a pointer to it, is
 left out, with warning 861: its size is not known.
 So is one which returns a class that a header declares and the interface does not define
@@ -1908,7 +1910,14 @@ one: a parameter which is an array of arrays (<tt>void set_identity (float m [4]
 which C takes as <tt>float (*m) [4]</tt>) is <tt>m : in swig.Pointers.float_Pointer</tt>,
 and is given <tt>the_Matrix (0, 0)'Access</tt> of an array of Ada of convention C with
 aliased elements. So is a reference to an array, what a function which gives a row
-returns, and a member which is such a pointer. A pointer to a typedef of an array of no
+returns, and a member which is such a pointer.
+A typedef of a reference to an array (<tt>typedef int (&amp;trio) [3];</tt>, or of an rvalue
+reference to one) is a typedef of that pointer, in a package of its own: <tt>trio.Item</tt>
+is a <tt>swig.pointers.int_Pointer</tt>, and what takes, returns or holds a <tt>trio</tt>,
+a pointer to a function among them, is given and gives the first element of the array.
+One to an array of a type which the interface does not show is an address
+(<tt>swig.void_ptr</tt>), and so is a typedef of a pointer to an array
+(<tt>typedef int (*row) [3];</tt>). A pointer to a typedef of an array of no
 length (<tt>typedef int nums_t [];&nbsp; nums_t *give (void);</tt>) is one too:
 <tt>give</tt> returns a <tt>swig.pointers.int_Pointer</tt>.
 A parameter of C which is an array of variable length, whose length after the first names a
