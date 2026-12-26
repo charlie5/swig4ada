@@ -291,6 +291,16 @@ The options which are particular to Ada are:
 </tr>
 
 <tr>
+<td>-comments</td>
+<td>Write, ahead of each declaration of a spec, the comment which the header has for it: one
+which Doxygen reads, as <tt>-doxygen</tt> writes it, or else a plain one
+(<tt>/* */</tt>, <tt>//</tt>) which stands against the declaration (see
+<a href="#Ada_comments">The comments of a header</a>). It adds lines of comment
+to a binding and changes nothing else of it. By default no comment of a header is
+written.</td>
+</tr>
+
+<tr>
 <td>-cpp-exceptions</td>
 <td>Let a C++ exception leave the wrapper function and reach Ada, and declare an exception
 of Ada in the package of each class which C++ throws (see
@@ -5343,8 +5353,10 @@ the file, as the header of the module does where it includes it.
 
 
 <p>
-With the option <tt>-doxygen</tt>, a declaration of a binding has the comment which its
-header has for it, written ahead of it in its spec:
+A declaration of a binding has the comment which its header has for it, written ahead of it
+in its spec, where one of two options asks for that: <tt>-doxygen</tt>, for the comments
+which Doxygen reads, and <tt>-comments</tt>, for those and for plain comments too.
+With <tt>-doxygen</tt>:
 </p>
 
 <div class="code"><pre>
@@ -5410,12 +5422,134 @@ function add (a : in Interfaces.C.int;
 Those which Doxygen reads: a comment which begins <tt>/**</tt>, <tt>/*!</tt>, <tt>///</tt>
 or <tt>//!</tt> and stands ahead of a declaration, and one which begins <tt>/**&lt;</tt>,
 <tt>/*!&lt;</tt>, <tt>///&lt;</tt> or <tt>//!&lt;</tt> and follows it.
-SWIG's scanner keeps those and passes over every other comment, so a plain one
+With <tt>-doxygen</tt> every other comment is passed over, so a plain one
 (<tt>/* */</tt>, <tt>//</tt>, as that of <tt>kind</tt> above) is in no spec.
 Nor is a comment which documents a file, a page or a group (<tt>@file</tt>,
 <tt>@defgroup</tt>, <tt>@name</tt>), which is of no declaration, nor the line which opens
 or closes a group of members (<tt>@{</tt>, <tt>@}</tt>).
 </p>
+
+<p>
+<b>Plain comments.</b>
+Few headers of C are written for Doxygen.
+With the option <tt>-comments</tt> a plain comment is the comment of a declaration too.
+Nothing in such a comment says what it is of, so its place does:
+</p>
+
+<div class="code"><pre>
+#define Z_OK 0          /* all went well */
+
+// How fast it goes,
+// in knots.
+extern int speed;
+
+int deflate (z_streamp strm, int flush);
+/*
+    Compresses as much as it can, and stops when the input
+  is used up or the output is full.
+*/
+
+/* The functions of a stream. */
+
+int reset (z_streamp strm);
+
+int copy (z_streamp dest,       /* the stream which is written */
+          z_streamp source);    /* the stream which is read */
+</pre></div>
+
+<div class="targetlang"><pre>
+--  all went well
+--
+Z_OK : constant := 0;
+
+--  How fast it goes,
+--  in knots.
+--
+speed : aliased Interfaces.C.int;
+
+--    Compresses as much as it can, and stops when the input
+--  is used up or the output is full.
+--
+function deflate (strm  : in z_streamp;
+                  flush : in Interfaces.C.int) return Interfaces.C.int;
+
+function reset (strm : in z_streamp) return Interfaces.C.int;
+
+--  @param dest the stream which is written
+--  @param source the stream which is read
+--
+function copy (dest   : in z_streamp;
+               source : in z_streamp) return Interfaces.C.int;
+</pre></div>
+
+<ul>
+<li>
+A comment which begins on the line of a declaration, after it, is the comment of that
+declaration: of a constant, a variable, a member, an enumerator, a function.
+One which follows a parameter, or its comma, is the comment of that parameter, and so is
+one after the semicolon of a function which begins on the line of its last parameter, where
+the first parameter is on a line ahead of it (<tt>copy</tt>, above).
+</li>
+<li>
+Comments which begin on the lines directly ahead of a declaration, with no blank line between
+them and it, are its comment.
+Comments on lines one after another are one comment, whether each is a line of two slashes
+or a block.
+</li>
+<li>
+A comment which begins on the line after a declaration, and which a blank line follows, is
+the comment of that declaration, as zlib writes those of its functions.
+Where the next declaration follows it with no blank line, it is the comment of that one.
+</li>
+<li>
+Any other is the comment of no declaration, and is in no spec: one with a blank line on both
+sides, as a heading has (<tt>The functions of a stream</tt>, above), and one which follows
+a closing brace that begins its line or that ends a body of several lines, which names what
+is closed (<tt>};  // class Pet</tt>, <tt>}  // namespace shapes</tt>).
+</li>
+</ul>
+
+<p>
+A line of the preprocessor (<tt>#if</tt>, <tt>#endif</tt>, <tt>#include</tt>) is a blank
+line for this, and a comment after one on its line is gone with it; the comment after a
+<tt>#define</tt> of a constant is that of the constant.
+A declaration which has a comment that Doxygen reads on the same side, ahead of it or after
+it, keeps that one alone, and such a comment parts the plain ones on its two sides; one ahead
+of a declaration and a plain one after it are both written, the second on a line of its own.
+That is so too where the comment which Doxygen reads stands further up, ahead of the
+<tt>namespace n {</tt> or the <tt>extern "C" {</tt> which the declaration is the first
+within: it is the comment of that declaration with <tt>-doxygen</tt>, and the plain one which
+stands against the declaration gives way to it.
+So whatever <tt>-doxygen</tt> writes, <tt>-comments</tt> writes too.
+A block has its text as one which Doxygen reads has, less its edge of asterisks, of one or
+of two (<tt>**</tt>, as SQLite has), and less a line of nothing but a rule
+(<tt>-----</tt>, <tt>=====</tt>, <tt>*****</tt>) which begins or ends it.
+</p>
+
+<p>
+<b>What is never written.</b>
+With either option:
+</p>
+
+<ul>
+<li>
+A notice of copyright or of a licence which leads its file: a comment ahead of the first
+declaration of a file, of either kind, which has one of the words <i>copyright</i>,
+<i>licence</i>, <i>license</i>, <i>licensing</i>, <i>all rights reserved</i> or
+<i>public domain</i>, in capitals or not, is the comment of no declaration, also where no
+blank line parts it from the first.
+A comment which a blank line parts from the notice is read as any other, and so is a comment
+further on in the file which has such a word.
+</li>
+<li>
+A comment of a file of the SWIG library (<tt>std_vector.i</tt>, <tt>cdata.i</tt>), which says
+what the file does for the tool.
+</li>
+<li>
+The marks of a group of members, where they are written as plain comments
+(<tt>//@{</tt>, <tt>//@}</tt>).
+</li>
+</ul>
 
 <p>
 <b>What has one.</b>
@@ -5428,9 +5562,11 @@ that C++ alone makes) has its comment ahead of each function which reads or sets
 The form of a subprogram which <tt>-thicken</tt> adds has the comment of the subprogram.
 The comments of the parameters of a function (<tt>int a /**&lt; the first */</tt>) are
 written with that of the function, each as a line <tt>@param</tt> with the name of its
-parameter; a function with no comment of its own has those alone.
+parameter; a function with no comment of its own has those alone, and a parameter with no
+name has none.
 A comment which follows a declaration of several names (<tt>int b, c;  ///&lt; of c</tt>) is
 of the last of them.
+Each form which a default argument makes of a function has the comment of the function.
 </p>
 
 <p>
@@ -5460,10 +5596,29 @@ generated with it.
 </p>
 
 <p>
-The option adds lines of comment to the specs and changes nothing else: each declaration is
-as it is without it, and so is the wrapper file.
+Either option adds lines of comment to the specs and changes nothing else: each declaration
+is as it is without it, and so is the wrapper file.
 A comment ahead of a declaration whose storage class does not come first
 (<tt>int static count;</tt>) is not kept.
+</p>
+
+<p>
+<b>Where the place of a plain comment misleads.</b>
+The place of a comment is all that <tt>-comments</tt> has to go by, so it takes:
+a heading which stands directly ahead of a declaration, with no blank line between, for the
+comment of that declaration, and one directly below a declaration, with a blank line after
+it, for the comment of the one above;
+a comment for a tool (<tt>// NOLINT</tt>) for one of the declaration which it stands
+against;
+a comment after the semicolon of a function of several lines for that of its last
+parameter, which it most often is;
+and of two lines of <tt>//</tt> of which the first follows a declaration on its line and
+the second stands directly ahead of the next, the first for the one above and the second for
+the one below.
+A comment between two parts of one line (<tt>int /* old */ count;</tt>) is of what is ahead
+of it, and is passed over where that is no declaration.
+Where a header has both kinds of comment and the plain ones are not wanted,
+<tt>-doxygen</tt> writes the others alone.
 </p>
 
 <H2><a name="Ada_warnings">41.11 Warnings</a></H2>
