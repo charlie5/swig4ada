@@ -9,12 +9,17 @@ typedef struct { void *only; } Single;                   /* One which is of the 
 typedef union  { long whole;  void *place; } Either;     /* A union of that size. */
 typedef enum   { red, green, blue } Colour;              /* A number which is smaller than an address. */
 typedef double Real;                                     /* A number of that size, which is passed otherwise. */
+typedef short  Unseen;                                   /* A smaller number, which the interface file names through typedefs alone. */
+
+typedef Unseen  count_t;
+typedef count_t tally_t;
 
 typedef int    (*cell_reader)  (Cell);
 typedef Pack   (*pack_maker)   (int);
 typedef int    (*single_taker) (Single);
 typedef Colour (*painter)      (int);
 typedef int    (*weigher)      (Real);
+typedef tally_t (*counter)     (count_t);
 
 static inline int read_through (cell_reader reader, Cell cell)   { return reader (cell); }
 
@@ -23,4 +28,8 @@ extern Pack   the_pack;
 extern Colour the_colour;
 extern Either the_either;
 
-typedef struct { int before;  Cell cell;  Single single;  Colour colour; } Holder;
+extern count_t the_count;
+extern tally_t the_tally;
+extern Unseen  the_unseen;
+
+typedef struct { int before;  Cell cell;  Single single;  Colour colour;  tally_t tally; } Holder;

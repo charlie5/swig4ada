@@ -1362,14 +1362,23 @@ is
    --  macro where it is compiled and by the option '-no-check-handles' where it is generated: the wrapper then has no
    --  check, and is otherwise what it was.
    --
+   --  A message names the type which nothing that the tool is shown defines, and not a typedef of it which the
+   --  interface file has: each has a typedef of a name which nothing declares, and a typedef of that one. And the
+   --  tool itself warns of each such type, once, where the binding is generated ('expected-warnings',
+   --  'expected-warnings-c'), with the checks and, in other words at its end, without them.
+   --
    is
       Source : constant String := "../../runtime/wrong_handles";
 
-      function refused (Interface_file, Wrapper, Compiler, Expected : in String;   use_CPP : in Boolean) return String
+      function refused (Interface_file, Wrapper, Compiler, Expected, Warned : in String;   use_CPP : in Boolean) return String
       is
+         With_the_Checks    : constant String := ", and the wrapper does not compile where the type is anything else\. Show the tool the definition of the type\.$";
+         Without_the_Checks : constant String := ", and nothing checks that the type is one, as the checks of the wrapper are left out (.-no-check-handles.)\. Show the tool the definition of the type\.$";
       begin
          return   "../../../../../ada-build/swig4ada -ada" & (if use_CPP then " -c++" else "") & " -outdir . -o ./" & Wrapper
                 &    " -I" & Source & " " & Source & "/" & Interface_file & " > generate.log 2>&1"
+                & " && grep -o '[^/]*: Warning 865: .*' generate.log > warnings.txt"
+                & " && diff " & Source & "/" & Warned & " warnings.txt"
                 & " && if " & Compiler & " -fsyntax-only -I" & Source & " " & Wrapper & " > compile.log 2>&1;"
                 &    " then echo 'The wrapper of a type which is no handle, where the binding has it as one, compiles.'; false; fi"
                 & " && grep -o 'swig4ada: .*of the type\.' compile.log | tr -d '\\' | LC_ALL=C sort -u > messages.txt"
@@ -1379,6 +1388,8 @@ is
                 & " && ../../../../../ada-build/swig4ada -ada -no-check-handles" & (if use_CPP then " -c++" else "")
                 &    " -outdir unchecked -o unchecked/" & Wrapper & " -I" & Source & " " & Source & "/" & Interface_file
                 &    " > generate-unchecked.log 2>&1"
+                & " && grep -o '[^/]*: Warning 865: .*' generate-unchecked.log | sed 's/" & Without_the_Checks & "//' > warnings-unchecked.txt"
+                & " && sed 's/" & With_the_Checks & "//' " & Source & "/" & Warned & " | diff - warnings-unchecked.txt"
                 & " && if grep -q 'SWIG_ADA_HANDLE_CHECK\|swig_ada_asked' unchecked/" & Wrapper & ";"
                 &    " then echo 'The wrapper has a check of a handle, though it is generated with the option which leaves them out.'; false; fi"
                 & " && " & Compiler & " -fsyntax-only -I" & Source & " unchecked/" & Wrapper
@@ -1388,9 +1399,9 @@ is
    begin
       run_Step ("that a check of a handle can fail",
                   "mkdir -p unit-build/wrong_handles unit-build/wrong_handles_c && cd unit-build/wrong_handles"
-                & " && " & refused ("example.i",   "example_wrap.cxx", "g++",            "expected-messages",   use_CPP => True)
+                & " && " & refused ("example.i",   "example_wrap.cxx", "g++",            "expected-messages",   "expected-warnings",   use_CPP => True)
                 & " && cd ../wrong_handles_c"
-                & " && " & refused ("example_c.i", "example_c_wrap.c", "gcc -std=gnu17", "expected-messages-c", use_CPP => False));
+                & " && " & refused ("example_c.i", "example_c_wrap.c", "gcc -std=gnu17", "expected-messages-c", "expected-warnings-c", use_CPP => False));
    end check_the_handle_Assertions;
 
 

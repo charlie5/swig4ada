@@ -7,3 +7,8 @@ swig4ada: 'Pack' is read as an address in 'wrong_handles_c.the_pack', and is no 
 swig4ada: 'Real' is passed as an address by the pointer to a function 'wrong_handles_c.weigher', and is no handle of that size: show the tool the definition of the type.
 swig4ada: 'Single' is passed as an address by the pointer to a function 'wrong_handles_c.single_taker', and is no handle of that size: show the tool the definition of the type.
 swig4ada: 'Single' is read as an address in 'wrong_handles_c.Holder.single', and is no handle of that size: show the tool the definition of the type.
+swig4ada: 'Unseen' is passed as an address by the pointer to a function 'wrong_handles_c.counter', and is no handle of that size: show the tool the definition of the type.
+swig4ada: 'Unseen' is read as an address in 'wrong_handles_c.Holder.tally', and is no handle of that size: show the tool the definition of the type.
+swig4ada: 'Unseen' is read as an address in 'wrong_handles_c.the_count', and is no handle of that size: show the tool the definition of the type.
+swig4ada: 'Unseen' is read as an address in 'wrong_handles_c.the_tally', and is no handle of that size: show the tool the definition of the type.
+swig4ada: 'Unseen' is read as an address in 'wrong_handles_c.the_unseen', and is no handle of that size: show the tool the definition of the type.
