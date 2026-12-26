@@ -617,6 +617,11 @@ an enumeration are prefixed (<tt>the_System</tt>), and a class of the name of it
 the package <tt>c_&lt;name&gt;</tt>.
 A member of a structure and a parameter keep their names, and the types which follow them
 are named from <tt>Standard</tt>.
+A declaration may have the name of a type of <tt>Standard</tt> (<tt>#define Character
+"c"</tt>, a function <tt>Integer</tt>) and keeps it: a specification names such a type from
+<tt>Standard</tt> wherever it writes one, as in the value of a string constant which has a
+character that is written by its position
+(<tt>"a" &amp; standard.Character'Val (9) &amp; "b"</tt> of <tt>"a\tb"</tt>).
 Two members of one structure which differ by case alone are told apart as functions are,
 the later one prefixed and a third given a suffix too
 (<tt>unsigned char repType;  unsigned char RepType;</tt> are the components
@@ -1167,6 +1172,10 @@ elements is worked out, whether its elements are constant as written, through a
 <tt>Sizes : aliased constant swig.int_Array (0 .. 2) := (1, 2, 3);</tt>, an array of no length
 taking the length of its value, and <tt>const char Name[8] = "FIX.a.a";</tt> is an array of its
 characters and the nul which ends the string.
+A string with a nul within it is all of its characters to such an array, what follows that
+nul too, as <tt>sizeof</tt> counts them: <tt>const char Parts[] = "ab\0cd";</tt> is an array
+of six elements, the last of which is the nul that ends the string. (A pointer to such a
+string, <tt>#define PARTS "ab\0cd"</tt>, is a string of C, which ends at its first nul.)
 One of a typedef of an array of no length takes its length so too: of
 <tt>typedef int nums_t [];</tt>, <tt>const nums_t Sizes = {1, 2, 3};</tt> is
 <tt>Sizes : aliased constant nums_t (0 .. 2) := (1, 2, 3);</tt>.
