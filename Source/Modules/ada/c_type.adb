@@ -2643,7 +2643,9 @@ is
                   is_Pointed := True;
 
                when Enum =>
-                  return is_Pointed and then not Each.my.enum_Size_is_Known;
+                  return          is_Pointed
+                         and then not Each.my.enum_Size_is_Known
+                         and then not Each.my.enum_is_not_Defined;     -- A pointer to one which is never defined is handed on, and no more.
 
                when function_Pointer
                   | typedef_Function =>

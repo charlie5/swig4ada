@@ -327,6 +327,10 @@ is
    --  size is not known ('enum_Size_is_Known'). One which names its underlying type ('enum level : short;', 'enum
    --  class level;') is whole but for its literals, and is not such a one; nor is one which an interface file
    --  declares, of which the compiler may have the definition.
+   --
+   --  A pointer to one is bound, as one to a structure which is only declared is: it needs no size of what it points
+   --  to, and Ada, which has no literal of the enumeration, can but hand it on ('reaches_no_known_Size' is not so of
+   --  it). What takes, returns or holds the enumeration itself is left out.
 
    procedure enum_Size_is_not_Known       (Self : access Item);
    function  enum_Size_is_Known           (Self : access Item) return Boolean;
@@ -590,7 +594,7 @@ is
    --  typedef or an array of such a pointer, or a pointer to a function which takes or returns such a pointer or, by
    --  value, a type whose size is not known: through it Ada would reach, or be passed with no function of the wrapper
    --  between, an object of another size than its type of Ada has. What is of such a type is left out by the prune
-   --  step.
+   --  step. A pointer to an enumeration which is never defined is none ('is_an_undefined_Enumeration').
 
    procedure layout_is_not_Followed              (Self : access Item);
    function  layout_is_not_Followed              (Self : access Item) return Boolean;

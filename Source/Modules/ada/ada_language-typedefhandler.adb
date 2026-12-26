@@ -161,6 +161,28 @@ is
              and then Self.keyword_of (String'(+the_Class)) /= "";
    end names_a_Class_by_its_Keyword;
 
+   function names_an_ignored_Enumeration return Boolean
+   --
+   --  Whether the typedef names, by its tag, an enumeration which the interface defines and has ignored ('%ignore shade;'
+   --  with 'typedef enum shade shade_t;  enum shade { DARK, LIGHT };'): the compiler has it whole.
+   --
+   is
+      Name  : constant String  := without_all_Qualifiers (Attribute (the_Node, "type"));
+      Space : constant Natural := ada.Strings.fixed.Index (Name, " ");     -- After the keyword of a tag which keeps it.
+      Found : Node_Pointer     := Swig_symbol_clookup (const_String (to_Doh (Name ((if Space = 0 then Name'First else Space + 1) .. Name'Last))),
+                                                       Symtab_Pointer (get_Attribute (the_Node, "sym:symtab")));
+   begin
+      while      Found /= null
+        and then Attribute (Found, "nodeType") /= "enum"
+      loop
+         Found := Node_Pointer (get_Attribute (Found, "csym:nextSibling"));
+      end loop;
+
+      return Found /= null;
+   end names_an_ignored_Enumeration;
+
+
+
    function names_an_Enumeration_which_follows return Boolean
    --
    --  Whether the typedef names an enumeration, or a pointer to one, which the interface defines after it ('typedef enum
@@ -911,6 +933,33 @@ begin
                        or else is_of_the_Compiler_alone (the_doh_swigType)
                      then
                         new_c_Class := Self.demand_c_Type_for (doh_swigType (the_doh_swigType));
+
+                     --  An enumeration which this typedef alone declares ('typedef enum level level_t;', which GNU C
+                     --  takes), or which the interface defines and has ignored: it is an enumeration, of the one
+                     --  literal which Ada gives one that has none, by the name of the typedef. One of a header which
+                     --  nothing defines is of no size to the compiler either, and says so, as one which is declared
+                     --  alone does ('enum level;', see 'enumDeclaration'): what takes or returns one is left out.
+                     --  (Until 2026-12-26 it was a structure which is declared and not defined, an address: a function
+                     --  which takes or returns one by value was bound with an address for the number, and where
+                     --  nothing defines the enumeration its function of the wrapper did not compile. Round 20 of the
+                     --  GUI's faults.)
+                     --
+                     --  One with no tag, which the parser names itself ('typedef enum { single } name;' within a class
+                     --  which is renamed, of upstream's 'enum_thorough'), is defined, and is as it was.
+                     --
+                     elsif         SwigType_isenum (the_doh_swigType) /= 0
+                           and then ada.Strings.fixed.Index (to_String (the_swig_Type), "$unnamed") = 0
+                     then
+                        new_c_Class := c_Type.new_Enum (Namespace => Self.current_c_nameSpace,
+                                                        Name      => +class_Name);
+
+                        if         is_of_a_Header (the_Node)
+                          and then not names_an_ignored_Enumeration
+                        then
+                           new_c_Class.enum_is_not_Defined;
+                        end if;
+
+                        Self.register (new_c_Class, doh_SwigType (the_doh_swigType));
                      else
                         new_c_Class := c_Type.new_opaque_Struct (Namespace => Self.current_c_nameSpace,
                                                                  Name      => +class_Name);
