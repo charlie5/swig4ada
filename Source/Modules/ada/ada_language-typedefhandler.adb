@@ -563,6 +563,65 @@ begin
          Pad              :          SwigType_Pointer with Unreferenced;
          use type C.int;
 
+         --  The pointer to the first element of the array which the typedef is a reference to ('typedef int (&trio)
+         --  [3];', 'typedef const char (&&pair) [2];', 'typedef float (&grid) [2][3];'), where the model has the type
+         --  of that element. A reference to an array is that pointer wherever else it is named: C++ passes, returns
+         --  and holds the address of the array, which is that of its first element, and Ada has no type for the other
+         --  ('to_an_Array' of 'demand_c_Type_for', which gives it here too). So the typedef is one of that pointer, and
+         --  what names it is bound as what names the type itself is. (Until 2026-12-27 nothing here asked: the model
+         --  has such a type by no name, so the typedef was a structure which is declared and not defined. That is an
+         --  address, so what a function of the wrapper takes and returns was right; but it is a type of which the
+         --  compiler is asked, where this is a reference whatever it refers to: the wrapper of a pointer to a function
+         --  which takes one did not compile, as its check found no handle, the warning of such a type asked for a
+         --  definition which the tool has, and a class with a member of one lost its layout. The sweep of the headers
+         --  of a system found it, in Boost's xpressive.)
+         --
+         --  The element is asked for only where it is known, as a type which is asked for and not known is made, to
+         --  be pruned with what names it: an array of a type which nothing shows is an address (see below).
+         --
+         function to_the_first_Element return c_Type.view
+         is
+            Pad    : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (SwigType_strip_qualifiers (the_doh_swigType))));
+            Unused :          SwigType_Pointer with Unreferenced;
+         begin
+            if    SwigType_isreference        (Pad) /= 0 then   Unused := SwigType_del_reference        (Pad);
+            elsif SwigType_isrvalue_reference (Pad) /= 0 then   Unused := SwigType_del_rvalue_reference (Pad);
+            else
+               return null;
+            end if;
+
+            if SwigType_isarray (Pad) = 0
+            then
+               return null;
+            end if;
+
+            while SwigType_isarray (Pad) /= 0
+            loop
+               Unused := SwigType_del_array (Pad);
+            end loop;
+
+            while SwigType_ispointer (Pad) /= 0     -- An array of pointers: the type which they point to is the one to be known.
+            loop
+               Unused := SwigType_del_pointer (Pad);
+            end loop;
+
+            declare
+               the_Element : constant String := without_the_outermost_Scope (+doh_Item (Pad));
+            begin
+               if      (         Self.swig_type_Map_of_c_type.contains (+the_Element)
+                        and then not Self.member_Names       .contains (+the_Element))
+                 or else c_library_Type (Self, Named => the_Element) /= null
+                 or else utf_8_Type     (Self, Named => the_Element) /= null
+               then
+                  return Self.demand_c_Type_for (doh_swigType (the_doh_swigType));
+               end if;
+            end;
+
+            return null;
+         end to_the_first_Element;
+
+         to_the_First     : constant c_Type.view      := to_the_first_Element;
+
          --  The character of UTF-8 which the typedef names ('typedef char8_t unit_t;', 'typedef const char8_t* text_t;'),
          --  which is the 'char' that 'demand_c_Type_for' has it as (see 'utf_8_Type'). (Until 2026-12-11 it was not
          --  asked here: the typedef was a structure which is declared and not defined, and so was 'char8_t' from then
@@ -732,6 +791,8 @@ begin
             --
             --  Or a type of the C library which it names in the namespace 'std'.
             --
+            --  Or the pointer to the first element of an array which it is a reference to.
+            --
             --  Or a character of UTF-8.
             --
             if        Declared       /= null
@@ -743,6 +804,7 @@ begin
               or else Self.swig_type_Map_of_c_type.contains (resolved_Base)
               or else as_Resolved      /= null
               or else of_the_C_Library /= null
+              or else to_the_First     /= null
               or else of_UTF_8         /= null
             then
                dlog ("swig_type_Map_of_c_type.contains " & the_swig_Type);
@@ -765,6 +827,8 @@ begin
                                                            then  as_Resolved
                                                            elsif of_the_C_Library /= null
                                                            then  of_the_C_Library
+                                                           elsif to_the_First /= null
+                                                           then  to_the_First
                                                            else  of_UTF_8);
                begin
                   if "_" & the_type_Name = the_swig_Type
@@ -889,12 +953,22 @@ begin
                      Self.prior_c_Declaration := new_c_Class.all'Access;
                   end;
 
-               elsif SwigType_ispointer (the_doh_swigType) /= 0
+               elsif     SwigType_ispointer          (the_doh_swigType) /= 0
+                 or else SwigType_isreference        (the_doh_swigType) /= 0
+                 or else SwigType_isrvalue_reference (the_doh_swigType) /= 0
                then
                   --  A pointer to a type which the interface does not show ('typedef FILE *png_FILE_p;', with no
                   --  declaration of 'FILE') is an address, and so is each pointer to that type. (Until 2026-12-05 it
                   --  was a structure which is declared and not defined, as the typedef of one is, below: a member of
                   --  it was then of no size which is known, and its class lost its layout.)
+                  --
+                  --  So is a reference to one ('typedef Hidden &hidden_ref;'), and a reference to an array of one
+                  --  ('typedef Hidden (&hidden_row) [2];'; one to an array of a type which is known is the pointer to
+                  --  its first element, 'to_the_First', above): C++ passes, returns and holds a reference as the
+                  --  address of what it refers to, whatever that is. (Until 2026-12-27 a typedef of either was that
+                  --  structure still, of which the compiler was asked what it is, where it need not be: the wrapper
+                  --  of a pointer to a function which takes one did not compile unless the header defines the type
+                  --  as a handle, which no reference needs.)
                   --
                   declare
                      new_c_typeDef : constant c_Type.view := c_Type.new_Typedef (Namespace => Self.current_c_Namespace,
