@@ -1774,6 +1774,8 @@ A constructor takes such a type as a function does.
 A virtual function which takes or returns one is called through its wrapper function: it is a
 function of the class-wide type, and Ada does not override it (a director leaves it out, with
 warning 861).
+Where it is pure, a type of Ada is derived from a class which defines it, and not from its own
+(see <a href="#Ada_overloading">Overloaded functions, templates and namespaces</a>).
 The compiler is not asked of a type which the interface file gives a typemap of its own
 (<tt>in</tt>, <tt>ctype</tt> or <tt>out</tt>): it is taken and returned as its typemaps say.
 With a compiler of C which is neither GCC nor Clang, a structure which is no larger than an
@@ -4360,18 +4362,29 @@ among the others, as a procedure
 <tt>unbound_virtual_&lt;n&gt;</tt> which must not be called; so has a virtual destructor
 which is not bound (one which is not public, say), as <tt>destruct_0</tt> and
 <tt>destruct</tt>, where the type does not inherit them.
-Where such a function is pure, that procedure is abstract, and a class which defines the
-function overrides it, whether or not its definition is bound, so that an object of that
-class is declared in Ada as one of any other is.
+Where such a function is pure, that procedure is abstract, whatever keeps the function from
+being bound (it is private, say, or Ada cannot tell it from another of its class, or it is
+called through its wrapper function, below), and a class which declares the function
+overrides it, whether or not its definition is bound, so that an object of that class is
+declared in Ada as one of any other is, and a type which is derived in Ada from that class
+has the definition of C++.
+A type cannot be derived in Ada from the class in which the function is pure, unless it is
+abstract too: Ada cannot define the function, and the compiler asks for the procedure
+(<tt>type must be declared abstract or "unbound_virtual_1" overridden</tt>).
+Derive the type from a class of C++ which defines the function, of the library or of a
+header of your own.
+A type which overrides the procedure is taken, and C++ must then never call the function
+of an object of it.
+The director of a class (see <a href="#Ada_directors">Directors</a>) defines each function
+which it lets Ada override, a pure one among them, and its type overrides the procedure: a
+type which is derived from the director defines the function of the director, and no more.
 So it is where the pure function is bound, and a class defines it by a function which the
 interface file ignores (<tt>%ignore Narrow::w;</tt>), or has its definition from a second
 base class: the class has the function all the same, which makes the virtual call, and so
 calls the definition which C++ has for the class, or the override of a type which is
 derived from it in Ada.
 A class which C++ takes for an abstract one is an abstract type of Ada, whatever is bound
-of it: so is one whose only pure function is private, or is one which Ada cannot tell from
-another of its class, though the procedure which has the place of that function is not
-abstract.
+of it.
 Where a class has its definition of a pure function in a part which the interface file
 does not show SWIG, SWIG takes the class for an abstract one (it says so with its warning
 403, where it is run with <tt>-Wextra</tt>); <tt>%feature("notabstract")</tt> says that it
@@ -4423,7 +4436,8 @@ A virtual function which returns, by value, a class that C++ constructs
 (<tt>virtual Status Put (...)</tt>), or which takes a plain structure by value, cannot be
 called through the table of virtual functions from Ada, as C++ takes its arguments
 otherwise than Ada gives them. It is a function of the class-wide type, which makes the
-virtual call, and <tt>unbound_virtual_&lt;n&gt;</tt> has its place; it is overridden in Ada
+virtual call, and <tt>unbound_virtual_&lt;n&gt;</tt> has its place, which is abstract where
+the function is pure; it is overridden in Ada
 through a director of the class (see <a href="#Ada_directors">Directors</a>).
 A member whose type SWIG is never shown is left out, with a warning, and the class is
 still bound: it is then used through a pointer to an object which C++ makes.
