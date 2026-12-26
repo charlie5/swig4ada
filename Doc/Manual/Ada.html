@@ -1373,9 +1373,11 @@ given one, as Ada has no enumeration without: <tt>nil</tt>, of the value 0, or
 <tt>the_nil</tt> where its package has another declaration of that name, or a package within
 it (<tt>typedef nil_ nil;</tt>), which keeps its name.
 One which a header declares and nothing defines, and which names no underlying type
-(<tt>enum level;</tt>, which GNU C takes), is of no size which the compiler knows: a function
-which takes or returns one, as it is or by a pointer, and a variable of one are left out with
-warning 861, and are bound where SWIG is shown the header which defines the enumeration.
+(<tt>enum level;</tt>, or <tt>typedef enum level level_t;</tt> alone, each of which GNU C
+takes), is of no size which the compiler knows: a function which takes or returns one as it
+is, and a variable of one, are left out with warning 861, and are bound where SWIG is shown
+the header which defines the enumeration.
+A pointer to one is bound, and can be handed on, as one to a structure which is only declared.
 One which the interface file itself declares is bound with its functions, as the compiler may
 be given its definition there (<tt>%{ enum level { low, high }; %}</tt>).
 An enumeration which names its underlying type (<tt>enum Small : unsigned char</tt>) is
