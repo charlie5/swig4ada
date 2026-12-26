@@ -5523,6 +5523,9 @@ or a block.
 A comment which begins on the line after a declaration, and which a blank line follows, is
 the comment of that declaration, as zlib writes those of its functions.
 Where the next declaration follows it with no blank line, it is the comment of that one.
+And where a comment which Doxygen reads stands after the blank line it is the comment of none:
+a header whose declarations have such comments has them for its declarations, and what a plain
+comment below one says is seldom of it (<tt>// @endcond</tt>, <tt>// clang-format on</tt>).
 </li>
 <li>
 Any other is the comment of no declaration, and is in no spec: one with a blank line on both
@@ -5571,6 +5574,16 @@ what the file does for the tool.
 <li>
 The marks of a group of members, where they are written as plain comments
 (<tt>//@{</tt>, <tt>//@}</tt>).
+</li>
+<li>
+A comment of an interface file which stands ahead of an <tt>%include</tt> or an
+<tt>%import</tt>, of either kind, or a plain one which follows one on its line: it is of that
+directive, and not of a declaration of the file which is read, nor of what stands on the line
+below. So an interface file may say beside each header why it is named there. (A comment ahead
+of an <tt>#include</tt> which <tt>-includeall</tt> follows is so too.)
+A comment of an interface file which stands directly ahead of a declaration of that file, a
+<tt>#define</tt> of a value among them, is the comment of that declaration, as it is in a
+header.
 </li>
 </ul>
 
@@ -5623,6 +5636,15 @@ Either option adds lines of comment to the specs and changes nothing else: each 
 is as it is without it, and so is the wrapper file.
 A comment ahead of a declaration whose storage class does not come first
 (<tt>int static count;</tt>) is not kept.
+</p>
+
+<p>
+<tt>Examples/ada/comments</tt> is a small binding which is generated with <tt>-comments</tt>:
+a header with a comment of each kind in each of those places, a notice which leads it and a
+heading, a program which uses the binding and reads its specs for their comments, the project
+which builds both, and the script which generates the binding (<tt>./builder</tt>, run from
+within that folder). <tt>./builder -doxygen</tt> generates it with <tt>-doxygen</tt>, and the
+program then requires that no plain comment is written.
 </p>
 
 <p>
