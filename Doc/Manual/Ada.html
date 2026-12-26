@@ -1372,6 +1372,12 @@ One which C++ declares with no literal (<tt>enum class align_val_t : std::size_t
 given one, as Ada has no enumeration without: <tt>nil</tt>, of the value 0, or
 <tt>the_nil</tt> where its package has another declaration of that name, or a package within
 it (<tt>typedef nil_ nil;</tt>), which keeps its name.
+One which a header declares and nothing defines, and which names no underlying type
+(<tt>enum level;</tt>, which GNU C takes), is of no size which the compiler knows: a function
+which takes or returns one, as it is or by a pointer, and a variable of one are left out with
+warning 861, and are bound where SWIG is shown the header which defines the enumeration.
+One which the interface file itself declares is bound with its functions, as the compiler may
+be given its definition there (<tt>%{ enum level { low, high }; %}</tt>).
 An enumeration which names its underlying type (<tt>enum Small : unsigned char</tt>) is
 given the size of that type, however the type is named: by the words of C, by a name of the C
 library (<tt>enum class Small : std::uint8_t</tt>, which is <tt>for Small'Size use 8;</tt>),
