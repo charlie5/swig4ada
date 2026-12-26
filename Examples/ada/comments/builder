@@ -1,0 +1,50 @@
+#!/bin/bash
+#
+#  Regenerates the binding, builds the tester and runs it.
+#  To be run from within this directory.
+#
+#  The binding is generated with '-comments', which writes ahead of each declaration the comment which the
+#  header has for it: one which Doxygen reads ('/** */', '///'), or else a plain one ('/* */', '//') which
+#  stands against the declaration. './builder -doxygen' generates it with '-doxygen', which writes those
+#  which Doxygen reads and no others. The tester is told which, and checks the specs for it.
+
+set -e
+
+Option=${1:--comments}
+
+if [ "$Option" != "-comments" ] && [ "$Option" != "-doxygen" ]
+then
+   echo "usage: ./builder [-comments | -doxygen]"
+   exit 1
+fi
+
+
+echo
+echo "Removing the prior build."
+
+rm -rf build
+rm -f  ./tester *.ads *_wrap.c *_wrap.cxx *.o *.ali
+
+
+echo
+echo "Generating the binding, with '$Option'."
+
+../../../ada-build/swig4ada  -ada -c++  $Option  example.i
+
+
+echo
+echo "Pretty printing."
+
+gnatpp  -rnb  -I../../..  *.ads
+
+
+echo
+echo "Compiling."
+
+gprbuild  -q  -p  -P test_example.gpr
+
+
+echo
+echo "Running the tester."
+
+./tester  $Option
