@@ -1442,6 +1442,26 @@ is
 
 
 
+   procedure enum_is_not_Defined (Self : access Item)
+   is
+   begin
+      Self.my.enum_is_not_Defined := True;
+      Self.my.enum_Size_is_Known  := False;
+   end enum_is_not_Defined;
+
+
+
+   function is_an_undefined_Enumeration (Self : access Item) return Boolean
+   is
+      its_Base : constant c_Type.view := Self.ultimate_base_Type;
+   begin
+      return          its_Base /= null
+             and then its_Base.my.c_type_Kind = Enum
+             and then its_Base.my.enum_is_not_Defined;
+   end is_an_undefined_Enumeration;
+
+
+
    procedure enum_Size_is_not_Known (Self : access Item)
    is
    begin

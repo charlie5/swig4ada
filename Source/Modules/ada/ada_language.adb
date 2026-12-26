@@ -3137,6 +3137,24 @@ is
          Self.register (new_c_Enum,
                         doh_SwigType (the_doh_swig_Type));
 
+         --  An enumeration which a header declares and nothing defines, and which names no underlying type ('enum
+         --  level;', which GNU C takes, and which the core hands on here from its handler of a forward declaration):
+         --  the compiler has no size for it, and the model says so. One which names its underlying type, or is scoped,
+         --  is whole but for its literals. One which an interface file declares is as it was: the tool alone reads
+         --  that, and the compiler may have the definition ('%{ enum ForwardEnum1 { AAA, BBB }; %}', of upstream's case
+         --  'enum_forward'), as with a class which an interface file alone declares. (Until 2026-12-26 each was an
+         --  enumeration as any other: a function which takes or returns one was bound, and its function of the wrapper
+         --  declared an object of it, which did not compile. Found by 'credentials.h' of Samba, in round 20 of the
+         --  GUI's faults.)
+         --
+         if         Attribute     (the_Node, "nodeType")   = "enumforward"
+           and then get_Attribute (the_Node, "enumbase")   = null
+           and then get_Attribute (the_Node, "scopedenum") = null
+           and then is_of_a_Header (the_Node)
+         then
+            new_c_Enum.enum_is_not_Defined;
+         end if;
+
          --  The innermost namespace of an enumeration which is in no class, by which it is named where another of the
          --  top package has its name.
          --

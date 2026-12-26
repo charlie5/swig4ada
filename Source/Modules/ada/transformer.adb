@@ -634,6 +634,35 @@ is
 
 
 
+      function undefined_Enumeration_of (the_c_Function : in c_Function.view) return c_Type.view
+      --
+      --  A type which the function takes or returns as it is, and which is an enumeration that is declared and never
+      --  defined, or a typedef of one ('is_an_undefined_Enumeration' of 'c_Type'); or null. The compiler has no size
+      --  for such a type, so the function of the wrapper can declare no object of it, and no caller can pass one.
+      --
+      is
+         use type c_Type.view;
+      begin
+         if         the_c_Function.return_Type /= null
+           and then the_c_Function.return_Type.is_an_undefined_Enumeration
+         then
+            return the_c_Function.return_Type;
+         end if;
+
+         for Each of the_c_Function.Parameters
+         loop
+            if         Each.my_Type /= null
+              and then Each.my_Type.is_an_undefined_Enumeration
+            then
+               return Each.my_Type;
+            end if;
+         end loop;
+
+         return null;
+      end undefined_Enumeration_of;
+
+
+
       function reaching_Type_of (the_c_Function : in c_Function.view) return c_Type.view
       --
       --  A type which the function takes or returns, and through which Ada would reach an enumeration whose size is
@@ -738,6 +767,12 @@ is
                       & " so the wrapper can declare no object of it which it then gives a value: it is passed by a pointer alone";
             end if;
 
+            if undefined_Enumeration_of (the_c_Function) /= null
+            then
+               return   "its type '" & to_String (undefined_Enumeration_of (the_c_Function).Name) & "' is an enumeration which is declared and"
+                      & " not defined in the interface, so its size is not known";
+            end if;
+
             if reaching_Type_of (the_c_Function) /= null
             then
                return "its type '" & to_String (reaching_Type_of (the_c_Function).Name) & "' leads to an enumeration whose size is not known";
@@ -782,6 +817,9 @@ is
       --
       --  Nor one which takes an array of a class that is declared and not defined ('array_of_what_is_not_Defined').
       --
+      --  Nor one which takes or returns by value an enumeration that is declared and never defined
+      --  ('undefined_Enumeration_of'), nor the type of such a function, as no caller can pass one.
+      --
       is
          use type c_Type.view;
       begin
@@ -793,6 +831,11 @@ is
          if         not is_a_Type
            and then (        defined_Constant_of (the_c_Function) /= null
                      or else returns_what_is_not_Defined (the_c_Function))
+         then
+            return False;
+         end if;
+
+         if undefined_Enumeration_of (the_c_Function) /= null
          then
             return False;
          end if;

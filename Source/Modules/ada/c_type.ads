@@ -318,6 +318,16 @@ is
    --  The size of an enumeration which names its underlying type ('enum Small : unsigned char'), or which names none
    --  and has a literal that neither an 'int' nor an 'unsigned' holds, or 0.
 
+   procedure enum_is_not_Defined          (Self : access Item);
+   function  is_an_undefined_Enumeration  (Self : access Item) return Boolean;
+   --
+   --  The type is an enumeration which a header declares and nothing defines, and which names no underlying type
+   --  ('enum level;', which GNU C takes), or a typedef of one: the compiler has no size for it either, so no object
+   --  of it can be declared, and a function which takes or returns one as it is has no function of the wrapper. Its
+   --  size is not known ('enum_Size_is_Known'). One which names its underlying type ('enum level : short;', 'enum
+   --  class level;') is whole but for its literals, and is not such a one; nor is one which an interface file
+   --  declares, of which the compiler may have the definition.
+
    procedure enum_Size_is_not_Known       (Self : access Item);
    function  enum_Size_is_Known           (Self : access Item) return Boolean;
    --
@@ -756,6 +766,7 @@ private
                transformed_literals_Names : unbounded_string_vectors.Vector;
                enum_Size                  : Natural := 0;
                enum_Size_is_Known         : Boolean := True;
+               enum_is_not_Defined        : Boolean := False;     -- It is declared alone, with no underlying type (see 'is_an_undefined_Enumeration').
                enum_is_Unsigned           : Boolean := False;
                enum_Scope                 : unbounded_String;
 
