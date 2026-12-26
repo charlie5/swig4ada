@@ -2729,11 +2729,102 @@ is
                               return null;
                            end overridden_place_Holder;
 
+                           function held_place_Holder (Key : in unbounded_String) return ada_subProgram.view
+                           --
+                           --  The place holder which the nearest parent has for the function of a name and a declarator
+                           --  ('held_Key' of the C model), or null.
+                           --
+                           is
+                              use ada_Type.Vectors;
+
+                              the_Class : ada_Type.composite.a_record.view := the_ada_Record;
+                           begin
+                              if Key = ""
+                              then
+                                 return null;
+                              end if;
+
+                              while not the_Class.base_Classes.is_Empty
+                              loop
+                                 the_Class := ada_Type.composite.a_record.view (the_Class.base_Classes.first_Element);
+
+                                 for Each of the_Class.declaration_Package.Subprograms
+                                 loop
+                                    if         Each.link_Symbol = "unbound"
+                                      and then Each.virtual_Key = Key
+                                    then
+                                       return Each;
+                                    end if;
+                                 end loop;
+                              end loop;
+
+                              return null;
+                           end held_place_Holder;
+
+                           function declares (Name : in unbounded_String) return Boolean
+                           --
+                           --  Whether the package of the class has a subprogram of the name already.
+                           --
+                           is
+                           begin
+                              for Each of the_ada_Record.declaration_Package.Subprograms
+                              loop
+                                 if Each.Name = Name
+                                 then
+                                    return True;
+                                 end if;
+                              end loop;
+
+                              return False;
+                           end declares;
+
                            unbound_Count    :          Natural           := place_Holders_of_the_Parents;
                         begin
                            while has_Element (Cursor)
                            loop
-                              if Element (Cursor).is_Placeholder
+                              if Element (Cursor).is_a_Note
+                              then
+                                 --  The class declares a function which overrides one of a parent ('note_what_overrides_a_
+                                 --  held_Place' of the module body). Where a parent holds the place of that function, and the
+                                 --  place holder there is abstract, as the function is pure there, it is overridden here by one
+                                 --  which is not, so that a type of Ada which is derived from this class need define nothing
+                                 --  of a function which C++ has, and could not rightly. Where the class declares the function
+                                 --  pure again, the place holder is abstract again. Nothing is done twice (another branch
+                                 --  below may have overridden it already), and no place is added: an override has the place
+                                 --  of what it overrides.
+                                 --
+                                 declare
+                                    use c_Parameter.Vectors;
+                                    use type ada_subProgram.view;
+
+                                    the_c_Function : constant c_Function.view     := Element (Cursor);
+                                    Held           : constant ada_subProgram.view := held_place_Holder (the_c_Function.held_Key);
+                                 begin
+                                    if         Held /= null
+                                      and then Held.is_Abstract /= the_c_Function.is_Abstract
+                                      and then not declares (Held.Name)
+                                    then
+                                       declare
+                                          the_Placeholder : constant ada_subProgram.view
+                                            := ada_subProgram.new_ada_subProgram (Held.Name,
+                                                                                  c_type_Map_of_ada_type.Element (fetch_c_Type (+"void")));
+                                       begin
+                                          the_Placeholder.Parameters    := Self.to_ada_Parameters (the_c_Function.Parameters);
+                                          the_Placeholder.is_Virtual    := True;
+                                          the_Placeholder.is_Abstract   := the_c_Function.is_Abstract;
+                                          the_Placeholder.is_Overriding := True;
+                                          the_Placeholder.Overridden    := Held;
+                                          the_Placeholder.link_Symbol   := +"unbound";
+                                          the_Placeholder.c_Name        := Held.c_Name;
+                                          the_Placeholder.c_Signature   := Held.c_Signature;
+                                          the_Placeholder.virtual_Key   := Held.virtual_Key;
+
+                                          the_ada_Record.declaration_Package.add (the_Placeholder);
+                                       end;
+                                    end if;
+                                 end;
+
+                              elsif Element (Cursor).is_Placeholder
                               then
                                  --  A virtual function which the core does not hand on (one which is ignored or deleted, or a
                                  --  destructor which is not public) has its place in the vtable all the same.
@@ -2758,6 +2849,7 @@ is
                                     the_ada_subProgram.is_Virtual  := True;
                                     the_ada_subProgram.is_Abstract := the_c_Function.is_Abstract;
                                     the_ada_subProgram.link_Symbol := +"unbound";
+                                    the_ada_subProgram.virtual_Key := the_c_Function.held_Key;     -- For a class below which declares the function.
 
                                     the_ada_Record.declaration_Package.add (the_ada_subProgram);
                                  end;
@@ -2950,7 +3042,9 @@ is
 
                                              the_Placeholder.Parameters  := Self.to_ada_Parameters (the_self_Parameter);
                                              the_Placeholder.is_Virtual  := True;
+                                             the_Placeholder.is_Abstract := the_c_Function.is_Abstract;     -- Until 2026-12-27 it was not, where the function is pure.
                                              the_Placeholder.link_Symbol := +"unbound";
+                                             the_Placeholder.virtual_Key := the_c_Function.held_Key;
 
                                              the_ada_Record.declaration_Package.add (the_Placeholder);
 
@@ -3006,7 +3100,8 @@ is
                                     the_ada_subProgram.is_Abstract := the_c_Function.is_Abstract;
                                     the_ada_subProgram.link_Symbol := +"unbound";
                                     the_ada_subProgram.c_Name      := the_c_Function.Name;                -- For a function which overrides
-                                    the_ada_subProgram.c_Signature := signature_of (the_c_Function);      -- it and cannot be bound either.
+                                    the_ada_subProgram.c_Signature := signature_of (the_c_Function);      -- it and cannot be bound either,
+                                    the_ada_subProgram.virtual_Key := the_c_Function.held_Key;            -- and for any which overrides it.
 
                                     the_ada_Record.declaration_Package.add (the_ada_subProgram);
 
@@ -3051,6 +3146,7 @@ is
                                           the_Placeholder.link_Symbol   := +"unbound";
                                           the_Placeholder.c_Name        := Held.c_Name;
                                           the_Placeholder.c_Signature   := Held.c_Signature;
+                                          the_Placeholder.virtual_Key   := Held.virtual_Key;
 
                                           the_ada_Record.declaration_Package.add (the_Placeholder);
                                        end;
@@ -3110,6 +3206,7 @@ is
                                        the_Override.link_Symbol := +"unbound";
                                        the_Override.c_Name      := Held.c_Name;
                                        the_Override.c_Signature := Held.c_Signature;
+                                       the_Override.virtual_Key := Held.virtual_Key;
 
                                     elsif      Held.link_Symbol /= ""
                                       and then not Held.Parameters.is_Empty

@@ -500,6 +500,7 @@ is
    procedure bind_other_base_Classes             (Self : access Item;   the_Class : in Node_Pointer);
    procedure add_hidden_Members                  (Self : access Item;   Before    : in Node_Pointer;   of_Class : in Node_Pointer := null);
    procedure add_hidden_Virtuals                 (Self : access Item;   Before    : in Node_Pointer);
+   function  held_Key_of                         (the_Member : in Node_Pointer) return unbounded_String;
    procedure bind_the_hidden_Overrides           (Self : access Item;   the_Class : in Node_Pointer);
    function  wrapper_Symbol                      (Self : access Item;   From      : in String) return unbounded_String;
    function  may_be_Copied                       (Self : access Item;   the_Class : in Node_Pointer) return Boolean;
@@ -3562,6 +3563,19 @@ is
 
 
 
+   function held_Key_of (the_Member : in Node_Pointer) return unbounded_String
+   --
+   --  What a virtual function is known by where its place among those of its class is held: its name, less its scope,
+   --  and what C++ goes by to tell whether another overrides it ('what_is_Overridden'). A class below which declares
+   --  a function of the same key overrides the one whose place is held.
+   --
+   is
+   begin
+      return +(plain (Attribute (the_Member, "name")) & " " & what_is_Overridden (the_Member));
+   end held_Key_of;
+
+
+
    function virtual_in_the_Class (the_Function : in Node_Pointer;   the_Class : in Node_Pointer) return Node_Pointer
    --
    --  The virtual function of the name and the parameters of the given one which the class itself declares, or null.
@@ -4204,6 +4218,34 @@ is
 
       through_its_Wrapper : constant Boolean := is_called_through_its_Wrapper (Self, the_Node);
 
+      function new_Placeholder return c_Function.view
+      --
+      --  A function which holds the place of this one among the virtual functions of its class, and is no more.
+      --
+      --  It is abstract where this one is pure, so that no type of Ada is derived from the class which C++ could not
+      --  call the function of: Ada cannot define it, and where the place holder is not abstract a type which defines
+      --  nothing of it is taken, and C++'s call of the function ends the program ("pure virtual method called").
+      --  A class below which declares the function is noted ('note_what_overrides_a_held_Place'), and the transformer
+      --  has the place holder overridden there by one which is not abstract; and a class which C++ does not take for
+      --  abstract has each that is left overridden. (Until 2026-12-27 such a place holder was not abstract, whether
+      --  the function was one which is called through its wrapper, one to which no object of the caller can be given,
+      --  an overload which Ada cannot tell from another, or a private one. Round 20 of the GUI's faults,
+      --  'abstract_handle'.)
+      --
+      is
+         the_Placeholder : constant c_Function.view := c_Function.new_c_Function (+function_Name,
+                                                                                  Self.name_Map_of_c_type.Element (+"void"));
+      begin
+         the_Placeholder.Parameters.append (c_Parameter.new_c_Parameter (the_Name => +"Self",
+                                                                         the_Type => Self.current_c_Class.all'Access));
+         the_Placeholder.is_Virtual     := True;
+         the_Placeholder.is_Abstract    := is_pure_Virtual;
+         the_Placeholder.is_Placeholder := True;
+         the_Placeholder.held_Key       := held_Key_of (the_Node);
+
+         return the_Placeholder;
+      end new_Placeholder;
+
       --  Whether the function is a virtual one of the class which is being bound, which may have a place among its
       --  virtual functions. One which a smart pointer is given is a function of the class which it points to, and is
       --  called through the pointer: the smart pointer has no place for it, and no table where it has no virtual
@@ -4294,17 +4336,7 @@ is
                                  and then virtual_in_a_Base (Self.getCurrentClass) = null)
                         or else has_a_Place_by_its_Result)
             then
-               declare
-                  the_Placeholder : constant c_Function.view := c_Function.new_c_Function (+function_Name,
-                                                                                           Self.name_Map_of_c_type.Element (+"void"));
-               begin
-                  the_Placeholder.Parameters.append (c_Parameter.new_c_Parameter (the_Name => +"Self",
-                                                                                  the_Type => Self.current_c_Class.all'Access));
-                  the_Placeholder.is_Virtual     := True;
-                  the_Placeholder.is_Placeholder := True;
-
-                  Self.current_c_Class.nameSpace.add (the_Placeholder.all'Access);
-               end;
+               Self.current_c_Class.nameSpace.add (new_Placeholder.all'Access);
             end if;
 
             unindent_Log;
@@ -4358,18 +4390,13 @@ is
                if        not of_the_Parent
                  or else has_a_Place_by_its_Result
                then
-                  declare
-                     the_Placeholder : constant c_Function.view := c_Function.new_c_Function (+function_Name,
-                                                                                              Self.name_Map_of_c_type.Element (+"void"));
-                  begin
-                     the_Placeholder.Parameters.append (c_Parameter.new_c_Parameter (the_Name => +"Self",
-                                                                                     the_Type => Self.current_c_Class.all'Access));
-                     the_Placeholder.is_Virtual     := True;
-                     the_Placeholder.is_Abstract    := False;     -- A class which defines it does so privately too, as a rule, which adds
-                     the_Placeholder.is_Placeholder := True;      -- nothing to the binding: were this abstract, that class would be so in Ada.
-
-                     Self.current_c_Class.nameSpace.add (the_Placeholder.all'Access);
-                  end;
+                  --  The place holder is abstract where the function is pure ('new_Placeholder'). A class which defines
+                  --  it does so privately too, as a rule, which adds nothing to the binding, and overrides the place
+                  --  holder. (Until 2026-12-27 it was not abstract, lest that class be abstract in Ada: a type of Ada
+                  --  could be derived from a class whose private function is pure, 'clone_ ()' of Exiv2's 'Value',
+                  --  and C++'s call of that function ended the program.)
+                  --
+                  Self.current_c_Class.nameSpace.add (new_Placeholder.all'Access);
 
                elsif      Attribute (Overridden, "abstract") /= ""
                  and then not check_Attribute (Overridden, "access", "private")     -- One which is private is not declared, and so not abstract in Ada.
@@ -4453,20 +4480,12 @@ is
            and then get_Attribute (the_Node, "defaultargs") = null     -- C++ has one virtual function, that of all its arguments.
            and then Attribute (the_Node, "feature:extend")  = ""
          then
-            --  The function is no primitive, and its place in the vtable is held. The place holder is not abstract:
-            --  a class which defines the function adds no primitive either, and would else be abstract in Ada.
+            --  The function is no primitive, and its place in the vtable is held. The place holder is abstract where
+            --  the function is pure ('new_Placeholder'): a class which defines the function adds no primitive
+            --  either, and overrides the place holder. (Until 2026-12-27 the place holder was not abstract, lest
+            --  that class be abstract in Ada.)
             --
-            declare
-               the_Placeholder : constant c_Function.view := c_Function.new_c_Function (+function_Name,
-                                                                                        Self.name_Map_of_c_type.Element (+"void"));
-            begin
-               the_Placeholder.Parameters.append (c_Parameter.new_c_Parameter (the_Name => +"Self",
-                                                                               the_Type => Self.current_c_Class.all'Access));
-               the_Placeholder.is_Virtual     := True;
-               the_Placeholder.is_Placeholder := True;
-
-               Self.current_c_Class.nameSpace.add (the_Placeholder.all'Access);
-            end;
+            Self.current_c_Class.nameSpace.add (new_Placeholder.all'Access);
          end if;
 
          if c_Function."/=" (the_new_Function, null)     -- No function is made for an overload which cannot be told apart in Ada.
@@ -4481,26 +4500,17 @@ is
            and then not has_a_hidden_Place     -- Which has its place already.
          then
             --  Such an overload is a virtual function of C++ all the same, and has its place in the vtable. Its place
-            --  holder is not abstract, though the function is pure: a class which defines the function cannot have it
-            --  told apart either, so that its definition is left out, and the class would else be abstract in Ada
-            --  (Bullet's 'btCollisionDispatcher', of the two 'getInternalManifoldPool' of 'btDispatcher', one 'const').
+            --  holder is abstract where the function is pure ('new_Placeholder'): a class which defines the function
+            --  cannot have it told apart either, so that its definition is left out, and overrides the place holder
+            --  (Bullet's 'btCollisionDispatcher', of the two 'getInternalManifoldPool' of 'btDispatcher', one
+            --  'const'). (Until 2026-12-27 the place holder was not abstract, lest that class be abstract in Ada.)
             --
             --  One which overrides a function of another base than the parent of the Ada type has a place of its own
             --  too, among those of its class. (Until 2026-12-11 whatever the core says to override had none: of the
             --  two 'GetValue' of PoDoFo's 'PdfNameTrees', one 'const', which override those of its second base,
             --  'PdfNameTreeOperations', the second had no place, and each function after it was one place early.)
             --
-            declare
-               the_Placeholder : constant c_Function.view := c_Function.new_c_Function (+function_Name,
-                                                                                        Self.name_Map_of_c_type.Element (+"void"));
-            begin
-               the_Placeholder.Parameters.append (c_Parameter.new_c_Parameter (the_Name => +"Self",
-                                                                               the_Type => Self.current_c_Class.all'Access));
-               the_Placeholder.is_Virtual     := True;
-               the_Placeholder.is_Placeholder := True;
-
-               Self.current_c_Class.nameSpace.add (the_Placeholder.all'Access);
-            end;
+            Self.current_c_Class.nameSpace.add (new_Placeholder.all'Access);
          end if;
       end;
 
@@ -6709,7 +6719,7 @@ is
       the_Class : constant Node_Pointer := Self.getCurrentClass;
       the_Child :          Node_Pointer;
 
-      procedure hold_a_Place (For_the : in String;   is_Abstract : in Boolean)
+      procedure hold_a_Place (For_the : in String;   is_Abstract : in Boolean;   Key : in unbounded_String := null_unbounded_String)
       is
          the_Function : constant c_Function.view := c_Function.new_c_Function (+For_the,
                                                                                Self.name_Map_of_c_type.Element (+"void"));
@@ -6719,6 +6729,7 @@ is
          the_Function.is_Virtual     := True;
          the_Function.is_Abstract    := is_Abstract;
          the_Function.is_Placeholder := True;
+         the_Function.held_Key       := Key;     -- By which a class below that declares the function overrides the place holder.
 
          Self.current_c_Class.nameSpace.add (the_Function.all'Access);
       end hold_a_Place;
@@ -6819,6 +6830,62 @@ is
       --
       is (for some Each of Self.current_c_Class.base_Classes => Each.has_virtual_Destructor);
 
+      procedure note_what_overrides_a_held_Place
+      --
+      --  A place holder of a pure function is abstract, so that no type of Ada is derived from its class which C++
+      --  could not call the function of. A class below which declares the function has it, and Ada has nothing to
+      --  add: the place holder is overridden there, by one which is not abstract, and by an abstract one again where
+      --  the class declares the function pure again. Else a type of Ada which is derived from that class would be
+      --  asked for the place holder, and what it gave would take the place of the function of C++.
+      --
+      --  So each function which the class declares that overrides a virtual one of the parent of the Ada type, or of a
+      --  parent of that, is noted here, from its declaration, whatever becomes of it in the binding: one which is
+      --  bound, one which is called through its wrapper, one which is private, one which the interface file ignores
+      --  and one which cannot be bound are all functions which C++ has. The transformer looks for the place holder
+      --  of the key ('held_Key_of') which a parent has, and overrides it where there is one. A note is no function:
+      --  it is not virtual, holds no place, and nothing is written of it.
+      --
+      --  (Until 2026-12-27 a place holder was overridden where the transformer met a definition which cannot be bound
+      --  either, and in a class which C++ does not take for abstract: that of a function which is ignored was abstract
+      --  in every class down to that one.)
+      --
+      is
+         the_Member : Node_Pointer := first_Child (the_Class);
+      begin
+         if Self.current_c_Class.base_Classes.is_Empty
+         then
+            return;
+         end if;
+
+         while the_Member /= null
+         loop
+            if         Attribute (the_Member, "nodeType") = "cdecl"
+              and then declares_a_Function (the_Member)
+              and then get_Attribute (the_Member, "defaultargs")  = null     -- One of fewer arguments, which the core adds, is no function of C++.
+              and then Attribute (the_Member, "feature:extend")   = ""
+              and then Attribute (the_Member, "delete")           = ""
+              and then ada.Strings.fixed.Index (Attribute (the_Member, "storage"), "static") = 0
+              and then ada.Strings.fixed.Index (Attribute (the_Member, "storage"), "friend") = 0
+              and then overrides_one_of_the_Parent (the_Member)
+            then
+               declare
+                  the_Note : constant c_Function.view := c_Function.new_c_Function (+Attribute (the_Member, "name"),
+                                                                                    Self.name_Map_of_c_type.Element (+"void"));
+               begin
+                  the_Note.Parameters.append (c_Parameter.new_c_Parameter (the_Name => +"Self",
+                                                                           the_Type => Self.current_c_Class.all'Access));
+                  the_Note.is_a_Note   := True;
+                  the_Note.is_Abstract := Attribute (the_Member, "abstract") /= "";
+                  the_Note.held_Key    := held_Key_of (the_Member);
+
+                  Self.current_c_Class.nameSpace.add (the_Note.all'Access);
+               end;
+            end if;
+
+            the_Member := next_Sibling (the_Member);
+         end loop;
+      end note_what_overrides_a_held_Place;
+
       procedure hold_the_Places_of_the_Destructor
       --
       --  They have the names of a destructor which is bound, so that the destructor of a derived class, which may be
@@ -6873,7 +6940,8 @@ is
                                  and then declares_a_Function (the_Child)                  -- its own all the same, for what it returns.
                                  and then is_placed_by_its_Result (Self, the_Child, the_Class)))
             then
-               hold_a_Place (Attribute (the_Child, "name"), is_Abstract => Attribute (the_Child, "abstract") /= "");
+               hold_a_Place (Attribute (the_Child, "name"), is_Abstract => Attribute (the_Child, "abstract") /= "",
+                                                            Key         => held_Key_of (the_Child));
 
             --  A destructor is virtual where that of any base class is, declared so or not, and one which does not
             --  override the places of the parent of the Ada type has two of its own. (Until 2026-12-12 the places
@@ -6907,6 +6975,11 @@ is
         and then not the_Parent_has_a_virtual_Destructor
       then
          hold_the_Places_of_the_Destructor;
+      end if;
+
+      if Before = null     -- The last member has been dealt with.
+      then
+         note_what_overrides_a_held_Place;
       end if;
    end add_hidden_Virtuals;
 
@@ -14519,6 +14592,7 @@ is
 
       the_ada_subProgram.director_Symbol      := the_c_Function.director_Symbol;
       the_ada_subProgram.director_is_Abstract := the_c_Function.director_is_Abstract;
+      the_ada_subProgram.virtual_Key          := the_c_Function.held_Key;
 
       the_ada_subProgram.construction_Parameters := the_c_Function.construction_Parameters;
       the_ada_subProgram.construction_Arguments  := the_c_Function.construction_Arguments;

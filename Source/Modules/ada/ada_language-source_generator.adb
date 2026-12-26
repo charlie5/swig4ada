@@ -8258,6 +8258,40 @@ is
       is_Abstract : Boolean := False;
       Count       : Natural := 0;
 
+      function held_abstractly (Key : in unbounded_String) return ada_Subprogram.view
+      --
+      --  The place holder which the class has for the virtual function of a key ('held_Key_of' of the module body),
+      --  of its own or of the nearest parent which has one, where it is abstract, as the function is pure there.
+      --  Null where there is none, and where the nearest is not abstract.
+      --
+      is
+         use ada_Type.Vectors;
+
+         the_Class : ada_Type.composite.a_record.view := the_Package.cpp_class_Type;
+      begin
+         if Key = ""
+         then
+            return null;
+         end if;
+
+         loop
+            for Each of the_Class.declaration_Package.Subprograms
+            loop
+               if         Each.link_Symbol = "unbound"
+                 and then Each.virtual_Key = Key
+               then
+                  return (if Each.is_Abstract then Each else null);
+               end if;
+            end loop;
+
+            exit when the_Class.base_Classes.is_Empty;
+
+            the_Class := ada_Type.composite.a_record.view (the_Class.base_Classes.first_Element);
+         end loop;
+
+         return null;
+      end held_abstractly;
+
       procedure need (the_Type : in ada_Type.view)
       is
       begin
@@ -8340,6 +8374,24 @@ is
                                        & (if Each.director_is_Abstract then ""
                                           else NL & "     with Import, Convention => CPP, External_Name => """ & to_String (Each.director_Symbol) & """")
                                        & ";" & NL);
+
+                  --  The place of the function among those of the class is held, as Ada cannot call it through the
+                  --  vtable, and where the function is pure the place holder is abstract. The director defines the
+                  --  function, in C++: so its type overrides the place holder by one which is not abstract, and a
+                  --  type which is derived from it in Ada is asked for the primitive above alone. (Since 2026-12-27,
+                  --  with the place holder of such a function abstract.)
+                  --
+                  declare
+                     Held : constant ada_Subprogram.view := held_abstractly (Each.virtual_Key);
+                  begin
+                     if Held /= null
+                     then
+                        append (Body_Source,   NL
+                                             & "   overriding" & NL
+                                             & "   procedure " & Held.Name & " (Self : in out " & the_Name & ".Director.Item)" & NL
+                                             & "     with Import, Convention => CPP, External_Name => ""unbound"";" & NL);
+                     end if;
+                  end;
                end if;
             end;
          end if;

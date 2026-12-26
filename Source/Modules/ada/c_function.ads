@@ -32,6 +32,8 @@ is
          is_Abstract   : Boolean := False;
          is_Overriding : Boolean := False;
          is_Placeholder : Boolean := False;     -- A virtual function which is not bound, and only holds its place in the vtable.
+         held_Key       : unbounded_String;     -- Of a virtual function: what one which overrides it is known by ('held_Key_of'), for where its place is held.
+         is_a_Note      : Boolean := False;     -- No function: it notes that its class declares one of this key which overrides one of a parent, pure where 'is_Abstract' (see the transformer).
          is_Constant    : Boolean := False;     -- A member function which is 'const': one of its name and parameters which is not is another function.
 
          is_Constructor    : Boolean := False;

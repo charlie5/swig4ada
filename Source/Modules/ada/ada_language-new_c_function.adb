@@ -251,6 +251,15 @@ begin
                                         and then get_Attribute (the_Node, "defaultargs") = null
                                         and then not Self.following_a_using_Declaration
                                         and then not is_called_through_its_Wrapper (Self, Node_Pointer (the_Node));
+
+            --  Where the function cannot be bound, or Ada cannot tell it from another, its place is held, and a class
+            --  below which declares it overrides the place holder: it is known by this. So is one which is called
+            --  through its wrapper, whose place is held, and which a director of its class defines.
+            --
+            if is_declared_Virtual (the_Node)
+            then
+               new_Function.held_Key := held_Key_of (Node_Pointer (the_Node));
+            end if;
          end if;
 
          nameSpace.add (new_Function.all'Access);

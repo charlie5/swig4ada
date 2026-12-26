@@ -25,6 +25,7 @@ is
          Name               : unbounded_String;
          c_Name             : unbounded_String;      -- The name which C has it by, which its Ada name may differ from (a prefix, where it would be taken for another).
          c_Signature        : unbounded_String;      -- Of a place holder, the types of the parameters of the function whose place it holds (see the transformer).
+         virtual_Key        : unbounded_String;      -- Of a function which C++ declares virtual, and of the place holder of one: what a function which overrides it is known by ('held_Key' of 'c_Function').
          Parameters         : ada_Parameter.Vector;
          return_Type        : ada_Type.view;
 
