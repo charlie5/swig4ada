@@ -54,3 +54,21 @@ struct Holder
 
   static Pack shared;
 };
+
+/* A reference is an address whatever it refers to, so a typedef of a reference to a type which nothing declares, and
+   of one to an array of such a type, is asked nothing: no check stands against a use of either, and the tool gives no
+   warning of it. (Until 2026-12-27 each was a type of which the compiler was asked, as the others here are.) */
+
+typedef Veiled   &veiled_ref;
+typedef Veiled  (&veiled_row) [2];
+
+typedef int         (*veiled_reader) (veiled_ref);
+typedef veiled_row  (*veiled_giver)  (int);
+
+extern veiled_ref the_veiled;
+
+struct Referrer
+{
+  veiled_ref one;
+  veiled_row row;
+};

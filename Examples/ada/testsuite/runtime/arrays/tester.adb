@@ -7,9 +7,15 @@ with
      arrays.Trailing,
      arrays.Trailed_item,
      arrays.Tail,
+     arrays.Kept_rows,
+     arrays.trio_ref,
+     arrays.table_ref,
+
+     row_Functions,
 
      swig.Pointers,
      interfaces.C.Strings,
+     system,
 
      Checks;
 
@@ -269,6 +275,71 @@ begin
              and then trailing_same (the_Item'unchecked_Access).v = 7
              and then trailing_count                         = 3,   "a class which is named with its keyword, a pointer to a class, and a constant number");
    end return_Types_which_follow_an_Arrow;
+
+   typedefs_of_References_to_Arrays :
+   declare
+      use swig.Pointers;
+      use type system.Address,
+               swig.int_Array;
+
+      Three     : aliased swig.int_Array    := [1, 2, 3];
+      Halves    : aliased swig.double_Array := [0.25, 0.5];
+      Letters   : aliased char_array        := [0 => 'a', 1 => 'b', 2 => 'c', 3 => 'd'];
+      Table     : aliased swig.int_Array    := [1, 2, 3, 4, 5, 6];
+      Vecs      : aliased Vec3.Item_Array   := [(v => [1.0, 2.0, 3.0]), (v => [4.0, 5.0, 6.5])];
+      Places    : aliased int_pointer_Array := [Three (0)'unchecked_Access, Three (2)'unchecked_Access];
+      Shorts    : aliased swig.short_Array  := [20, 30];
+
+      a_Trio    : constant trio_ref .Item   := the_trio;
+      a_Table   : constant table_ref.Item   := the_table;
+      the_Rows  : constant unshown_ref      := the_unshown;
+
+      the_Kept  : aliased  Kept_rows.Item   := Kept_rows.construct (Three (0)'unchecked_Access, Halves (0)'unchecked_Access, the_Rows);
+   begin
+      --  A typedef of a reference to an array is a typedef of the pointer to the first of its elements, as a parameter
+      --  which is such a reference is. (Until 2026-12-27 it was a structure which is declared and not defined: an
+      --  address, of which the compiler was asked what it is wherever no function of the wrapper stands.)
+      --
+      check (trio_sum (Three (0)'unchecked_Access) = 6,                 "a typedef of a reference to an array is given the first of its elements");
+      check (trio_size (Three (0)'unchecked_Access) = 12,               "and is the whole of the array to C++");
+
+      trio_fill (Three (0)'unchecked_Access, 7);
+      check (Three = [7, 8, 9],                                         "which C++ writes through it");
+
+      check (pair_sum (Halves (0)'unchecked_Access) = 0.75,             "one to an array of constants");
+      check (letters_ends (Strings.to_chars_ptr (Letters'unchecked_Access, nul_Check => Standard.False)) = 97 + 100 * 100,
+                                                                        "one to an array of characters, which is the pointer to them");
+      check (moved_sum (Three (0)'unchecked_Access) = 24,               "an rvalue reference to an array");
+      check (table_corner (Table (0)'unchecked_Access) = 6,             "one to an array of two dimensions");
+      check (vecs_last (Vecs (0)'unchecked_Access) = 6.5,               "one to an array of a class");
+      check (places_sum (Places (0)'unchecked_Access) = 16,             "one to an array of pointers");
+      check (again_sum (Three (0)'unchecked_Access) = 24,               "and a typedef of such a typedef");
+      check (given_twice (Three (0)'unchecked_Access) = 14,             "the type itself is the pointer still, after its typedef");
+
+      check (a_Trio.all = 4 and trio_sum (a_Trio) = 15,             "a function returns one as the first of the elements");
+      check (c_int_Pointers.Value (a_Trio, Length => 3) = [4, 5, 6],  "from which Ada reads the others");
+      check (a_Table.all = 1 and table_corner (a_Table) = 60,       "and so with one of two dimensions");
+
+      check (unshown_sum (the_Rows) = 15 and the_Rows /= system.null_Address,
+                                                                        "one to an array of a type which is not shown is an address, handed back as it came");
+      check (unshown_value (unshown_second) = 8,                        "and so is a reference to such a type");
+
+      check (summed_by (the_summer, a_Trio) = 15,                     "a pointer to a function which takes one is given by C++ and called by it");
+      check (the_summer.all (a_Trio) = 15,                            "and called by Ada");
+      check (summed_by (row_Functions.sum_of'Access, a_Trio) = 1_015, "a function of Ada of that profile is called by C++ with the array");
+      check (given_by (row_Functions.row_of'Access, 1) = 50,            "and one which returns such a reference gives C++ its array");
+      check (unshown_by (row_Functions.sum_through'Access) = 115,       "and one which takes an address for the array which is not shown");
+
+      check (the_Kept.before = 1 and the_Kept.after = 2,                "a class which holds such references has its other members in their places");
+      check (    the_Kept.row   .all'Address = Three  (0)'Address
+             and the_Kept.halves.all'Address = Halves (0)'Address
+             and the_Kept.unshown            = the_Rows,                "and each reference as the address of its array");
+      check (Kept_rows.Item'Object_Size / 8 = Integer (kept_size),      "and is of the size which C++ has");
+      check (kept_sum (the_Kept'unchecked_Access) = 1 + 20 + 800 + 8_000 and kept_halves (the_Kept'unchecked_Access) = 0.75,
+                                                                        "as C++ reads it");
+      check (Kept_rows.with_shorts (the_Kept, Shorts (0)'unchecked_Access) = 59,
+                                                                        "and a typedef of its own is one too");
+   end typedefs_of_References_to_Arrays;
 
    finish;
 end Tester;

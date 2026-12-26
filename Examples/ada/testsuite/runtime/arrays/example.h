@@ -158,3 +158,70 @@ inline auto trailing_item (int v)                  -> struct Trailed_item   { Tr
 inline auto trailing_same (Trailed_item* the_item) -> Trailed_item*         { return the_item; }
 inline auto trailing_count ()                      -> const int             { return 3; }
 inline auto trailing_call (int (*f) (int), int v)  -> int                   { return f (v); }
+
+
+/* A typedef of a reference to an array is a typedef of the pointer to the first of its elements, as a parameter which is such a
+   reference is: C++ passes, returns and holds the address of the array. One to an array of a type which the interface does not
+   show is an address, as a typedef of a pointer to such a type is. (Until 2026-12-27 each was a structure which is declared and
+   not defined, of which the compiler is asked what it is: the wrapper of a pointer to a function which takes one did not compile,
+   as its check found no handle, a warning asked for a definition of the type, and a class which holds one had no layout.) */
+
+#ifndef SWIG
+struct Unshown { int value; };
+#endif
+
+typedef int          (&trio_ref)      [3];
+typedef const double (&pair_ref)      [2];
+typedef char         (&letters_ref)   [4];
+typedef int          (&&trio_moved)   [3];
+typedef int          (&table_ref)     [2][3];
+typedef Vec3         (&vecs_ref)      [2];
+typedef int         *(&places_ref)    [2];
+typedef trio_ref       trio_again;
+typedef Unshown      (&unshown_ref)   [2];
+typedef Unshown       &unshown_one;
+
+typedef int       (*trio_summer)    (trio_ref);
+typedef trio_ref  (*trio_giver)     (int);
+typedef int       (*unshown_summer) (unshown_ref);
+
+inline int         trio_sum       (trio_ref t)                    { return t [0] + t [1] + t [2]; }
+inline int         trio_size      (trio_ref t)                    { return (int) sizeof (t); }
+inline void        trio_fill      (trio_ref t, int v)             { t [0] = v;   t [1] = v + 1;   t [2] = v + 2; }
+inline double      pair_sum       (pair_ref p)                    { return p [0] + p [1]; }
+inline int         letters_ends   (letters_ref l)                 { return l [0] + 100 * l [3]; }
+inline int         moved_sum      (trio_moved t)                  { return t [0] + t [1] + t [2]; }
+inline int         table_corner   (table_ref t)                   { return t [1][2]; }
+inline double      vecs_last      (vecs_ref v)                    { return v [1].v [2]; }
+inline int         places_sum     (places_ref p)                  { return *p [0] + *p [1]; }
+inline int         again_sum      (trio_again t)                  { return t [0] + t [1] + t [2]; }
+inline trio_ref    the_trio       ()                              { static int it [3] = { 4, 5, 6 };   return it; }
+inline table_ref   the_table      ()                              { static int it [2][3] = { { 1, 2, 3 }, { 4, 5, 60 } };   return it; }
+inline unshown_ref the_unshown    ()                              { static Unshown it [2] = { { 7 }, { 8 } };   return it; }
+inline int         unshown_sum    (unshown_ref u)                 { return u [0].value + u [1].value; }
+inline int         unshown_value  (unshown_one u)                 { return u.value; }
+inline unshown_one unshown_second ()                              { return the_unshown () [1]; }
+inline int         summed_by      (trio_summer f, trio_ref t)     { return f (t); }
+inline int         given_by       (trio_giver f, int which)       { return f (which) [1]; }
+inline int         unshown_by     (unshown_summer f)              { return f (the_unshown ()); }
+inline trio_summer the_summer     ()                              { return &trio_sum; }
+inline int         given_twice    (int (&t) [3])                  { return 2 * t [0]; }     /* The type itself, after its typedef. */
+
+struct Kept_rows
+{
+  typedef short (&shorts_ref) [2];
+
+  int          before;
+  trio_ref     row;
+  pair_ref     halves;
+  unshown_ref  unshown;
+  int          after;
+
+  Kept_rows (trio_ref r, pair_ref h, unshown_ref u) : before (1), row (r), halves (h), unshown (u), after (2)   {}
+
+  int with_shorts (shorts_ref s) const   { return s [0] + s [1] + row [2]; }
+};
+
+inline int    kept_sum     (const Kept_rows* k)   { return k->before + 10 * k->after + 100 * k->row [1] + 1000 * k->unshown [1].value; }
+inline double kept_halves  (const Kept_rows* k)   { return k->halves [0] + k->halves [1]; }
+inline int    kept_size    ()                     { return (int) sizeof (Kept_rows); }

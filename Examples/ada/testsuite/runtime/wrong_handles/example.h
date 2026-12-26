@@ -47,3 +47,23 @@ struct Holder
 
   static Pack shared;
 };
+
+
+/* A type which is no handle, and which the interface file names through references alone: a reference is an address
+   whatever it refers to, so nothing is wrong with any use of these. */
+
+struct Veiled { long first, second; };
+
+typedef Veiled   &veiled_ref;
+typedef Veiled  (&veiled_row) [2];
+
+typedef int         (*veiled_reader) (veiled_ref);
+typedef veiled_row  (*veiled_giver)  (int);
+
+extern veiled_ref the_veiled;
+
+struct Referrer
+{
+  veiled_ref one;
+  veiled_row row;
+};
