@@ -32,6 +32,9 @@ with
      namespaces.Local_service,
      namespaces.Tracked,
      namespaces.Tracked_below,
+     namespaces.Own_kept,
+     namespaces.Left_part,
+     namespaces.Right_part,
      namespaces.Pointers,
 
      interfaces.C.Strings,
@@ -366,6 +369,21 @@ begin
       Backend_2    .delete (the_Backend);
       Tracked_below.delete (the_Tracked);
    end Classes_whose_Names_another_Type_has;
+
+   --  'own' uses itself, by its name and by its whole name, and 'left' and 'right' use each other. (Until 2026-12-26
+   --  the first ended the run, at an assertion of the core.)
+   --
+   Namespaces_which_use_themselves :
+   declare
+      the_Kept  : aliased Own_kept  .Item := (kept => 4);
+      the_Left  : aliased Left_part .Item := (l    => 9);
+      the_Right : aliased Right_part.Item := (r    => 2);
+   begin
+      check (own_held = 71,                                                              "a function of a namespace which uses itself is bound");
+      check (own_more (the_Kept'unchecked_Access) = 5,                                   "and one which takes a class of it, where it uses itself by its whole name");
+      check (right_sum (the_Left'unchecked_Access, the_Right'unchecked_Access) = 11,     "a function of a namespace takes a class of one which uses it in turn");
+      check (left_sum  (the_Left'unchecked_Access, the_Right'unchecked_Access) = 7,      "and so does one of that namespace");
+   end Namespaces_which_use_themselves;
 
    finish;
 end Tester;

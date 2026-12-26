@@ -166,3 +166,43 @@ namespace sound
     int held;
   };
 }
+
+
+/* What no compiler takes, and the tool reads all the same (2026-12-26; until then each ended the run, at a
+   'PROGRAM_ERROR'). A class which would hold an object of itself, as it is written, through a typedef, in an array or
+   through a member of another class: the member is left out (862), and the class is one which C++ alone makes. And a
+   structure which is defined again by its tag, where a typedef names each definition: the later one is left out
+   (861), and what is declared with it is of the first. A header comes to that where a macro which stands between
+   'struct' and the brace of each of its structures is not defined, and so is the tag of them all
+   ('cupti_activity_deprecated.h' of CUDA, bound alone). The compiler is shown each without what the tool leaves out. */
+
+#ifdef SWIG
+struct Looped                                         { Looped       inner;     int count; };
+struct Looped_named;     typedef Looped_named looped_t;
+struct Looped_named                                   { looped_t     inner;     int count; };
+struct Looped_row                                     { Looped_row   row [2];   int count; };
+struct Looped_far;
+struct Looped_near                                    { Looped_far   far;       int count; };
+struct Looped_far                                     { Looped_near  near;      int count; };
+
+typedef struct Twice { int a; }                       Twice_first;
+typedef struct Twice { Twice_first inner;   int b; }  Twice_second;
+#else
+struct Looped                                         { int count; };
+struct Looped_named                                   { int count; };     typedef Looped_named looped_t;
+struct Looped_row                                     { int count; };
+struct Looped_far                                     { int count; };
+struct Looped_near                                    { Looped_far   far;       int count; };
+
+typedef struct Twice { int a; }                       Twice_first;
+typedef Twice_first                                   Twice_second;
+#endif
+
+inline int count_of_looped  (const Looped&       l)   { return l.count; }
+inline int count_of_named   (const looped_t&     l)   { return l.count + 1; }
+inline int count_of_row     (const Looped_row&   l)   { return l.count + 2; }
+inline int count_of_near    (const Looped_near&  l)   { return l.count + l.far.count; }
+inline int count_of_far     (const Looped_far&   l)   { return l.count + 3; }
+inline int first_of_twice   (const Twice_first&  t)   { return t.a; }
+inline int second_of_twice  (const Twice_second& t)   { return t.a + 1; }
+inline int after_those      ()                        { return 17; }

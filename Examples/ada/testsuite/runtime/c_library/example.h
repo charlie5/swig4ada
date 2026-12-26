@@ -2788,3 +2788,45 @@ struct fp_ops { int (*steps [2]) (int);   int count; };
 static void fp_fill (struct fp_ops* ops)                    { ops->steps [0] = fp_double;   ops->steps [1] = fp_square;   ops->count = 100; }
 static int  fp_run  (struct fp_ops* ops, int which, int x)  { return ops->steps [which] (x) + ops->count; }
 static int  fp_call (int which, int x)                      { return fp_steps [which] (x); }
+
+
+/* What no compiler takes, and the tool reads all the same (2026-12-26; until then each ended the run, at a
+   'PROGRAM_ERROR'). A structure which would hold an object of itself, as it is written, through a typedef, in an array
+   or through a member of another structure: the member is left out (862), and the structure is one which C alone
+   makes. And a structure which is defined again by its tag, where a typedef names each definition: the later one is
+   left out (861), and what is declared with it is of the first, as a pointer and a variable are here. A header comes
+   to that where a macro which stands between 'struct' and the brace of each of its structures is not defined, and so
+   is the tag of them all ('cupti_activity_deprecated.h' of CUDA, bound alone). The compiler is shown each without what
+   the tool leaves out. */
+
+#ifdef SWIG
+struct loop_self                                          { struct loop_self  inner;     int count; };
+typedef struct loop_named loop_named_t;
+struct loop_named                                         { loop_named_t      inner;     int count; };
+struct loop_row                                           { struct loop_row   row [2];   int count; };
+struct loop_near                                          { struct loop_far   far;       int count; };
+struct loop_far                                           { struct loop_near  near;      int count; };
+
+typedef struct again_tag { int a; }                       again_first;
+typedef struct again_tag { again_first inner;   int b; }  again_second, *again_second_ptr;
+struct again_tag { double c; }                            again_held;
+#else
+struct loop_self                                          { int count; };
+struct loop_named                                         { int count; };     typedef struct loop_named loop_named_t;
+struct loop_row                                           { int count; };
+struct loop_far                                           { int count; };
+struct loop_near                                          { struct loop_far   far;       int count; };
+
+typedef struct again_tag { int a; }                       again_first;
+typedef again_first                                       again_second, *again_second_ptr;
+struct again_tag                                          again_held = { 23 };
+#endif
+
+static int loop_count_of_self   (struct loop_self*  l)    { return l->count; }
+static int loop_count_of_named  (loop_named_t*      l)    { return l->count + 1; }
+static int loop_count_of_row    (struct loop_row*   l)    { return l->count + 2; }
+static int loop_count_of_near   (struct loop_near*  l)    { return l->count + l->far.count; }
+static int loop_count_of_far    (struct loop_far*   l)    { return l->count + 3; }
+static int again_of_first       (again_first*       t)    { return t->a; }
+static int again_of_second      (again_second_ptr   t)    { return t->a + 1; }
+static int again_after_those    (void)                    { return 17; }

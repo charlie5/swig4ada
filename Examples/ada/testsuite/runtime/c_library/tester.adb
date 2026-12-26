@@ -16,6 +16,14 @@ with
      c_library.guild_rec,
      c_library.scope_t,
      c_library.option_t,
+     c_library.loop_self,
+     c_library.loop_named_t,
+     c_library.loop_row,
+     c_library.loop_near,
+     c_library.loop_far,
+     c_library.again_first,
+     c_library.again_second,
+     c_library.again_second_ptr,
      c_library.plot_t,
      c_library.plot_state,
      c_library.plot_stack,
@@ -3214,6 +3222,55 @@ begin
       the_Ops.steps (1) := callbacks.triple'Access;
       check (fp_run (the_Ops'unchecked_Access, 1, 5) = 115,          "and C calls a function of Ada which Ada puts into it");
    end Arrays_of_Pointers_to_Functions;
+
+   --  What no compiler takes. 'loop_self' would hold an object of itself as it is written, 'loop_named' through a
+   --  typedef, 'loop_row' in an array, and 'loop_far' through a member of 'loop_near', which holds one of it. The
+   --  member is left out, and each is a structure which C alone makes, whose other members are reached by a function.
+   --  (Until 2026-12-26 each ended the run.)
+   --
+   Structures_which_would_hold_themselves :
+   declare
+      the_Self  : constant c_library.loop_self   .Pointer := c_library.loop_self   .new_Item;
+      the_Named : constant c_library.loop_named_t.Pointer := c_library.loop_named_t.new_Item;
+      the_Row   : constant c_library.loop_row    .Pointer := c_library.loop_row    .new_Item;
+      the_Near  : constant c_library.loop_near   .Pointer := c_library.loop_near   .new_Item;
+      the_Far   : constant c_library.loop_far    .Pointer := c_library.loop_far    .new_Item;
+   begin
+      c_library.loop_self   .count (the_Self) .all                          := 5;
+      c_library.loop_named_t.count (the_Named).all                          := 6;
+      c_library.loop_row    .count (the_Row)  .all                          := 7;
+      c_library.loop_near   .count (the_Near) .all                          := 10;
+      c_library.loop_far    .count (c_library.loop_near.far (the_Near)).all := 20;
+      c_library.loop_far    .count (the_Far)  .all                          := 4;
+
+      check (loop_count_of_self  (the_Self)  = 5,      "a structure which would hold an object of itself is bound without that member");
+      check (loop_count_of_named (the_Named) = 7,      "and so is one which would hold itself through a typedef");
+      check (loop_count_of_row   (the_Row)   = 9,      "and one which would hold an array of itself");
+      check (loop_count_of_near  (the_Near)  = 30,     "a structure which holds one that would hold it in turn keeps its member");
+      check (loop_count_of_far   (the_Far)   = 7,      "and the other is bound without its own");
+
+      c_library.loop_self   .delete (the_Self);
+      c_library.loop_named_t.delete (the_Named);
+      c_library.loop_row    .delete (the_Row);
+      c_library.loop_near   .delete (the_Near);
+      c_library.loop_far    .delete (the_Far);
+   end Structures_which_would_hold_themselves;
+
+   --  'again_tag' is defined a second time, as 'again_second', which holds the first by its typedef, and a third time
+   --  with a variable: each later definition is left out, and what is declared with it (the typedef, the pointer and
+   --  the variable) is of the first. (Until 2026-12-26 the second ended the run.)
+   --
+   A_Structure_which_is_defined_again :
+   declare
+      the_First  : aliased  c_library.again_first     .Item := (a => 8);
+      the_Second : aliased  c_library.again_second    .Item := (a => 9);
+      the_Third  : constant c_library.again_second_ptr.Item := the_Second'unchecked_Access;
+   begin
+      check (again_of_first  (the_First'unchecked_Access) = 8,     "a structure which is defined again by its tag is bound as it is defined first");
+      check (again_of_second (the_Third) = 10,                     "and the names of the later definition are those of the first");
+      check (again_held.a = 23,                                    "and so is a variable which is declared with a later definition");
+      check (again_after_those = 17,                               "and what follows them is bound");
+   end A_Structure_which_is_defined_again;
 
    finish;
 end Tester;

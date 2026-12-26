@@ -429,3 +429,17 @@ inline int                oak_sum       (const Oak& o)                   { retur
 inline long               elm_sum       (const Elm& e)                   { return (long) e.cut + e.rings; }
 inline Elm::rings_t       elm_rings     (Elm::cut_t c,  Elm::ringed_t r) { return (long) c * 1000 + r; }
 inline Elm::cut_t         elm_cut       (int which)                      { return which == 0 ? Elm::knotty : Elm::straight; }
+
+
+/* A namespace which uses itself, which C++ takes: 'namespace own {}  namespace own { using namespace own; }', as the
+   headers of Imath and OpenEXR come to where a macro names the namespace and the one which is used alike
+   ('ImathNamespace.h', bound alone). So does one which uses itself by its whole name, and so do two which use each
+   other. (Until 2026-12-26 the first ended the run, at an assertion of the core: 'SwigType_inherit_scope'.) */
+
+namespace own   {}
+namespace own   { using namespace own;     struct Own_kept { int kept; };   inline int own_held ()                   { return 71; } }
+namespace own   { using namespace ::own;                                    inline int own_more (const Own_kept& k)  { return k.kept + 1; } }
+
+namespace left  { struct Left_part  { int l; }; }
+namespace right { using namespace left;    struct Right_part { int r; };    inline int right_sum (const Left_part& a, const Right_part& b)  { return a.l + b.r; } }
+namespace left  { using namespace right;                                    inline int left_sum  (const Left_part& a, const Right_part& b)  { return a.l - b.r; } }
