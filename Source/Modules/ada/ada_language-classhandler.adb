@@ -23,6 +23,30 @@ is
    Status         :          C.int with Unreferenced;
    Quiet          :          Logger.Silence (Wanted => Self.is_of_an_imported_Module (N)) with Unreferenced;     -- What there is to say of an imported
    use type C.int;                                                                                                -- class, its own run said.
+   function is_defined_a_second_Time return Boolean
+   --
+   --  Whether a class of the name of this one is defined already, so that this is a second definition of it. Neither
+   --  C nor C++ has one, and the core does not see it where each of the two is named by a typedef, as it enters a
+   --  class by that name: 'typedef struct TAG { int a; } First;  typedef struct TAG { First inner; int b; } Second;',
+   --  which a header comes to where a macro that stands between 'struct' and the brace of each of its structures is
+   --  not defined, and so is the tag of them all ('cupti_activity_deprecated.h' of CUDA, bound alone).
+   --
+   --  The later one is left out, with a warning, and what is declared with it is of the first, as 'struct TAG' then
+   --  is: the typedef 'Second' is one of 'First', as 'typedef struct TAG Second;' would be.
+   --  (Until 2026-12-26 it was taken for the definition of a class which is declared ahead: the class was made anew
+   --  with the members of the second, one of which is of the class itself above, and the run ended where the model
+   --  asked what the class holds.)
+   --
+   is
+      use type c_Type.a_c_type_Kind;
+      its_Form : constant unbounded_String := +String'(+DOH_Pointer (node_Type));
+   begin
+      return         Self.swig_type_Map_of_c_type.contains (its_Form)
+            and then Self.swig_type_Map_of_c_type.Element  (its_Form).c_type_Kind = c_Type.c_Class;
+   end is_defined_a_second_Time;
+
+
+
    procedure make_the_Class
    --
    --  Makes the class of the C model, or completes one which has been declared ahead.
@@ -1001,6 +1025,15 @@ begin
    --  2026-12-05 it was taken for one, and became the class, so that what took the enumeration took the class.)
    --
    yield_the_Name (Self, +String'(+DOH_Pointer (node_Type)));
+
+   if is_defined_a_second_Time
+   then
+      warn (not_Bound,   "The " & Attribute (the_Node, "kind") & " '" & String'(+DOH_Pointer (node_Type)) & "' is defined again"
+                       & (if class_Name /= String'(+DOH_Pointer (node_Type)) then ", as '" & class_Name & "'" else "")
+                       & ": that definition is left out, and what is declared with it is of the first one.");
+      unindent_Log;
+      return SWIG_OK;
+   end if;
 
    make_the_Class;
    note_its_Comment;

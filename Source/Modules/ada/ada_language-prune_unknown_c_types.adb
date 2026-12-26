@@ -524,6 +524,19 @@ begin
 
             Each.forget_unknown_Bases;     -- A class is in the map once for each of its names.
 
+            --  A member which would hold an object of its own class, as it is written, through a typedef, in an array
+            --  or through the members of another class ('struct A { struct A inner; };'), which the class did not take
+            --  (see 'refused_Members' of 'c_Type'). No compiler takes such a class. (Until 2026-12-26 the member was
+            --  taken, and the run ended where the model asked what the class holds: at a 'PROGRAM_ERROR'.)
+            --
+            for the_Member of Each.refused_Members
+            loop
+               warn_of (Each, Layout,   "The member '" & the_Member & "' of class '" & Each.Name & "' would hold an object of the class itself"
+                                      & ", so it is left out. The layout of the record does not match that of the class.");
+            end loop;
+
+            Each.forget_refused_Members;
+
             --  (A class with virtual functions, a base which it does not inherit virtually and a virtual base in it was
             --  warned of here, and lost its layout, until 2026-11-28: its record is a type extension, which was left to
             --  GNAT. It is laid out now, as any type extension is, and the source generator warns of one which is not.)

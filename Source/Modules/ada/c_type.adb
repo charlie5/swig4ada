@@ -1568,10 +1568,124 @@ is
 
 
 
+   function holds (Self : access Item;   the_Class : in c_Type.view) return Boolean
+   is
+      Seen : c_Type.Vector;     -- A type is looked into once.
+
+      function holds_it (the_Type : in c_Type.view) return Boolean
+      is
+      begin
+         if the_Type = null
+         then
+            return False;
+
+         elsif the_Type = the_Class
+         then
+            return True;
+
+         elsif Seen.contains (the_Type)
+         then
+            return False;
+         end if;
+
+         Seen.append (the_Type);
+
+         case the_Type.my.c_type_Kind
+         is
+            when Typedef =>
+               return holds_it (the_Type.my.base_Type);
+
+            when array_Type =>
+               return holds_it (the_Type.my.element_Type);
+
+            when c_Class =>
+               declare
+                  the_Bases : constant c_Type.Vector := the_Type.my.base_Classes;
+               begin
+                  for Each of the_Bases
+                  loop
+                     if holds_it (Each)
+                     then
+                        return True;
+                     end if;
+                  end loop;
+               end;
+
+               for Each in 1 .. the_Type.my.component_Count
+               loop
+                  if holds_it (the_Type.my.Components (Each).my_Type)
+                  then
+                     return True;
+                  end if;
+               end loop;
+
+               return False;
+
+            when others =>
+               return False;
+         end case;
+      end holds_it;
+
+   begin
+      return holds_it (Self.all'Access);
+   end holds;
+
+
+
+   function is_Refused (Self : access Item;   new_Component : access c_Variable.item'Class) return Boolean
+   --
+   --  Whether the class refuses the member, as it would hold an object of the class itself. One which is refused is
+   --  noted, and the class loses its layout.
+   --
+   is
+   begin
+      if         new_Component.my_Type /= null
+        and then new_Component.my_Type.holds (Self.all'Access)
+      then
+         Self.my.refused_Members.append (new_Component.Name);
+         Self.my.has_lost_Layout := True;
+
+         return True;
+      end if;
+
+      return False;
+   end is_Refused;
+
+
+
+   function refused_Members (Self : access Item) return name_Vector
+   is
+   begin
+      if Self.my.c_type_Kind /= c_Class
+      then
+         return name_Vectors.empty_Vector;
+      end if;
+
+      return Self.my.refused_Members;
+   end refused_Members;
+
+
+
+   procedure forget_refused_Members (Self : access Item)
+   is
+   begin
+      if Self.my.c_type_Kind = c_Class
+      then
+         Self.my.refused_Members.clear;
+      end if;
+   end forget_refused_Members;
+
+
+
    procedure add_Component (Self          : access Item;
                             new_Component : access c_Variable.item'Class)
    is
    begin
+      if is_Refused (Self, new_Component)
+      then
+         return;
+      end if;
+
       make_Room (Self);
       Self.my.component_Count                      := Self.my.component_Count + 1;
       Self.my.Components (Self.my.component_Count) := new_Component;
@@ -1583,6 +1697,11 @@ is
    is
       Place : Positive := Self.my.component_Count + 1;
    begin
+      if is_Refused (Self, new_Component)
+      then
+         return;
+      end if;
+
       make_Room (Self);
 
       if new_Component.Line > 0
@@ -1606,6 +1725,11 @@ is
                                Index         : in     Positive)
    is
    begin
+      if is_Refused (Self, new_Component)
+      then
+         return;
+      end if;
+
       make_Room (Self);
 
       Self.my.Components (Index + 1 .. Self.my.component_Count + 1) := Self.my.Components (Index .. Self.my.component_Count);

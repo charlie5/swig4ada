@@ -480,6 +480,19 @@ is
    --  of an empty class of its own kind, which the layout alone tells ('ada_Layout'): a base which follows empty ones
    --  alone, and an empty one which follows one that is not, each in a class with no pointer to a table.
 
+   function  holds                               (Self : access Item;   the_Class : in c_Type.view) return Boolean;
+   --
+   --  Whether an object of the type holds one of the class: the type is the class, a typedef or an array of it, or a
+   --  class of which a base class or a member holds one. A pointer holds none.
+
+   function  refused_Members                     (Self : access Item) return name_Vector;
+   procedure forget_refused_Members              (Self : access Item);
+   --
+   --  The names of the members which a class refused, as each would hold an object of the class itself ('struct A {
+   --  struct A inner; };', which no compiler takes): 'add_Component' and its like add no such member, so that no class
+   --  of the model holds itself, which whatever walks the members of a class counts on. The class loses its layout,
+   --  and the prune step warns of each, and then forgets them, as it does the base classes which are not known.
+
    procedure add_unknown_Base                    (Self : access Item;   Name : in String);
    function  unknown_Bases                       (Self : access Item) return name_Vector;
    procedure forget_unknown_Bases                (Self : access Item);
@@ -724,6 +737,7 @@ private
                has_lost_Layout                           : Boolean := False;
                has_an_unknown_Base                       : Boolean := False;
                unknown_Bases                             : name_Vector;
+               refused_Members                           : name_Vector;     -- Those which would hold an object of the class itself.
                virtual_Bases                             : c_Type.Vector;
                requires_Interfaces_C_Int_use             : Boolean := False;
                requires_Interfaces_C_Unsigned_use        : Boolean := False;
