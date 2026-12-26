@@ -151,3 +151,15 @@ typedef const int *Tagged;
 
 inline Tagged tagged_of (int which)   { return &the_cells [which]; }
 inline int    tag_in    (Tagged tag)  { return *tag; }
+
+/* A class which a type names by its keyword, and which nothing else declares or defines: the compiler has a class
+   of no known size, so what returns one is left out, of a function and of a member function alike. Nothing
+   defines either function, as nothing can call it. */
+class Sealed make_sealed ();
+
+class Vault
+{
+public:
+  class Sealed opened ();
+  int          doors  ()   { return 2; }
+};

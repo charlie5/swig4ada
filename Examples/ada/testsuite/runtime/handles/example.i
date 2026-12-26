@@ -112,3 +112,15 @@ class Tagged;
 
 Tagged tagged_of (int which);
 int    tag_in    (Tagged tag);
+
+/* A class which a type names by its keyword is no type which the interface file declares: the keyword says that
+   the compiler has a class. Its size is not known, so the compiler is not asked, and what returns one is left
+   out, with a warning. */
+class Sealed make_sealed ();
+
+class Vault
+{
+public:
+  class Sealed opened ();
+  int          doors  ();
+};

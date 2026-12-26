@@ -2,6 +2,7 @@ with
      handles.Binding,
      handles.Holder,
      handles.Later,
+     handles.Vault,
      handles.Watcher,
 
      Watchers,
@@ -171,6 +172,11 @@ begin
 
       check (the_Tagged = raw_cell (3).all'Address,                  "a type which the interface file gives a typemap is returned as it was");
       check (tag_in (the_Tagged'Address) = 13,                       "and is taken as that typemap takes it");
+
+      --  A class which a type names by its keyword alone is no such type: what returns one is left out, of a
+      --  function and of a member function (the warnings of the case), and the rest of the class is bound.
+      --
+      check (Vault.doors (Vault.construct) = 2,                      "a class whose function returns one which a keyword alone declares is bound but for that function");
    end what_is_as_it_was;
 
    finish;
