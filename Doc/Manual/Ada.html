@@ -1788,8 +1788,12 @@ error: static assertion failed: swig4ada: 'Colour' is read as an address in 'sha
 </pre></div>
 
 <p>
-The message names the type as C has it, and the pointer to a function, the variable or the member
-(by the package of its class) as the binding has it.
+The message names the type whose definition the tool is not shown, and the pointer to a function,
+the variable or the member (by the package of its class) as the binding has it.
+Where the declaration has the type by a typedef which the tool is shown (a member of
+<tt>GLfloat</tt>, of a header which has <tt>typedef khronos_float_t GLfloat;</tt> and is bound
+without the header of <tt>khronos_float_t</tt>), the message names what that typedef is at last,
+<tt>khronos_float_t</tt>: that is the type whose definition is wanted.
 The remedy is the one which it gives: show the tool the definition of the type (include its
 header in the interface file, or define the type there), and the type is a record, an enumeration
 or a number as any other is; or leave the declaration out (<tt>%ignore</tt>).
@@ -1798,6 +1802,27 @@ compiler's own error of the size of an incomplete type, at the line of the check
 A member of such a type makes its class one which C++ alone makes, as its size is not known to
 the tool: the member is reached by a function which returns a pointer to it, and the check is of
 what that pointer points to.
+</p>
+
+<p>
+The tool says the same itself, where the binding is generated: once for each such type, with the
+first of its uses and the number of the others, at the declaration which first names the type
+(warning 865):
+</p>
+
+<div class="shell"><pre>
+shapes.i:12: Warning 865: The type 'Pack' is defined by nothing which the tool is shown. It is passed as an address by the pointer to a function 'shapes.pack_maker', and in 1 place more, where no function of the wrapper asks the compiler what it is: that is right for a handle of the size of an address alone, and the wrapper does not compile where the type is anything else. Show the tool the definition of the type.
+</pre></div>
+
+<p>
+So a header which is bound without the header of one of its types says so when it is bound, by
+one warning for the type, where the compiler would say it for each use of it.
+The tool cannot tell a handle from anything else, so the warning is given of a type which is a
+handle too, whose wrapper compiles: <tt>%warnfilter (865) Cell;</tt> ahead of the declaration of
+such a type turns it off for that type, and <tt>-w865</tt> for the whole binding.
+Where the checks are left out (below) the warning is given all the same, and ends otherwise:
+<i>and nothing checks that the type is one, as the checks of the wrapper are left out
+('-no-check-handles')</i>.
 </p>
 
 <p>
@@ -5823,6 +5848,15 @@ or a literal of an enumeration, which the wrapper then gives its value.</td>
 <td>A construct of C++ for which the module has no counterpart is bound only in part. It
 is no longer given: its uses, pointers to class members and virtual inheritance, are now
 bound.</td>
+</tr>
+
+<tr>
+<td>865</td>
+<td><tt>SWIGWARN_ADA_NOT_DEFINED</tt></td>
+<td>A type which nothing that the tool is shown defines is an address to the binding where
+no wrapper function asks the compiler what it is: in what a pointer to a function takes or
+returns, in a variable or in a member. That is right for a handle alone, which the wrapper file
+checks (<a href="#Ada_structures">Structures and unions</a>). Given once for a type.</td>
 </tr>
 
 </table>
