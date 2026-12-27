@@ -1897,6 +1897,17 @@ A pointer to a function is never right for such a type which is no handle, check
 <p>
 A class of C++ with no members is a null record of one byte, as C++ gives it, so that a
 member of its type takes the place which it takes in C++.
+A structure or a union of C with no members (<tt>struct nothing { };</tt>, an extension of
+GNU C, which gives it no size) is a null record of no size, and a member of its type takes
+no room: what follows it in its structure is where it is.
+(Until 2026-12-27 the wrapper of a header with such a member did not compile, as its checks
+took the member for a byte.)
+A structure of nothing but an array of no length (<tt>struct flex { int data [0]; };</tt>)
+has no size either, in C and in C++, and a member of its type is placed so.
+A structure which holds an array of structures of no size (<tt>struct nothing many
+[3];</tt>) is one which C or C++ alone makes, with warning 862, as Ada gives each element of
+an array room where C gives the array none: its members are reached by their functions
+(<a href="#Ada_layout">Layout</a>).
 </p>
 
 <p>
@@ -1941,6 +1952,10 @@ That is 0 for a number, <tt>null</tt> for a pointer, the null address for an add
 own zero for a structure or an array within the structure, and for an enumeration the
 literal which is 0, or the first of its literals where none is (C ends no array by such a
 one).
+The pointers of an enumeration have the same terminator, so an array of
+<tt>enum balance { owing = -1, even = 0, owed = 1 };</tt> which C ends by a zero is read to
+its <tt>even</tt> (<tt>Default_Terminator =&gt; balance'Enum_Val (0)</tt>; until 2026-12-27
+it was read to the first literal).
 A pointer to a typedef of an array has the array of zeros.
 A union has its first member, of zeros, and an array of unions, or of structures which hold
 one, is read by its length (<tt>Value (the_Pointer, Length =&gt; 3)</tt>): Ada compares no
