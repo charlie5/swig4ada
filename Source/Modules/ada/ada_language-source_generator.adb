@@ -9441,11 +9441,20 @@ is
    --  size of an address, a pointer or a number, and for nothing else. The checks of the wrapper are written of
    --  them ('handle_Checks'), and the tool warns of them ('warn_of_what_no_Wrapper_asks_of').
    --
+   --  A member which a function reaches by its address, of a class which C++ alone makes, is a use of which the tool
+   --  warns and the wrapper checks nothing ('is_Checked' is False of it), by the user's decision of 2026-12-27 ("keep
+   --  warning 865 but drop the compile-time check for such a member"): the address is right whatever the type is, as
+   --  that of a pointer to the type which any other function returns is, of which nothing is asked either. It is what
+   --  a program reads or sets through the address that is right for a handle alone. (Until then such a member was
+   --  checked as a variable is, and the wrapper of a structure which holds a class of another library by value, of
+   --  which the interface file declares the name alone, did not compile.)
+   --
    type a_handle_Use is
       record
-         Place : Positive;             -- That of its type among those of which nothing asks.
-         Macro : unbounded_String;     -- What the wrapper asks the compiler of the type there.
-         Where : unbounded_String;     -- What the binding does with it there, and in which declaration.
+         Place      : Positive;             -- That of its type among those of which nothing asks.
+         Macro      : unbounded_String;     -- What the wrapper asks the compiler of the type there.
+         Where      : unbounded_String;     -- What the binding does with it there, and in which declaration.
+         is_Checked : Boolean;              -- Whether the wrapper has the compiler hold that the type is a handle there.
       end record;
 
    package handle_use_Vectors is new ada.Containers.Vectors (Positive, a_handle_Use);
@@ -9510,7 +9519,7 @@ is
           else the_Type);
 
 
-      procedure note (the_Type : in ada_Type.view;   the_Macro : in String;   Where : in String)
+      procedure note (the_Type : in ada_Type.view;   the_Macro : in String;   Where : in String;   is_Checked : in Boolean := True)
       --
       --  Notes the use of a type which is one of those, with what the binding does with it there.
       --
@@ -9528,9 +9537,10 @@ is
             if not is_Noted.contains (the_Use)
             then
                is_Noted.insert (the_Use);
-               the_Uses.Uses.append (a_handle_Use' (Place => Place,
-                                                    Macro => +the_Macro,
-                                                    Where => +Where));
+               the_Uses.Uses.append (a_handle_Use' (Place      => Place,
+                                                    Macro      => +the_Macro,
+                                                    Where      => +Where,
+                                                    is_Checked => is_Checked));
             end if;
          end;
       end note;
@@ -9561,6 +9571,20 @@ is
       end note_what_is_held;
 
 
+      procedure note_what_is_reached (the_Member : access ada_Variable.item'Class;   of_the_Package : in ada_Package.view)
+      --
+      --  A member which a function of the wrapper reaches by its address: nothing is checked of it.
+      --
+      is
+      begin
+         note (held_by (the_Member.my_Type),
+               "",
+                 "reached by its address in '" & to_String (of_the_Package.qualified_Name) & "."
+               & to_String (the_Member.Name) & "'",
+               is_Checked => False);
+      end note_what_is_reached;
+
+
       procedure note_the_Declarations (of_the_Package : in ada_Package.view)
       is
       begin
@@ -9582,8 +9606,9 @@ is
             note_what_is_held (Each, of_the_Package);
          end loop;
 
-         --  A member: a component of a record which Ada lays out, and what a function reaches by a pointer, of a class
-         --  which C++ alone makes (as a class with a member of such a type is, whose size is not known).
+         --  A member: a component of a record which Ada lays out, which Ada reads where it stands, and what a function
+         --  reaches by a pointer, of a class which C++ alone makes (as a class with a member of such a type is, whose
+         --  size is not known), of which nothing is checked.
          --
          if         of_the_Package.cpp_class_Type /= null
            and then not of_the_Package.cpp_class_Type.is_Opaque
@@ -9601,7 +9626,7 @@ is
          loop
             if Each.reached_Member /= null
             then
-               note_what_is_held (Each.reached_Member, of_the_Package);
+               note_what_is_reached (Each.reached_Member, of_the_Package);
             end if;
          end loop;
       end note_the_Declarations;
@@ -9645,10 +9670,11 @@ is
    --  Gives, for the wrapper file, a check of each type which an interface file alone declares, where the specs have
    --  it by value as an address and no function of the wrapper stands between Ada and C++ to ask the compiler what it
    --  is ('asked_Name' of 'c_Type', from 'note_what_no_Wrapper_asks_of' of the module body): in what a pointer to a
-   --  function takes or returns, in a variable, and in a member. The binding is right there for a handle of the size
-   --  of an address, a pointer or a number, and for nothing else, so the wrapper has the compiler hold that it is
-   --  one: a binding which would pass a structure as an address, or read a smaller number with what stands after
-   --  it, does not build. (Until 2026-12-27 nothing held it, and such a binding misbehaved when it was run.)
+   --  function takes or returns, in a variable, and in a member which Ada reads where it stands. The binding is right
+   --  there for a handle of the size of an address, a pointer or a number, and for nothing else, so the wrapper has
+   --  the compiler hold that it is one: a binding which would pass a structure as an address, or read a smaller
+   --  number with what stands after it, does not build. (Until 2026-12-27 nothing held it, and such a binding
+   --  misbehaved when it was run.) A member which a function reaches by its address has no check ('a_handle_Use').
    --
    --  A check is written for what the specs of the module declare, and for nothing which was left out: the uses are
    --  sought in the Ada model ('handle_Uses_of'). The compiler is asked of the type by the name which the declaration
@@ -9662,20 +9688,23 @@ is
    begin
       for Each of the_Uses.Uses
       loop
-         declare
-            the_Type   : constant c_Type.view := the_Uses.Models.Element (Each.Place);
-            the_Number : constant String      := ada.Strings.fixed.Trim (Natural'Image (Each.Place), ada.Strings.Left);
-         begin
-            if not is_Named.contains (the_Number)
-            then
-               is_Named.insert (the_Number);
-               append (the_Checks, "typedef " & to_String (the_Type.asked_Name) & " swig_ada_asked_" & the_Number & ";" & NL);
-            end if;
+         if Each.is_Checked
+         then
+            declare
+               the_Type   : constant c_Type.view := the_Uses.Models.Element (Each.Place);
+               the_Number : constant String      := ada.Strings.fixed.Trim (Natural'Image (Each.Place), ada.Strings.Left);
+            begin
+               if not is_Named.contains (the_Number)
+               then
+                  is_Named.insert (the_Number);
+                  append (the_Checks, "typedef " & to_String (the_Type.asked_Name) & " swig_ada_asked_" & the_Number & ";" & NL);
+               end if;
 
-            append (the_Checks,   "SWIG_ADA_HANDLE_CHECK (" & to_String (Each.Macro) & " (swig_ada_asked_" & the_Number & "), "
-                                & """swig4ada: '" & shown_Name (the_Type) & "' is " & to_String (Each.Where)
-                                & ", and is no handle of that size: show the tool the definition of the type."")" & NL);
-         end;
+               append (the_Checks,   "SWIG_ADA_HANDLE_CHECK (" & to_String (Each.Macro) & " (swig_ada_asked_" & the_Number & "), "
+                                   & """swig4ada: '" & shown_Name (the_Type) & "' is " & to_String (Each.Where)
+                                   & ", and is no handle of that size: show the tool the definition of the type."")" & NL);
+            end;
+         end if;
       end loop;
 
       if the_Checks = ""
@@ -9714,8 +9743,19 @@ is
    --  known.) The warning is given where the checks are left out too ('-no-check-handles'), as nothing else then
    --  says that such a use is wrong.
    --
+   --  The use which is named is the first which the wrapper checks, with the number of the others which it checks.
+   --  A type which is only reached by its address, in members of classes which C++ alone makes ('a_handle_Use'), is
+   --  warned of in other words, with the first of those and the number of the others: no wrapper stops for it, with
+   --  the checks or without them, so the warning is all that says that what a program reads there may be wrong.
+   --
    is
-      package count_Maps is new ada.Containers.indefinite_hashed_Maps (String, Positive, ada.Strings.Hash, "=");
+      type use_Count is
+         record
+            Checked : Natural := 0;     -- The uses which the wrapper checks,
+            Reached : Natural := 0;     -- and those which a function reaches by its address, which it does not.
+         end record;
+
+      package count_Maps is new ada.Containers.indefinite_hashed_Maps (String, use_Count, ada.Strings.Hash, "=");
 
       the_Uses   : constant handle_Uses := handle_Uses_of (Self);
       the_Counts : count_Maps.Map;                   -- The uses of each type, by the name of what nothing defines.
@@ -9724,27 +9764,37 @@ is
       for Each of the_Uses.Uses
       loop
          declare
-            the_Name : constant String := shown_Name (the_Uses.Models.Element (Each.Place));
+            the_Name  : constant String := shown_Name (the_Uses.Models.Element (Each.Place));
+            the_Count :          use_Count;
          begin
             if the_Counts.contains (the_Name)
-            then   the_Counts.replace (the_Name, the_Counts.Element (the_Name) + 1);
-            else   the_Counts.insert  (the_Name, 1);
+            then
+               the_Count := the_Counts.Element (the_Name);
             end if;
+
+            if Each.is_Checked
+            then   the_Count.Checked := the_Count.Checked + 1;
+            else   the_Count.Reached := the_Count.Reached + 1;
+            end if;
+
+            the_Counts.include (the_Name, the_Count);
          end;
       end loop;
 
       for Each of the_Uses.Uses     -- In the order of the uses, so that the first of a type is the one which is named.
       loop
          declare
-            the_Type : constant c_Type.view := the_Uses.Models.Element (Each.Place);
-            the_Name : constant String      := shown_Name (the_Type);
+            the_Type  : constant c_Type.view := the_Uses.Models.Element (Each.Place);
+            the_Name  : constant String      := shown_Name (the_Type);
+            the_Count : constant use_Count   := the_Counts.Element (the_Name);
          begin
-            if not is_Told.contains (the_Name)
+            if         not is_Told.contains (the_Name)
+              and then (Each.is_Checked or else the_Count.Checked = 0)     -- A use which is checked, where the type has one.
             then
                is_Told.insert (the_Name);
 
                declare
-                  Further : constant Natural := the_Counts.Element (the_Name) - 1;
+                  Further : constant Natural := (if Each.is_Checked then the_Count.Checked else the_Count.Reached) - 1;
                   More    : constant String  := (if    Further = 0 then ""
                                                  elsif Further = 1 then ", and in 1 place more,"
                                                  else                   ", and in" & Natural'Image (Further) & " places more,");
@@ -9753,11 +9803,15 @@ is
                                      not_Defined,
                                        "The type '" & the_Name & "' is defined by nothing which the tool is shown. It is "
                                      & to_String (Each.Where) & More
-                                     & " where no function of the wrapper asks the compiler what it is: that is right for a"
-                                     & " handle of the size of an address alone, and "
-                                     & (if Self.checks_the_Handles
-                                        then "the wrapper does not compile where the type is anything else."
-                                        else "nothing checks that the type is one, as the checks of the wrapper are left out ('-no-check-handles').")
+                                     & (if Each.is_Checked
+                                        then   " where no function of the wrapper asks the compiler what it is: that is right for a"
+                                             & " handle of the size of an address alone, and "
+                                             & (if Self.checks_the_Handles
+                                                then "the wrapper does not compile where the type is anything else."
+                                                else "nothing checks that the type is one, as the checks of the wrapper are left out ('-no-check-handles').")
+                                        else   " where a function of the wrapper returns that address, which is right whatever the type"
+                                             & " is: what a program reads or sets there is an address, which is right for a handle of the"
+                                             & " size of an address alone, and nothing checks that the type is one.")
                                      & " Show the tool the definition of the type.");
                end;
             end if;
