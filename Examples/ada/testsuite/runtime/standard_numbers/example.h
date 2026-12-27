@@ -344,3 +344,104 @@ namespace sized_reals
 
 inline double   half_as_compiled  ()   { return A_HALF; }
 inline double   third_as_compiled ()   { return A_THIRD; }
+
+
+/* The two numbers which a string of the standard library, or a view of one, names within itself are 'std::size_t' and
+   'std::ptrdiff_t', as the standard has them ('std::string::size_type', 'std::wstring_view::difference_type'): each
+   is the number itself, by value, through a typedef and the alias of a class, from the outermost scope and through
+   a 'using' declaration, as a member, a static member and a variable, by a reference, a pointer and an array, in a
+   pointer to a function, under an enumeration, in a virtual function which Ada overrides, and in the value of a
+   constant. (Until 2026-12-27 each was a type which nothing defines: a function which named one was left out, and
+   an alias of one was an address, as that of Glib's 'ustring' was, 'using size_type = std::string::size_type;',
+   whose functions took and returned their counts in an address, whose class lost its layout for a member of one,
+   and of which the tool warned.) */
+
+#include <string_view>
+
+namespace counted
+{
+  inline std::string::size_type               counted_in    (const std::string& text)                    { return text.size (); }
+  inline std::string::difference_type         apart         (std::string::size_type from, std::string::size_type to)
+                                                                                                         { return (std::string::difference_type) to - (std::string::difference_type) from; }
+
+  inline std::wstring::size_type              wide_next     (std::wstring::size_type n)                  { return n + 1; }
+  inline std::u16string::size_type            next_16       (std::u16string::size_type n)                { return n + 16; }
+  inline std::u32string::difference_type      back_32       (std::u32string::difference_type n)          { return n - 32; }
+  inline std::string_view::size_type          view_next     (std::string_view::size_type n)              { return n + 2; }
+  inline std::wstring_view::difference_type   wide_back     (std::wstring_view::difference_type n)       { return n - 3; }
+  inline ::std::string::size_type             outer_next    (::std::string::size_type n)                 { return n + 4; }
+
+  typedef std::string::size_type   place_t;
+  using   gap_t                  = std::string::difference_type;
+
+  inline place_t                   after         (place_t place)                                        { return place + 1; }
+  inline gap_t                     wider         (gap_t gap)                                            { return gap * 2; }
+
+  inline void                      advance       (std::string::size_type& place)                        { place += 5; }
+  inline std::string::size_type    place_at      (const std::string::size_type* place)                  { return *place; }
+  inline std::string::size_type    places        (const std::string::size_type values [], int count)
+  {
+    std::string::size_type  sum = 0;
+
+    for (int i = 0;  i < count;  i++)   sum += values [i];
+
+    return sum;
+  }
+
+  typedef std::string::size_type (*placer) (std::string::size_type);
+
+  inline std::string::size_type    placed_by     (placer with, std::string::size_type place)            { return with (place); }
+
+  enum class Reach : std::string::size_type   { near_by = 1, far_off = 5000000000 };
+
+  inline int                       size_of_reach ()                                                     { return (int) sizeof (Reach); }
+  inline Reach                     other_reach   (Reach reach)                                          { return reach == Reach::near_by ? Reach::far_off : Reach::near_by; }
+
+  const std::string::size_type     the_limit     = 4096;
+  const std::string::size_type     the_greatest  = static_cast<std::string::size_type> (-1);            /* A cast to one of a value below zero, which is its greatest. */
+  const int                        the_width     = sizeof (std::string::size_type);
+  const int                        top_bit_of_it = (int) (static_cast<std::wstring::size_type> (-1) >> 63);     /* 1, where a cast which left the value as it is would give -1. */
+
+  inline std::string::size_type    greatest_as_compiled ()   { return the_greatest; }
+  inline int                       width_as_compiled    ()   { return the_width; }
+  inline int                       top_bit_as_compiled  ()   { return top_bit_of_it; }
+
+  std::string::size_type           the_place     = 77;     /* A variable, whose symbol has no tag of a string. */
+
+  inline std::string::size_type    place_as_compiled ()      { return the_place; }
+
+
+  /* A class which has the two as its own, as Glib's 'ustring' has them. */
+
+  class Passage
+  {
+  public:
+    using size_type       = std::string::size_type;
+    using difference_type = std::string::difference_type;
+
+    static const size_type   npos = std::string::npos;     /* The greatest of them, by the value of its declaration. */
+    static size_type         made;                         /* How many were made: a static member with a symbol of its own. */
+
+    size_type         length;
+    char              mark;
+    difference_type   shift;
+
+    explicit Passage (size_type length = 0) : length (length), mark ('t'), shift (0)   { ++made; }
+    virtual ~Passage ()   {}
+
+    size_type           size     () const                                { return length; }
+    size_type           found    (char what, size_type from = 0) const   { return what == mark ? from : size_type (npos); }
+    void                resize   (size_type count)                       { length = count; }
+    difference_type     moved    (difference_type by)                    { shift += by;  return shift; }
+
+    virtual size_type   clipped  (size_type most) const                  { return length < most ? length : most; }
+    size_type           through  (size_type most) const                  { return clipped (most); }
+  };
+
+  Passage::size_type Passage::made = 0;
+
+  inline int                   size_of_passage  ()                    { return (int) sizeof (Passage); }
+  inline Passage::size_type    npos_as_compiled ()                    { return Passage::npos; }
+  inline Passage::size_type    made_as_compiled ()                    { return Passage::made; }
+  inline void                  fill_passage     (Passage* passage)    { passage->shift = -5000000000LL;   passage->length = 5000000000u;   passage->mark = 'm'; }
+}

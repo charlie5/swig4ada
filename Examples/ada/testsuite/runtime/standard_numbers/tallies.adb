@@ -32,4 +32,23 @@ is
       return 3 * n;
    end tripled;
 
+
+
+   overriding
+   function clipped (Self : access Clip;
+                     most : in     C.size_t) return C.size_t
+   is
+   begin
+      Self.Calls := Self.Calls + 1;
+      return Self.length + most;     -- Where the class gives the lesser of them.
+   end clipped;
+
+
+
+   function two_on (place : in C.size_t) return C.size_t
+   is
+   begin
+      return place + 2;
+   end two_on;
+
 end Tallies;

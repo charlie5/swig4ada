@@ -590,6 +590,18 @@ begin
       check (standard_Type ("uint8_t").its_Type = an_unsigned_char,                                            "and by the names of its library");
       check (standard_Type ("char8_t").its_Type = an_unsigned_char,                                            "a character of UTF-8 is one with no sign");
       check (Image (c_Expressions.Value_of ("(char8_t) 200 + 100", No_Values)) = "300",                        "so a cast to one keeps a value beyond 127");
+      check (         standard_Type ("std::string::size_type").its_Type = an_unsigned_long
+             and then standard_Type ("std::u16string_view::difference_type").its_Type = a_long,                "the two numbers which a string names within itself are those of the library");
+      check (         string_Number ("std::wstring::size_type") = "size_t"
+             and then string_Number ("std::string_view::difference_type") = "ptrdiff_t",                       "each by the name of the number which it is");
+      check (         string_Number ("std::string::value_type") = ""
+             and then string_Number ("std::string") = ""
+             and then string_Number ("std::vector::size_type") = ""
+             and then string_Number ("lib::string::size_type") = ""
+             and then string_Number ("std::string::size_type::rest") = "",                                     "and no other name is one");
+      check (Image (c_Expressions.Value_of ("sizeof (std::string::size_type)", No_Values)) = "8",              "so the size of one is that of the number");
+      check (Image (c_Expressions.Value_of ("static_cast<std::wstring::size_type> (-1) >> 63", No_Values)) = "1",
+                                                                                                               "and a cast to one gives a number with no sign");
       check (standard_Type ("Shape").Kind = not_a_Type,                                                        "any other name is no standard type");
    end conversions;
 

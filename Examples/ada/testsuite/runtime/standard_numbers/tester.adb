@@ -8,6 +8,7 @@ with
      standard_numbers.Packet,
      standard_numbers.Gauge,
      standard_numbers.Dial,
+     standard_numbers.Passage,
 
      Tallies,
 
@@ -416,6 +417,112 @@ begin
       check (         A_HALF  = half_as_compiled
              and then A_THIRD = third_as_compiled,                  "and so has a macro which casts to one");
    end real_numbers_which_are_named_by_their_Size;
+
+
+   --  The two numbers which a string of the standard library, or a view of one, names within itself
+   --  ('std::string::size_type', 'std::wstring_view::difference_type') are 'std::size_t' and 'std::ptrdiff_t', as the
+   --  standard has them. (Until 2026-12-27 each was a type which nothing defines: a function which named one was left
+   --  out, and an alias of one was an address, in which the functions of Glib's 'ustring' took and returned their
+   --  counts, whose class lost its layout for a member of one, and whose 'npos' was imported by a symbol with the tag
+   --  of a string, which no object has.)
+   --
+   numbers_which_a_String_names_within_itself :
+   declare
+      use swig.std_Strings;
+      use type Reach,
+               C.char;
+
+      the_Text    : aliased std_String;
+      a_Place     : aliased C.size_t          := 37;
+      the_Values  : aliased swig.size_t_Array := [5_000_000_000, 20, 22];
+      the_Passage : aliased Passage.Item      := Passage.construct (length => 30);
+      the_Clip    : aliased Tallies.Clip      := (Passage.construct (length => 30) with Calls => 0);
+   begin
+      greeting (Result => the_Text'unchecked_Access);
+      check (counted_in (the_Text'unchecked_Access) = 5,            "a function returns a 'std::string::size_type', which is the number itself");
+      destruct (the_Text);
+
+      check (         apart (from => 5_000_000_000, to => 20) = -4_999_999_980
+             and then apart (from => 20, to => 5_000_000_000) =  4_999_999_980,
+                                                                    "two of them are taken by value, and a 'std::string::difference_type' is returned, below zero too");
+      check (         wide_next (C.size_t'Last - 1) = C.size_t'Last
+             and then next_16   (5_000_000_000)     = 5_000_000_016
+             and then back_32   (-5_000_000_000)    = -5_000_000_032,
+                                                                    "so are those of a string of wide characters, of UTF-16 and of UTF-32");
+      check (         view_next (C.size_t'Last - 2) = C.size_t'Last
+             and then wide_back (C.ptrdiff_t'First + 3) = C.ptrdiff_t'First,
+                                                                    "and those of a view, and of a view of wide characters");
+      check (outer_next (C.size_t'Last - 4) = C.size_t'Last,        "one which is named from the outermost scope");
+
+      check (         place_t'Last  = C.size_t'Last
+             and then gap_t  'First = C.ptrdiff_t'First
+             and then standard_numbers.size_type'Last        = C.size_t'Last
+             and then standard_numbers.difference_type'First = C.ptrdiff_t'First,
+                                                                    "a typedef and an alias of one, and those which a class has as its own, are the number");
+      check (         after (C.size_t'Last - 1) = C.size_t'Last
+             and then wider (-2_500_000_000)    = -5_000_000_000,   "a function takes and returns each by value");
+
+      advance (a_Place'unchecked_Access);
+      check (a_Place = 42,                                          "C++ writes one of the caller through a reference");
+      check (place_at (a_Place'unchecked_Access) = 42,              "and reads one through a pointer to a constant");
+      check (places (the_Values (0)'unchecked_Access, count => 3) = 5_000_000_042,
+                                                                    "an array of them is read");
+      check (placed_by (Tallies.two_on'Access, place => 5_000_000_040) = 5_000_000_042,
+                                                                    "C++ calls a function of Ada with one, by value");
+
+      check (         Reach'Size = 8 * size_of_reach
+             and then Reach'Size = 64,                              "an enumeration over one is of eight bytes");
+      check (         other_reach (near_by) = far_off
+             and then other_reach (far_off) = near_by,              "and is taken and returned at its width");
+
+      check (the_limit = 4_096,                                     "a constant of one has its value");
+      check (         the_greatest = greatest_as_compiled
+             and then the_greatest = C.size_t'Last,                 "a cast to one of a value below zero gives its greatest");
+      check (         the_width = width_as_compiled
+             and then the_width = 8,                                "the size of one is that of a 'std::size_t'");
+      check (         top_bit_of_it = top_bit_as_compiled
+             and then top_bit_of_it = 1,                            "and a cast to one within the value of a constant gives a number with no sign");
+
+      check (         the_place = place_as_compiled
+             and then the_place = 77,                               "a variable of one is read by its symbol, which has no tag of a string");
+      the_place := 5_000_000_000;
+      check (place_as_compiled = 5_000_000_000,                     "and C++ reads what Ada wrote to it");
+
+      check (         Passage.npos = npos_as_compiled
+             and then Passage.npos = C.size_t'Last,                 "a constant static member of the alias of a class has its value, the greatest");
+      check (         Passage.made = made_as_compiled
+             and then Passage.made = 2,                             "and one which is no constant is read by its symbol, which has no tag either");
+      Passage.made := 5_000_000_000;
+      check (made_as_compiled = 5_000_000_000,                      "and written by it");
+
+      check (         Passage.Item'Object_Size = 8 * size_of_passage
+             and then the_Passage.length = 30
+             and then the_Passage.mark   = 't'
+             and then the_Passage.shift  = 0,                       "a class with members of both is laid out as C++ has it, and its constructor takes one");
+
+      fill_passage (the_Passage'unchecked_Access);
+      check (         the_Passage.length = 5_000_000_000
+             and then the_Passage.mark   = 'm'
+             and then the_Passage.shift  = -5_000_000_000,          "Ada reads what C++ wrote to them");
+
+      check (the_Passage.size = 5_000_000_000,                      "a member function returns one");
+      check (         the_Passage.found ('m', from => 7) = 7
+             and then the_Passage.found ('m')            = 0
+             and then the_Passage.found ('x')            = Passage.npos,
+                                                                    "one takes one, with a default, and returns the greatest for what is not found");
+      the_Passage.resize (count => 12);
+      check (the_Passage.size = 12,                                 "one takes one by value");
+      check (         the_Passage.moved (by => -5_000_000_000) = -10_000_000_000
+             and then the_Passage.shift = -10_000_000_000,          "and one takes and returns a difference");
+
+      check (         the_Passage.clipped (most => 9)  = 9
+             and then the_Passage.through (most => 40) = 12,        "a virtual function of one is called through the vtable, and by C++ itself");
+      check (         the_Clip.through (most => 12) = 42
+             and then the_Clip.Calls = 1,                           "and C++ calls an override of Ada with one, by value");
+
+      Passage.destruct_0 (the_Passage);
+      Passage.destruct_0 (Passage.Item (the_Clip));
+   end numbers_which_a_String_names_within_itself;
 
    finish;
 end Tester;
