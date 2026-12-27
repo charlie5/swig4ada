@@ -1588,11 +1588,18 @@ template <typename T> struct swig_ada_element<T []>                       { type
    does not compile where the operator cannot be reached. The class is asked as from within itself, as the destructor
    of C++ which frees an object asks it, so where its operator is not public the wrapper is compiled with access
    opened, as it is for any member which is not public. 'swig_ada_free' is for a class with a base class which the
-   interface does not show, which may have one or none: it takes the global one where the class has none. */
+   interface does not show, which may have one or none: it takes the global one where the class has none.
+
+   'swig_ada_destructor_is_virtual' says whether the destructor of such a class is virtual, which the Ada module
+   does not see where a base class may make it so: the function which destructs an object and frees it frees only
+   where it is, as the destructor of C++ which frees is that of a virtual destructor alone. */
 #include <new>
 #include <cstddef>
 
 #if __cplusplus >= 201103L
+#  include <type_traits>
+#  define swig_ada_destructor_is_virtual(Class) (std::has_virtual_destructor<Class>::value)
+
 template <int Rank> struct swig_ada_rank : swig_ada_rank<Rank - 1> {};
 template <>         struct swig_ada_rank<0> {};
 
@@ -1639,6 +1646,7 @@ static void swig_ada_any_free (T* object, swig_ada_rank<0>)
 #else   /* Before C++11 the compiler cannot be asked, and the global one is taken, as it was until 2026-11-28. */
 #  define swig_ada_free_by_its_class(object) ::operator delete ((void*) (object))
 #  define swig_ada_free(object)              ::operator delete ((void*) (object))
+#  define swig_ada_destructor_is_virtual(Class) (true)     /* Nor of this: the object is freed, as it was until 2026-12-27. */
 #endif
 #endif
 %}

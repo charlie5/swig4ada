@@ -54,6 +54,30 @@ is
        or else String'(+doh_Item (Swig_unref_call (Self.getCurrentClass))) /= "");
 
 
+   type a_Freeing is (Never, Always, Asked);
+
+
+   function Freeing return a_Freeing
+   --
+   --  Whether 'destruct' of the class frees the object once it has destructed it, as the destructor of C++ which
+   --  frees does. Only a virtual destructor has that one, and only of a class which C++ lets be deleted. Of any other
+   --  class 'destruct' destructs the object where it is, as 'destruct_0' does, and programs call it so of objects
+   --  which Ada declared. (Asked once the bases of the class are known to have a virtual destructor or none.)
+   --
+   --  Where a base class is one which the interface does not show, the tool does not see whether the destructor is
+   --  virtual by it, and the compiler is asked, in the function which destructs and frees ('swig_ada_destructor_
+   --  is_virtual' of the fragment 'SwigAdaFree'). No object of such a class is declared by Ada.
+   --
+   --  (Until 2026-12-27 the function which destructs and frees was written for any class with a table of virtual
+   --  functions whose destructor the wrapper makes, whatever the destructor: 'destruct' of an object which Ada
+   --  declared, of a class whose destructor is not virtual, gave its place on the stack to 'operator delete'.)
+   --
+   is (if    is_never_deleted                         then Never
+       elsif is_Virtual or by_a_Base                  then Always
+       elsif Self.current_c_Class.has_an_unknown_Base then Asked
+       else                                                Never);
+
+
    function the_freeing_Function return String
    --
    --  The function of C++ by which the storage of an object of the class is freed, once it is destructed, as the
@@ -242,7 +266,8 @@ begin
    --  the name by which C++ knows it: an argument may be a typedef, a default argument is left out, and the
    --  arguments of a variadic template are a pack. Such a destructor is two functions of the wrapper too. Each
    --  names the destructor of its own class, so that it is not a virtual call: the function is itself what the
-   --  vtable of a type which is derived in Ada holds.
+   --  vtable of a type which is derived in Ada holds. A destructor which is not virtual, of a class with a table of
+   --  virtual functions, is the first of the two alone ('Freeing').
    --
    --  So is a destructor which is defined in its class ('virtual ~X () {}', '~X () override = default;') or which
    --  C++ gives the class: it is inline, and a library need have no symbol for it, as C++ makes it wherever it is
@@ -257,9 +282,12 @@ begin
                    or check_Attribute (the_Node, "access", "private"))
    then
       declare
-         the_Class : constant String  := as_a_Type (Self, +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (Self.getCurrentClass, "name")))));
-         is_Freed  : constant Boolean := not is_never_deleted;
-         the_Free  : constant String  := (if is_Freed then the_freeing_Function else "");
+         the_Class   : constant String    := as_a_Type (Self, +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (Self.getCurrentClass, "name")))));
+         the_Freeing : constant a_Freeing := Freeing;
+         is_Freed    : constant Boolean   := the_Freeing /= Never;
+         the_Free    : constant String    := (if is_Freed then the_freeing_Function else "");
+         Where       : constant String    := (if the_Freeing = Asked then "if (swig_ada_destructor_is_virtual (swig_ada_class)) "     -- The compiler says.
+                                                                     else "");
       begin
          if         is_Freed
            and then the_Free /= "::operator delete"
@@ -269,7 +297,7 @@ begin
 
          destruct_Symbol := wrapper_Symbol (Self, "ada_destruct_" & class_cpp_Name);
          delete_Symbol   := (if is_Freed then wrapper_Symbol (Self, "ada_delete_" & class_cpp_Name)
-                                         else destruct_Symbol);     -- There is no deleting variant: C++ refuses the 'delete'.
+                                         else destruct_Symbol);     -- There is no deleting variant.
 
          print_to (DOH_Pointer (Self.f_Ada),   "extern ""C"" void " & to_String (destruct_Symbol) & " (" & the_Class & " * self)" & NL
                                              & "{"                                                                              & NL
@@ -281,7 +309,7 @@ begin
                                                      & "{"                                                                            & NL
                                                      & "  typedef " & the_Class & " swig_ada_class;"                                  & NL
                                                      & "  self->swig_ada_class::~swig_ada_class ();"                                  & NL
-                                                     & "  " & the_Free & " (self);"                                                   & NL
+                                                     & "  " & Where & the_Free & " (self);"                                           & NL
                                                      & "}"                                                                            & NL & NL
                                                 else   ""));     -- One print, as each ends its text with a line.
       end;
