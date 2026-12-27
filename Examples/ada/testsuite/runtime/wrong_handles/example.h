@@ -12,6 +12,7 @@ enum   Colour { red, green, blue };               /* A number which is smaller t
 typedef double Real;                              /* A number of that size, which is passed otherwise. */
 class  Hidden;                                    /* A class which nothing defines. */
 typedef short Unseen;                             /* A smaller number, which the interface file names through typedefs alone. */
+struct Lone   { long first, second; };            /* A structure which a member alone holds: Ada has its address, of which nothing is checked. */
 
 typedef Unseen  count_t;
 typedef count_t tally_t;
@@ -44,6 +45,7 @@ struct Holder
   Single  single;
   Colour  colour;
   tally_t tally;
+  Lone    lone;
 
   static Pack shared;
 };

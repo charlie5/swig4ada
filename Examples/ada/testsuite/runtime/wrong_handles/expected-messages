@@ -1,5 +1,4 @@
 swig4ada: 'Colour' is passed as an address by the pointer to a function 'wrong_handles.painter', and is no handle of that size: show the tool the definition of the type.
-swig4ada: 'Colour' is read as an address in 'wrong_handles.Holder.colour', and is no handle of that size: show the tool the definition of the type.
 swig4ada: 'Colour' is read as an address in 'wrong_handles.some_colours', and is no handle of that size: show the tool the definition of the type.
 swig4ada: 'Colour' is read as an address in 'wrong_handles.the_colour', and is no handle of that size: show the tool the definition of the type.
 swig4ada: 'Hidden' is passed as an address by the pointer to a function 'wrong_handles.hider', and is no handle of that size: show the tool the definition of the type.
@@ -9,9 +8,7 @@ swig4ada: 'Pack' is read as an address in 'wrong_handles.Holder.shared', and is 
 swig4ada: 'Pack' is read as an address in 'wrong_handles.the_pack', and is no handle of that size: show the tool the definition of the type.
 swig4ada: 'Real' is passed as an address by the pointer to a function 'wrong_handles.weigher', and is no handle of that size: show the tool the definition of the type.
 swig4ada: 'Single' is passed as an address by the pointer to a function 'wrong_handles.single_taker', and is no handle of that size: show the tool the definition of the type.
-swig4ada: 'Single' is read as an address in 'wrong_handles.Holder.single', and is no handle of that size: show the tool the definition of the type.
 swig4ada: 'Unseen' is passed as an address by the pointer to a function 'wrong_handles.counter', and is no handle of that size: show the tool the definition of the type.
-swig4ada: 'Unseen' is read as an address in 'wrong_handles.Holder.tally', and is no handle of that size: show the tool the definition of the type.
 swig4ada: 'Unseen' is read as an address in 'wrong_handles.the_count', and is no handle of that size: show the tool the definition of the type.
 swig4ada: 'Unseen' is read as an address in 'wrong_handles.the_tally', and is no handle of that size: show the tool the definition of the type.
 swig4ada: 'Unseen' is read as an address in 'wrong_handles.the_unseen', and is no handle of that size: show the tool the definition of the type.

@@ -80,3 +80,14 @@ typedef struct { int before;  Cell cell;  Ticket ticket; } Kept;
 
 Kept *kept_one     (void);
 int   cell_kept_by (const Kept *kept);
+
+/* A structure which is no handle, held by value: its member is reached by its address, of which nothing is checked. */
+
+struct Latch;
+
+typedef struct { int before;  Latch latch;  Latch spare [2];  int after; } Latched;
+
+Latched *latched_one (void);
+long     state_of    (const Latch *latch);
+void     turn        (Latch *latch);
+long     second_of   (const Latch *latches);

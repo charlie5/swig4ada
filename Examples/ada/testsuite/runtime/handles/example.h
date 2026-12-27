@@ -120,6 +120,24 @@ Cell Kept::shared = &the_cells [1];
 inline Kept *new_kept     ()                   { return new Kept { 7, &the_cells [2], 1009ul }; }
 inline int   cell_kept_by (const Kept *kept)   { return *kept->cell; }
 
+/* A class which is no handle, held by value in a structure, as a structure holds a class of another library of
+   which the interface file declares the name alone. Ada has the address of the member, which a function of the
+   wrapper returns and which is right whatever the class is: no check stands against it, and the wrapper compiles. */
+struct Latch { long turns;  long state [3]; };
+
+struct Latched
+{
+  int   before;
+  Latch latch;
+  Latch spare [2];
+  int   after;
+};
+
+inline Latched *new_latched ()                         { return new Latched { 5, { 3, { 1, 2, 3 } }, { { 4, { 4, 5, 6 } }, { 5, { 7, 8, 9 } } }, 8 }; }
+inline long     state_of    (const Latch *latch)       { return latch->turns * 100 + latch->state [0] + latch->state [1] + latch->state [2]; }
+inline void     turn        (Latch *latch)             { ++latch->turns; }
+inline long     second_of   (const Latch *latches)     { return state_of (latches + 1); }
+
 /* A class which the interface file defines, whose members take and return such types: virtual ones too, which
    a class below overrides. */
 class Holder

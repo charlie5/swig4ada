@@ -10,6 +10,7 @@ typedef union  { long whole;  void *place; } Either;     /* A union of that size
 typedef enum   { red, green, blue } Colour;              /* A number which is smaller than an address. */
 typedef double Real;                                     /* A number of that size, which is passed otherwise. */
 typedef short  Unseen;                                   /* A smaller number, which the interface file names through typedefs alone. */
+typedef struct { long first, second; } Lone;             /* A structure which a member alone holds: Ada has its address, of which nothing is checked. */
 
 typedef Unseen  count_t;
 typedef count_t tally_t;
@@ -32,4 +33,4 @@ extern count_t the_count;
 extern tally_t the_tally;
 extern Unseen  the_unseen;
 
-typedef struct { int before;  Cell cell;  Single single;  Colour colour;  tally_t tally; } Holder;
+typedef struct { int before;  Cell cell;  Single single;  Colour colour;  tally_t tally;  Lone lone; } Holder;

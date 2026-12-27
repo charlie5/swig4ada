@@ -2,6 +2,7 @@ with
      handles.Binding,
      handles.Holder,
      handles.Kept,
+     handles.Latched,
      handles.Later,
      handles.Vault,
      handles.Watcher,
@@ -168,8 +169,8 @@ begin
       the_Kept : constant Kept.Pointer := new_kept;
    begin
       --  A variable, a member and what a pointer to a function takes or returns are the handle itself, with no function
-      --  of the wrapper to ask what the type is: the wrapper holds, where it is compiled, that each such type is a
-      --  handle of the size of an address ('SWIG_ADA_HANDLE_CHECK').
+      --  of the wrapper to ask what the type is: the wrapper holds, where it is compiled, that each such type of a
+      --  variable or of a pointer to a function is a handle of the size of an address ('SWIG_ADA_HANDLE_CHECK').
       --
       check (held_in (handles.the_cell) = 12,                                     "the value of a variable of the type is such a handle");
       check (Number_in (handles.the_ticket) = 1042,                               "and of one which is a number");
@@ -195,6 +196,28 @@ begin
 
       Kept.delete (the_Kept);
    end where_no_Wrapper_stands;
+
+
+   a_Member_which_is_no_Handle :
+   declare
+      the_Latched : constant Latched.Pointer := new_latched;
+   begin
+      --  A member of a class which the interface file alone declares is reached by its address, which a function of the
+      --  wrapper returns. That is right whatever the class is, so the wrapper checks nothing of it, and compiles with
+      --  a member which is no handle: C++ is given the address, and reads and changes the object there. (Until
+      --  2026-12-27 such a member was checked as a variable is, and the wrapper of this case would not have compiled.)
+      --
+      check (state_of (Latched.latch (the_Latched)) = 306,                        "a member which is no handle is reached by its address, which C++ takes");
+
+      turn (Latched.latch (the_Latched));
+      check (state_of (Latched.latch (the_Latched)) = 406,                        "and C++ changes the object there");
+
+      check (state_of  (Latched.spare (the_Latched)) = 415,                       "an array of them is reached by the address of its first");
+      check (second_of (Latched.spare (the_Latched)) = 524,                       "from which C++ reaches the next");
+      check (Latched.after (the_Latched).all = 8,                                 "and the member which follows them is where C++ has it");
+
+      Latched.delete (the_Latched);
+   end a_Member_which_is_no_Handle;
 
 
    a_Class_derived_in_Ada :

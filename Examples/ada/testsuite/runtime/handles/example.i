@@ -88,6 +88,23 @@ struct Kept
 Kept *new_kept     ();
 int   cell_kept_by (const Kept *kept);
 
+/* A class which is no handle, held by value: its member is reached by its address, of which nothing is checked. */
+
+class Latch;
+
+struct Latched
+{
+  int   before;
+  Latch latch;
+  Latch spare [2];
+  int   after;
+};
+
+Latched *new_latched ();
+long     state_of    (const Latch *latch);
+void     turn        (Latch *latch);
+long     second_of   (const Latch *latches);
+
 class Holder
 {
 public:

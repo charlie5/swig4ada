@@ -664,7 +664,8 @@ is
    --
    --  The wrapper checks too that a type which the interface file alone declares is a handle, where the binding has it
    --  by value and no function of the wrapper asks. 'check_Handles' is False for a case whose input hides a class and
-   --  has a variable or a member of it ('-no-check-handles').
+   --  has a variable of it ('-no-check-handles'). No case is so now: the two of upstream which hide a class hold it in
+   --  a member, which is reached by its address and is not checked since 2026-12-27.
    --
    is
    begin
@@ -1353,14 +1354,19 @@ is
    procedure check_the_handle_Assertions
    --
    --  A type which an interface file alone declares is an address to Ada, and where no function of the wrapper stands
-   --  between Ada and C++ (in what a pointer to a function takes or returns, in a variable and in a member) the
-   --  wrapper holds that it is a handle of the size of an address. The cases 'handles' and 'handles_c' show that those
-   --  checks pass. This shows that they can fail: 'runtime/wrong_handles' has each such use of a structure, of one of
-   --  the size of an address, of a smaller number, of a real number and of a class which nothing defines, beside those
+   --  between Ada and C++ (in what a pointer to a function takes or returns, and in a variable) the wrapper holds
+   --  that it is a handle of the size of an address. The cases 'handles' and 'handles_c' show that those checks
+   --  pass. This shows that they can fail: 'runtime/wrong_handles' has each such use of a structure, of one of the
+   --  size of an address, of a smaller number, of a real number and of a class which nothing defines, beside those
    --  of a handle, in C++ and in C. Each wrapper must not compile, with the message of each use which is wrong and of
    --  no other ('expected-messages', 'expected-messages-c'), and must compile once the checks are turned off, by the
    --  macro where it is compiled and by the option '-no-check-handles' where it is generated: the wrapper then has no
    --  check, and is otherwise what it was.
+   --
+   --  A member is reached by its address, which a function of the wrapper returns and which is right whatever the
+   --  type is: no message is of a member (2026-12-27, by the user's decision; until then each member of 'Holder'
+   --  which is no handle had one), and a type which a member alone holds ('Lone') is warned of in words of its own,
+   --  which are the same with the checks and without them.
    --
    --  A message names the type which nothing that the tool is shown defines, and not a typedef of it which the
    --  interface file has: each has a typedef of a name which nothing declares, and a typedef of that one. And the
@@ -2045,7 +2051,7 @@ begin
       generate ("using1.i",                         use_CPP => True);
       generate ("using2.i",                         use_CPP => True);
       generate ("using_namespace.i",                use_CPP => True);
-      generate ("valuewrapper_opaque.i",            use_CPP => True,   check_Handles => False);     -- 'AA' has a member of a class which SWIG is only told the name of.
+      generate ("valuewrapper_opaque.i",            use_CPP => True);     -- 'AA' has a member of a class which SWIG is only told the name of: it is reached by its address, of which the wrapper checks nothing.
       generate ("virtual_poly.i",                   use_CPP => True);
    end if;
 
@@ -2420,7 +2426,7 @@ begin
       generate ("namespace_chase.i",                          use_CPP => True);
       generate ("namespace_forward_declaration.i",            use_CPP => True);
       generate ("native_directive.i",                         use_CPP => True);
-      generate ("naturalvar_more.i",                          use_CPP => True,   check_Handles => False);     -- 'S' has a member of a structure which SWIG is only told the name of.
+      generate ("naturalvar_more.i",                          use_CPP => True);     -- 'S' has a member of a structure which SWIG is only told the name of: it is reached by its address, of which the wrapper checks nothing.
       generate ("naturalvar_onoff.i",                         use_CPP => True);
       generate ("nested_class.i",                             use_CPP => True,     check_Layout => False);     -- 'Outer2' has a member which is shown to SWIG and not to the compiler.
       generate ("nested_directors.i",                         use_CPP => True);

@@ -14,6 +14,7 @@ class Single;
 class Colour;
 class Real;
 class Hidden;
+class Lone;
 
 typedef int    (*cell_reader)  (Cell);
 typedef Pack   (*pack_maker)   (int);
@@ -51,9 +52,15 @@ struct Holder
   Single  single;
   Colour  colour;
   tally_t tally;
+  Lone    lone;
 
   static Pack shared;
 };
+
+/* A member is reached by its address, which a function of the wrapper returns and which is right whatever the type
+   is: no check stands against a member of 'Holder', whatever it holds, and the tool warns of 'Lone', which nothing
+   else has, in words of its own, which are the same where the checks are left out. (Until 2026-12-27 a member was
+   checked as a variable is.) The static member is a variable, and is checked. */
 
 /* A reference is an address whatever it refers to, so a typedef of a reference to a type which nothing declares, and
    of one to an array of such a type, is asked nothing: no check stands against a use of either, and the tool gives no

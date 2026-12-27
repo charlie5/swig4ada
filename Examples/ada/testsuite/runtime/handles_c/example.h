@@ -87,3 +87,17 @@ static Kept the_kept = { 7, &the_cells [2], 1009ul };
 
 static inline Kept *kept_one     (void)               { return &the_kept; }
 static inline int   cell_kept_by (const Kept *kept)   { return *kept->cell; }
+
+/* A structure which is no handle, held by value in another, as a structure holds one of another library of which
+   the interface file declares the name alone. Ada has the address of the member, which a function of the wrapper
+   returns and which is right whatever the structure is: no check stands against it, and the wrapper compiles. */
+typedef struct { long turns;  long state [3]; } Latch;
+
+typedef struct { int before;  Latch latch;  Latch spare [2];  int after; } Latched;
+
+static Latched the_latched = { 5, { 3, { 1, 2, 3 } }, { { 4, { 4, 5, 6 } }, { 5, { 7, 8, 9 } } }, 8 };
+
+static inline Latched *latched_one (void)                    { return &the_latched; }
+static inline long     state_of    (const Latch *latch)      { return latch->turns * 100 + latch->state [0] + latch->state [1] + latch->state [2]; }
+static inline void     turn        (Latch *latch)            { ++latch->turns; }
+static inline long     second_of   (const Latch *latches)    { return state_of (latches + 1); }

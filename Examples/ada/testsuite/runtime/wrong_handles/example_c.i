@@ -12,6 +12,7 @@ struct Single;
 struct Either;
 struct Colour;
 struct Real;
+struct Lone;
 
 typedef int    (*cell_reader)  (Cell);
 typedef Pack   (*pack_maker)   (int);
@@ -38,4 +39,7 @@ extern count_t the_count;
 extern tally_t the_tally;
 extern Unseen  the_unseen;
 
-typedef struct { int before;  Cell cell;  Single single;  Colour colour;  tally_t tally; } Holder;
+/* A member is reached by its address, which is right whatever the type is: no check stands against a member of
+   'Holder', and the tool warns of 'Lone', which nothing else has, in words of its own. */
+
+typedef struct { int before;  Cell cell;  Single single;  Colour colour;  tally_t tally;  Lone lone; } Holder;
