@@ -3905,6 +3905,7 @@ delete</tt>: that of its class, where the class or a base class declares one, an
 global one else, as <tt>delete</tt> does in C++, whether or not the call dispatches.
 It is only for an object which C++ allocated with <tt>new</tt>.
 For a class whose destructor is not virtual the two are the same, and neither frees.
+Nor does either free an object of a class which C++ refuses to delete (below).
 </ul>
 
 <p>
@@ -3946,6 +3947,35 @@ be given storage which the class did not allocate.
 A class whose <tt>operator delete</tt> is not public, as that of a class which is made
 only on the stack is, has no object which may be deleted, and neither has a class which
 is derived from it and declares no public one of its own: the wrapper deletes none.
+</p>
+
+<p>
+So it is with a class of which C++ itself refuses a <tt>delete</tt>, whoever asks: one
+which deletes the form of the operator that <tt>delete</tt> calls
+(<tt>void operator delete (void *) = delete;</tt>), as a class which is made only in a pool
+does; one which declares the operator in forms of its own alone
+(<tt>void operator delete (void *, Pool &amp;);</tt>), which C++ calls where a constructor
+throws and <tt>delete</tt> never; and a class which is derived from either and declares
+none of its own, also where the base is a template of which no <tt>%template</tt> names the
+instance.
+The package of such a class has no <tt>delete</tt>; its <tt>destruct</tt> destructs an
+object where it is and frees nothing, as <tt>destruct_0</tt> does; and a function which
+is said to give a new object of it (<tt>%newobject</tt>) has no procedure which frees its
+result.
+An object of it is given back to what made it, by a function of its library.
+Where the interface file adds a destructor to the class (<tt>%extend</tt>), or gives it
+an <tt>unref</tt> feature, <tt>delete</tt> does what that says, as it does of any class.
+</p>
+
+<p>
+The forms which <tt>delete</tt> calls are those of the standard: the one which takes the
+object alone, and those which are given the size of the object (<tt>std::size_t</tt>) or
+its alignment (<tt>std::align_val_t</tt>) too.
+A form of its own which a class declares beside one of those, deleted or not public,
+keeps the class from nothing: it has its <tt>delete</tt>.
+The tool does not see into a base class which the interface file does not show: where
+such a base deletes the operator, the wrapper does not compile, at the function which
+deletes an object, until the base is shown or the destructor of the class is ignored.
 </p>
 
 <p>
