@@ -1268,6 +1268,7 @@ of the headers that use them, and are known by their names in <tt>std</tt> too
 <div class="code"><pre>
 %include &lt;sys_types.i&gt;     // off_t, ssize_t, pid_t, uid_t, gid_t, mode_t, dev_t, ino_t,
                            // blkcnt_t, clock_t, time_t and clockid_t, of POSIX.
+%include &lt;sys_socket.i&gt;    // socklen_t and sa_family_t, of the sockets of POSIX.
 %include &lt;stdint.i&gt;        // intmax_t, uintmax_t, int_fast32_t, int_least16_t and the like.
 </pre></div>
 
@@ -1276,9 +1277,16 @@ Each is then a subtype, in the top package, of the standard type which the C lib
 as on a machine of 64 bits which runs Linux (<tt>subtype off_t is Interfaces.C.long;</tt>),
 and a member, a parameter, a pointer or an array of it is bound as that of any typedef.
 The compiler alone knows what such a type is, so the wrapper file asks it of each type
-of <tt>sys_types.i</tt>, and does not compile where one is of another size, or differs in
-whether it has a sign; the interface file then declares the types itself (<tt>typedef long
-long off_t;</tt>) in the place of the file.
+of <tt>sys_types.i</tt> and of <tt>sys_socket.i</tt>, and does not compile where one is of
+another size, or differs in whether it has a sign; the interface file then declares the types
+itself (<tt>typedef long long off_t;</tt>) in the place of the file.
+The message names the type and the file:
+<tt>swig4ada: 'socklen_t' is not as 'unsigned int', which &lt;sys_socket.i&gt; takes it for.</tt>
+The two types of the sockets are in a file of their own, as the wrapper file of an interface
+which includes it includes <tt>&lt;sys/socket.h&gt;</tt>, which not every platform has; the
+header declares them by macros of the C library, so an interface file cannot show them
+to SWIG by including the header. The structures of that header are not in the file: a
+pointer to one is bound by its keyword (<tt>struct sockaddr *</tt>).
 A function which takes or returns one that is not declared is left out, with warning 861,
 which names the file that declares it.
 So is a typedef of one (<tt>typedef off_t offset_t;</tt>, where <tt>off_t</tt> is not
