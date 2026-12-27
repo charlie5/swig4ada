@@ -825,12 +825,125 @@ is
 
 
 
-   function ada_Record_private_declaration_Text (Self : in ada_Type.composite.a_record.view) return String
+   --  The zero of a type: the value which C has of it with every bit clear, as far as Ada can write it. It is the
+   --  default terminator of the pointers of a record and of an array (see 'declaration_Text'), as 0, a null pointer and
+   --  the null address are those of a number, a pointer and an address: an array of structures is ended, where C ends
+   --  one by a value, by a structure of zeros. (Until 2026-12-27 that terminator was '(others => <>)', which gives no
+   --  component a value: GNAT warned of each, 'component "x" of type "int" is uninitialized', with no switch, and of a
+   --  record with no component, '"others" choice is redundant', with '-gnatwa'; and an array which was read to its
+   --  terminator was read to whatever those bytes held.)
+   --
+   type a_Zero is
+      record
+         Text         : unbounded_String;     -- As a spec writes it. Null where the tool knows none: '<>' stands in its place.
+         needs_System : Boolean := False;     -- It names the null address.
+         Named        : ada_Type.Vector;      -- The types which it names: its spec needs the whole of the package of each.
+      end record;
+
+   no_Zero : constant a_Zero := (others => <>);
+
+
+   function Written (the_Zero : in a_Zero) return String
+   is (if the_Zero.Text = "" then "<>" else to_String (the_Zero.Text));
+
+
+   function null_Address return a_Zero
+   is (Text => +"system.null_Address",   needs_System => True,   Named => <>);
+
+   function null_Access return a_Zero
+   is (Text => +"null",   others => <>);
+
+   function nul_Bytes return a_Zero     -- Of the bytes which stand for what Ada has no component of.
+   is (Text => +"(others => interfaces.C.nul)",   others => <>);
+
+
+   procedure take_the_Needs (Self : in out a_Zero;   of_a_Part : in a_Zero)
+   is
+   begin
+      Self.needs_System := Self.needs_System or of_a_Part.needs_System;
+
+      for Each of of_a_Part.Named
+      loop
+         if not Self.Named.contains (Each)
+         then
+            Self.Named.append (Each);
+         end if;
+      end loop;
+   end take_the_Needs;
+
+
+   function in_an_Array (the_Element : in a_Zero;   Levels : in Natural) return a_Zero
+   --
+   --  The zero of an array of so many dimensions, of the zero of its elements: an aggregate of as many levels. With
+   --  parentheses, as a binding may be compiled as Ada 2012 or earlier.
+   --
+   is
+      the_Zero : a_Zero := the_Element;
+   begin
+      the_Zero.Text := +Written (the_Element);
+
+      for Each in 1 .. Natural'Max (1, Levels)
+      loop
+         the_Zero.Text := "(others => " & the_Zero.Text & ")";
+      end loop;
+
+      return the_Zero;
+   end in_an_Array;
+
+
+   function may_name (From : access ada_Package.item'Class;   the_Type : in ada_Type.view) return Boolean
+   --
+   --  Whether the spec of a package may name, in a terminator, what the package of a type declares: its own package and
+   --  those above it, a package of Ada or of the tool, and any other which it has no limited view of. It has the whole
+   --  of that one, or is given it for the terminator (see 'emit_Withs'): the package is that of a member which the
+   --  record holds, itself or within a member, so that a package which leads to it is with'ed whole already.
+   --
+   is
+      Its : constant ada_Package.view := (if the_Type.declaration_Package = null then null
+                                                                                  else ada_Package.view (the_Type.declaration_Package));
+   begin
+      return          Its /= null
+             and then (        Its = ada_Package.view (From)
+                       or else From.has_Ancestor (Its)
+                       or else Its.is_Core
+                       or else not From.Context.limited_Withs (Its));
+   end may_name;
+
+
+   function Zero_of (the_Type : in     ada_Type.view;
+                     From     : access ada_Package.item'Class;
+                     Depth    : in     Natural := 0) return a_Zero;
+   --
+   --  The zero of a type, as the spec of the package 'From' writes it. 'Depth' is that of the members which lead to it.
+
+
+   type record_Text is
+      record
+         Declaration : unbounded_String;     -- The declaration of the record, as its spec has it.
+         Zero        : a_Zero;               -- Its zero, where that is asked for.
+      end record;
+
+
+   function Text_of (Self      : in     ada_Type.composite.a_record.view;
+                     with_Zero : in     Boolean                       := False;
+                     From      : access ada_Package.item'Class        := null;
+                     Depth     : in     Natural                       := 0) return record_Text
+   --
+   --  The declaration of a record and, 'with_Zero', its zero as the spec of the package 'From' writes it: an aggregate
+   --  which names each component that the declaration has, with the zero of what that component is declared as. The
+   --  two are made together, as a member is declared in many ways (an anonymous access, an address, an array type of
+   --  its own, bytes of storage), and an aggregate which took it for another would not compile. A union is given its
+   --  first member.
+   --
    is
       use ada_type.Vectors,
           ada.Containers;
 
       the_Source              :          unbounded_String;
+      the_Zero                :          a_Zero;                    -- What its components need.
+      the_Associations        :          unbounded_String;          -- Of the aggregate.
+      held_Count              :          Natural          := 0;     -- The components which the aggregate names.
+      zero_is_Known           :          Boolean          := with_Zero;
       record_Start            :          Positive         := 1;     -- Where the declaration of the record begins.
       union_variant_type_Name : constant unbounded_String := Self.Name & "_variant";
       base_Classes            : constant ada_type.Vector  := Self.base_Classes;
@@ -842,10 +955,22 @@ is
    begin
       if Self.is_interface_Type
       then
-         return to_String (  Comment_ahead (Self.Comment, Led => True)
-                           & NL & "type " & Self.Name & " is limited interface;"
-                           & NL
-                           & NL & "   pragma Convention (CPP, " & Self.Name & ");");
+         return (Declaration =>   Comment_ahead (Self.Comment, Led => True)
+                                & NL & "type " & Self.Name & " is limited interface;"
+                                & NL
+                                & NL & "   pragma Convention (CPP, " & Self.Name & ");",
+                 Zero        => no_Zero);
+      end if;
+
+      if        not is_Empty (base_Classes)     -- A type extension, whose aggregate would name its parent.
+        or else Self.is_Virtual
+        or else Self.is_Nontrivial              -- C++ alone makes an object of it.
+        or else Self.is_Opaque
+        or else (         Self.is_Union
+                 and then From /= null
+                 and then not may_name (From, ada_Type.view (Self)))     -- Its variant cannot be named there.
+      then
+         zero_is_Known := False;
       end if;
 
       if Self.requires_Interfaces_C_Int_use
@@ -1028,6 +1153,8 @@ is
                   the_Component : access ada_Variable.item'Class;
                   type_Modifier :        unbounded_String;
                   type_Name     :        unbounded_String;
+                  the_Value     :        a_Zero;               -- The zero of what the component is declared as.
+                  value_is_Set  :        Boolean := False;     -- It is declared otherwise than by the name of its type.
 
                   multi_dimensional : Boolean := False;
                   laid_out_flat     : Boolean := False;     -- An array of several dimensions which is written as one of a single dimension.
@@ -1075,6 +1202,42 @@ is
                   --
                   is (if the_Bound < 0 then "1 .. 0" else "0 .." & Natural'Image (the_Bound));
 
+                  procedure hold (the_Member : access ada_Variable.item'Class;
+                                  Named      : in     String;
+                                  Value      : in     a_Zero)
+                  --
+                  --  Gives the aggregate of the zero a component which the record declares by a name. A union has
+                  --  one member in an aggregate, and is given its first, with the variant of that member: the variant is
+                  --  named with its package where another package writes it.
+                  --
+                  is
+                  begin
+                     if        not zero_is_Known
+                       or else (is_a_Union and then held_Count > 0)
+                     then
+                        return;
+                     end if;
+
+                     if is_a_Union
+                     then
+                        append (the_Associations,   "union_Variant => "
+                                                  & (if ada_Package.view (From) = ada_Package.view (Self.declaration_Package)
+                                                     then ""
+                                                     else to_String (Self.declaration_Package.qualified_Name) & ".")
+                                                  & to_String (the_Member.Name) & "_variant, ");
+
+                        if ada_Package.view (From) /= ada_Package.view (Self.declaration_Package)
+                        then
+                           the_Zero.Named.append (ada_Type.view (Self));
+                        end if;
+                     end if;
+
+                     append (the_Associations,  (if held_Count > 0 then ", " else "") & Named & " => " & Written (Value));
+                     take_the_Needs (the_Zero, Value);
+
+                     held_Count := held_Count + 1;
+                  end hold;
+
                   the_Places        : component_Places (1 .. Self.component_Count);
                   the_Size          : Natural;
                   the_Alignment     : Natural;
@@ -1109,6 +1272,8 @@ is
                                                & NL & "         " & placed_Name (Self, Each, the_Places) & " : aliased interfaces.C.char_array (1 .."
                                                & Natural'Image (the_Places (Each).Size / 8) & ");");
                            Shown := Shown + 1;
+
+                           hold (the_Component,  Named => placed_Name (Self, Each, the_Places),  Value => nul_Bytes);
                         end if;
 
                         goto next_Component;
@@ -1116,6 +1281,8 @@ is
 
                      Shown         := Shown + 1;
                      type_Modifier := null_unbounded_String;     -- A bit-field is not aliased.
+                     the_Value     := no_Zero;
+                     value_is_Set  := False;
                      is_Displaced  := is_laid_Out and then Displacement (Self, Each) = Displaced;
 
                      if is_a_Union
@@ -1160,11 +1327,15 @@ is
                             -- or to the pointer of a structure whose package is seen through a limited view.
                         type_Modifier := null_unbounded_String;
                         type_Name     := to_unbounded_String ("system.Address");
+                        the_Value     := null_Address;
+                        value_is_Set  := True;
 
                      elsif the_Dependence.is_an_Address_across_a_Cut (From     => Self.declaration_Package.all'Access,
                                                                       the_Type => the_Component.my_Type)
                      then   -- A pointer to a function, whose package this one is cut from.
-                        type_Name := to_unbounded_String ("system.Address");
+                        type_Name    := to_unbounded_String ("system.Address");
+                        the_Value    := null_Address;
+                        value_is_Set := True;
                      end if;
 
                      if the_Component.is_raw_Storage
@@ -1194,10 +1365,14 @@ is
                            end;
                         end if;
 
+                        the_Value    := nul_Bytes;
+                        value_is_Set := True;
+
                         if the_Component.is_virtual_Base
                         then
                            type_Name := to_unbounded_String (virtual_base_Storage (the_Component.my_Type,
                                                                                    in_an_Extension => not Self.base_Classes.is_Empty));
+                           the_Value := no_Zero;     -- Of a class which C++ alone makes.
                         end if;
                      end if;
 
@@ -1220,10 +1395,12 @@ is
                         the_Parts      : constant array_Parts := Parts_of (the_Component.my_Type, the_Component.array_Bounds);
                         the_Ranges     : unbounded_String;
                         element_Source : unbounded_String;
+                        element_Zero   : a_Zero;
                      begin
                         if the_Parts.Class = ada_Type.view (Self)
                         then
                            element_Source := +"system.Address";
+                           element_Zero   := null_Address;
 
                         elsif      the_Parts.Class /= null
                           and then ada_Package.view (the_Parts.Class.declaration_Package) /= ada_Package.view (Self.declaration_Package)
@@ -1233,6 +1410,7 @@ is
                                               then   "access " & the_Parts.Class.qualified_Name
                                                    & (if a_Record_view (the_Parts.Class).is_tagged_Type then "'Class" else "")
                                               else +"system.Address");
+                           element_Zero   := (if the_Parts.is_Direct then null_Access else null_Address);
                         end if;
 
                         if element_Source /= ""
@@ -1253,6 +1431,8 @@ is
                                    & NL & "   pragma Convention (C, " & to_String (type_Name) & ");" & NL);
 
                            multi_dimensional := True;     -- Its bounds are those of its type.
+                           the_Value         := in_an_Array (element_Zero,  Levels => Natural (the_Parts.Bounds.Length));
+                           value_is_Set      := True;
                         end if;
                      end;
 
@@ -1282,6 +1462,13 @@ is
                            end;
 
                            multi_dimensional := True;
+
+                           if zero_is_Known
+                           then
+                              the_Value    := in_an_Array (Zero_of (ada_Type.composite.an_array.view (the_Component.my_Type).element_Type,  From,  Depth + 1),
+                                                           Levels => Natural (Length (the_Component.array_Bounds)));
+                              value_is_Set := True;
+                           end if;
                         else
                            laid_out_flat := True;
                            flat_Length   := 1;     -- Laid out as C has it, in an array of one dimension.
@@ -1343,6 +1530,15 @@ is
                                  multi_dimensional := True;     -- Its bounds are those of its type.
                                  laid_out_flat     := False;
                                  flat_Length       := 0;
+
+                                 if zero_is_Known
+                                 then
+                                    the_Value    := in_an_Array (Zero_of (the_Array.element_Type,  From,  Depth + 1),
+                                                                 Levels => (if the_Component.array_Bounds.is_Empty
+                                                                            then the_Array.array_dimension_Count
+                                                                            else Natural (Length (the_Component.array_Bounds))));
+                                    value_is_Set := True;
+                                 end if;
                               end;
                            end if;
                         end;
@@ -1369,6 +1565,15 @@ is
 
                      append (the_Source,  Comment_ahead (the_Component.Comment, Indent => "         ", Closed => False, Led => True));
                      append (the_Source,  NL & "         " & the_Component.Name  & " : " & type_Modifier & " " & type_Name);
+
+                     if zero_is_Known
+                     then
+                        hold (the_Component,
+                              Named => to_String (the_Component.Name),
+                              Value => (if    value_is_Set             then the_Value
+                                        elsif type_Modifier = "access" then null_Access     -- An anonymous access.
+                                        else                                Zero_of (the_Component.my_Type,  From,  Depth + 1)));
+                     end if;
 
 
                      if multi_dimensional
@@ -1497,8 +1702,204 @@ is
          append (the_Source,  "   pragma unchecked_Union (" & Self.Name & ");" & NL & NL);
       end if;
 
-      return to_String (the_Source);
-   end ada_Record_private_declaration_Text;
+      if        not zero_is_Known
+        or else (         is_a_Union                                 -- None of its members is declared.
+                 and then held_Count = 0)
+        or else (         Self.component_Count > 0
+                 and then is_Fitted (Self))                          -- Bytes of a type extension.
+      then
+         the_Zero := no_Zero;
+
+      elsif held_Count = 0
+      then
+         the_Zero.Text := +"(null record)";
+      else
+         the_Zero.Text := "(" & the_Associations & ")";
+      end if;
+
+      return (Declaration => the_Source,
+              Zero        => the_Zero);
+   end Text_of;
+
+
+
+   function ada_Record_private_declaration_Text (Self : in ada_Type.composite.a_record.view) return String
+   is (to_String (Text_of (Self).Declaration));
+
+
+
+   function is_a_String_of_C (the_Type : in ada_Type.view) return Boolean
+   --
+   --  True for 'interfaces.C.strings.chars_ptr', the pointer to a character of the model, which is a private type of Ada.
+   --
+   is (         the_Type.all in Access_to_Type_class
+       and then the_Type.all not in ic_Pointer_class
+       and then Access_to_Type_view (the_Type).accessed_Type /= null
+       and then Access_to_Type_view (the_Type).accessed_Type.qualified_Name = "Character");
+
+
+
+   function Zero_of_a_core_Record (the_Record : in ada_Type.composite.a_record.view) return a_Zero
+   --
+   --  The zero of a record of the tool's own support package ('swig.ads'), whose components the model has not: of the
+   --  two which a member may be, the pointers to a member of a class, as C++ has the null one. That to a function is
+   --  a null address and no adjustment. That to a data member is -1, as 0 is the first member of the class.
+   --
+   is
+      Name : constant String := to_Lower (to_String (the_Record.qualified_Name));
+   begin
+      if Name = "swig.member_function_pointer"
+      then
+         return (Text => +"(Code => system.null_Address, Adjustment => 0)",   needs_System => True,   Named => <>);
+
+      elsif Name = "swig.member_data_pointer"
+      then
+         return (Text => +"(Offset => -1)",   others => <>);
+      else
+         return no_Zero;
+      end if;
+   end Zero_of_a_core_Record;
+
+
+
+   function Zero_of (the_Type : in     ada_Type.view;
+                     From     : access ada_Package.item'Class;
+                     Depth    : in     Natural := 0) return a_Zero
+   is
+      the_Resolved : constant ada_Type.view := (if    the_Type = null               then null
+                                                elsif the_Type.resolved_Type = null then the_Type
+                                                else                                     the_Type.resolved_Type);
+   begin
+      if        the_Resolved = null
+        or else From = null
+        or else Depth > 16
+      then
+         return no_Zero;
+      end if;
+
+      if        is_bound_as_an_Address (the_Type)
+        or else to_Lower (to_String (the_Resolved.qualified_Name)) = "system.address"
+      then
+         return null_Address;
+
+      elsif is_a_String_of_C (the_Resolved)
+      then
+         return (if may_name (From, the_Resolved) then (Text         => +"interfaces.C.strings.null_Ptr",
+                                                        needs_System => False,
+                                                        Named        => ada_Type.Vectors.to_Vector (the_Resolved, 1))
+                                                  else no_Zero);
+
+      elsif the_Resolved.all in ada_Type.elementary.an_access.item'Class
+      then
+         return null_Access;
+
+      elsif the_Resolved.all in a_Record_class
+      then
+         declare
+            the_Record : constant a_Record_view := a_Record_view (the_Resolved);
+         begin
+            return (if        the_Record.is_Abstract
+                      or else the_Record.is_tagged_Type
+                      or else the_Record.declaration_Package = null
+                    then no_Zero
+                    elsif the_Record.declaration_Package.is_Core
+                    then Zero_of_a_core_Record (the_Record)
+                    else Text_of (the_Record,  with_Zero => True,  From => From,  Depth => Depth + 1).Zero);
+         end;
+
+      elsif the_Resolved.all in ada_Type.elementary.scalar.discrete.enumeration.item'Class
+      then
+         --  The first of its values, which the type itself is asked for, as the terminator of the pointers of an
+         --  enumeration is: a character is so too, and an enumeration which is written as an integer type. Where a
+         --  literal of it is 0 and is not the first ('enum balance { owing = -1, even = 0, owed = 1 };') it is that
+         --  one, by its number: C ends an array with it. One with no literal of 0 has no zero, and its first stands
+         --  for it.
+         --
+         declare
+            the_Enumeration : constant ada_Type.elementary.scalar.discrete.enumeration.view
+              := ada_Type.elementary.scalar.discrete.enumeration.view (the_Resolved);
+            Zero            : constant gmp.discrete.Integer := gmp.discrete.to_Integer (0);
+            has_a_Zero      : constant Boolean :=          not the_Enumeration.is_Open
+                                                  and then not the_Enumeration.is_a_Character
+                                                  and then (for some Each of the_Enumeration.Literals => Each.Value = Zero);
+            Zero_is_first   : constant Boolean := (for all Each of the_Enumeration.Literals => not (Each.Value < Zero));
+         begin
+            return (if may_name (From, the_Type)
+                    then (Text         => the_Type.qualified_Name & (if has_a_Zero and then not Zero_is_first then "'Enum_Val (0)" else "'Val (0)"),
+                          needs_System => False,
+                          Named        => ada_Type.Vectors.to_Vector (the_Type, 1))
+                    else no_Zero);
+         end;
+
+      elsif the_Resolved.all in an_Array_class
+      then
+         return in_an_Array (Zero_of (an_Array_view (the_Resolved).element_Type,  From,  Depth + 1),
+                             Levels => an_Array_view (the_Resolved).array_dimension_Count);
+
+      elsif the_Resolved.all in ada_Type.elementary.scalar.real.item'Class
+      then
+         return (Text => +"0.0",   others => <>);
+
+      elsif the_Resolved.all in ada_Type.elementary.scalar.discrete.integer.item'Class
+      then
+         return (Text => +"0",   others => <>);
+      else
+         return no_Zero;
+      end if;
+   end Zero_of;
+
+
+
+   function folded (the_Aggregate : in String;   Indent : in Natural) return String
+   --
+   --  An aggregate on as many lines as it needs, each after the first of so many spaces: a line is ended after a
+   --  comma once it is of a hundred characters, as a record of many members, some of them records, has an aggregate
+   --  of thousands, and a compiler takes no line of any length.
+   --
+   is
+      the_Text : unbounded_String;
+      Length   : Natural := 0;     -- Of the line which is being written.
+      Each     : Positive := the_Aggregate'First;
+   begin
+      while Each <= the_Aggregate'Last
+      loop
+         append (the_Text, the_Aggregate (Each));
+         Length := Length + 1;
+
+         if         the_Aggregate (Each) = ','
+           and then Each < the_Aggregate'Last
+           and then the_Aggregate (Each + 1) = ' '
+           and then Length >= 100
+         then
+            append (the_Text, NL & [1 .. Indent => ' ']);
+            Length := 0;
+            Each   := Each + 1;     -- The space is of the line which is ended.
+         end if;
+
+         Each := Each + 1;
+      end loop;
+
+      return to_String (the_Text);
+   end folded;
+
+
+
+   function Terminator_of (the_Type : in     ada_Type.view;
+                           From     : access ada_Package.item'Class) return a_Zero
+   --
+   --  The default terminator of the pointers of a record or of an array, as the spec of the package 'From' writes it:
+   --  the zero of the type. Where the tool knows none of a record it is '(others => <>)', as it was.
+   --
+   is
+      the_Zero : a_Zero := Zero_of (the_Type, From);
+   begin
+      if the_Zero.Text = ""
+      then
+         the_Zero.Text := +"(others => <>)";
+      end if;
+
+      return the_Zero;
+   end Terminator_of;
 
 
 
@@ -4681,7 +5082,11 @@ is
                         is_Abstract        := the_Record.is_Abstract;
                         is_Limited         := the_Record.is_tagged_Type or else the_Record.is_Nontrivial or else the_Record.is_Opaque;
                         is_Tagged          := the_Record.is_tagged_Type;
-                        default_Terminator := +"(others => <>)";
+
+                        --  The zero of the record: each component by its name, with the zero of its type (see 'a_Zero').
+                        --
+                        default_Terminator := (if is_Abstract or is_Limited then +"(others => <>)"     -- Which is not written.
+                                               else Terminator_of (accessed_Type, Self.declaration_Package).Text);
                      end;
                   elsif resolved_Type.all in ada_Type.elementary.scalar.discrete.enumeration.item'Class
                   then
@@ -4694,14 +5099,9 @@ is
                      --  An aggregate of as many levels as the array has dimensions. With parentheses, as a binding may be
                      --  compiled as Ada 2012 or earlier. (Until 2026-12-11 it was of one level whatever the array, and the
                      --  spec of a pointer to an array of two dimensions did not compile: 'typedef short grid [2][3];', and
-                     --  a typedef of a 'std::array' of them.)
+                     --  a typedef of a 'std::array' of them.) Each element is the zero of its type (see 'a_Zero').
                      --
-                     default_Terminator := +"<>";
-
-                     for Each in 1 .. Natural'Max (1, ada_Type.composite.an_array.view (resolved_Type).array_dimension_Count)
-                     loop
-                        default_Terminator := "(others => " & default_Terminator & ")";
-                     end loop;
+                     default_Terminator := Terminator_of (accessed_Type, Self.declaration_Package).Text;
                   elsif resolved_Type.all in ada_Type.elementary.scalar.real.item'Class
                   then
                      default_Terminator := +"0.0";
@@ -4728,7 +5128,8 @@ is
                          "   package " & instantiation_Name & " is new interfaces.c.Pointers (Index              => interfaces.c.size_t,"              & NL
                        & "                                                                    Element            => " & accessed_type_Name & ","       & NL
                        & "                                                                    element_Array      => " & element_array_Name & ","       & NL
-                       & "                                                                    default_Terminator => " & (+default_Terminator) & ");"   & NL
+                       & "                                                                    default_Terminator => "
+                       & folded (+default_Terminator, Indent => 91) & ");"                                                                             & NL
                        & NL
                        & "subtype " & (+Self.Name) & " is " & instantiation_Name & ".Pointer;";
                   end if;
@@ -5919,6 +6320,59 @@ is
             then
                with_of_system_Required := True;
             end if;
+         end;
+
+         --  The terminator of the pointers of a record or of an array is the zero of that type (see 'a_Zero'), which names
+         --  the null address for a member that is an address, and the type of a member which is an enumeration, the
+         --  variant of one which is a union and the null pointer of a string of C. The package of each is asked for
+         --  where the spec has it not: that of a member of a member, which the record does not name. It is asked now,
+         --  as what a member is declared as depends on the context.
+         --
+         begin
+            for each_Type of all_Types
+            loop
+               if         each_Type.all                          in subType_class
+                 and then subType_view (each_Type).base_Type.all in ic_Pointer_class
+               then
+                  declare
+                     the_accessed_Type : constant ada_Type.view := ic_Pointer_view (subType_view (each_Type).base_Type).accessed_Type;
+                     the_Resolved      : constant ada_Type.view := the_accessed_Type.resolved_Type;
+                     the_Terminator    :          a_Zero;
+                  begin
+                     if        (         the_Resolved.all in a_Record_class
+                                and then not a_Record_view (the_Resolved).is_Abstract
+                                and then not a_Record_view (the_Resolved).is_tagged_Type
+                                and then not a_Record_view (the_Resolved).is_Nontrivial
+                                and then not a_Record_view (the_Resolved).is_Opaque)
+                       or else (         the_Resolved.all in an_Array_class
+                                and then not is_bound_as_an_Address (the_Resolved))
+                     then
+                        the_Terminator := Terminator_of (the_accessed_Type, the_Package);
+
+                        if the_Terminator.needs_System
+                        then
+                           with_of_system_Required := True;
+                        end if;
+
+                        for Each of the_Terminator.Named
+                        loop
+                           declare
+                              Its : constant ada_Package.view := ada_Package.view (Each.declaration_Package);
+                           begin
+                              if         Its /= ada_Package.view (the_Package)
+                                and then not the_Package.has_Ancestor (Its)
+                                and then Its /= the_ada_Lang.Package_interfaces_c     -- Which every spec has.
+                                and then not the_Context.Withs (Its)
+                              then
+                                 the_Context.has_the_Whole_of (Its);     -- So that the body of the package does not name it again.
+                                 append (spec_Source, "with " & Its.qualified_Name & ";" & NL);
+                              end if;
+                           end;
+                        end loop;
+                     end if;
+                  end;
+               end if;
+            end loop;
          end;
 
          --  The packages of the pointer types of classes, beside them (see 'pointer_Package'): that of the class of this

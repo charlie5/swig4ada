@@ -25,7 +25,7 @@ package add_link.Foo is
    package C_Pointers is new Interfaces.C.Pointers
      (Index              => Interfaces.C.size_t, Element => add_link.Foo.Item,
       Element_Array      => add_link.Foo.Item_Array,
-      Default_Terminator => (others => <>));
+      Default_Terminator => (null record));
 
    subtype Pointer is C_Pointers.Pointer;
 

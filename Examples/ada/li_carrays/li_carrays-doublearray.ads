@@ -26,7 +26,7 @@ package li_carrays.doubleArray is
    package C_Pointers is new Interfaces.C.Pointers
      (Index => Interfaces.C.size_t, Element => li_carrays.doubleArray.Item,
       Element_Array      => li_carrays.doubleArray.Item_Array,
-      Default_Terminator => (others => <>));
+      Default_Terminator => (null record));
 
    subtype Pointer is C_Pointers.Pointer;
 

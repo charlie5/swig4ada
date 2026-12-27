@@ -25,7 +25,7 @@ package li_carrays.AB is
    package C_Pointers is new Interfaces.C.Pointers
      (Index              => Interfaces.C.size_t, Element => li_carrays.AB.Item,
       Element_Array      => li_carrays.AB.Item_Array,
-      Default_Terminator => (others => <>));
+      Default_Terminator => (a => 0, b => 0));
 
    subtype Pointer is C_Pointers.Pointer;
 

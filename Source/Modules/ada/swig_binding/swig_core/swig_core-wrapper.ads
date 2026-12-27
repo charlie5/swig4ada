@@ -26,7 +26,8 @@ package swig_Core.Wrapper is
    package C_Pointers is new Interfaces.C.Pointers
      (Index => Interfaces.C.size_t, Element => swig_Core.Wrapper.Item,
       Element_Array      => swig_Core.Wrapper.Item_Array,
-      Default_Terminator => (others => <>));
+      Default_Terminator =>
+        (localh => null, def => null, locals => null, code => null));
 
    subtype Pointer is C_Pointers.Pointer;
 

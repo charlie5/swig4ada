@@ -27,7 +27,7 @@ package ref_example.Vector is
    package C_Pointers is new Interfaces.C.Pointers
      (Index => Interfaces.C.size_t, Element => ref_example.Vector.Item,
       Element_Array      => ref_example.Vector.Item_Array,
-      Default_Terminator => (others => <>));
+      Default_Terminator => (x => 0.0, y => 0.0, z => 0.0));
 
    subtype Pointer is C_Pointers.Pointer;
 

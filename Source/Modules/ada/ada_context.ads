@@ -34,6 +34,13 @@ is
    function limited_Withs (Self : in Item;   the_Package      : in ada_Package.view) return Boolean;
    function Withs         (Self : in Item;   the_Package      : in ada_Package.view) return Boolean;     -- Once 'to_Source' has been called.
 
+   procedure has_the_Whole_of (Self : in Item;   the_Package : in ada_Package.view);
+   --
+   --  Notes that the package of the context has the whole of a package which no type of the context asks for, once
+   --  'to_Source' has been called: its spec names that package for the terminator of a pointer, which is the zero of
+   --  a record, and so names what the members of its members are of (see 'emit_Withs' of the source generator, which
+   --  writes the clause). What then asks which packages the spec has (the body of the package, the rings) is told of it.
+
    procedure for_each_Whole (Self : in Item;   act_on : not null access procedure (the_Package : in ada_Package.view));
    --
    --  Calls 'act_on' with each package which the package of the context has the whole of, in no order, once 'to_Source' has

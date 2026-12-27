@@ -25,7 +25,7 @@ package enum_example.Foo is
    package C_Pointers is new Interfaces.C.Pointers
      (Index => Interfaces.C.size_t, Element => enum_example.Foo.Item,
       Element_Array      => enum_example.Foo.Item_Array,
-      Default_Terminator => (others => <>));
+      Default_Terminator => (null record));
 
    subtype Pointer is C_Pointers.Pointer;
 

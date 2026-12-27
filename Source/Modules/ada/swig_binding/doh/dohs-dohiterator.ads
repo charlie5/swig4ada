@@ -5,6 +5,7 @@ with swig;
 with Interfaces.C;
 use Interfaces.C;
 with Interfaces.C.Pointers;
+with System;
 
 package DOHs.DohIterator is
 
@@ -29,7 +30,10 @@ package DOHs.DohIterator is
    package C_Pointers is new Interfaces.C.Pointers
      (Index => Interfaces.C.size_t, Element => DOHs.DohIterator.Item,
       Element_Array      => DOHs.DohIterator.Item_Array,
-      Default_Terminator => (others => <>));
+      Default_Terminator =>
+        (key     => system.null_Address, item => system.null_Address,
+         object  => system.null_Address, a_current => system.null_Address,
+         a_index => 0));
 
    subtype Pointer is C_Pointers.Pointer;
 

@@ -25,7 +25,7 @@ package vars_example.Point is
    package C_Pointers is new Interfaces.C.Pointers
      (Index => Interfaces.C.size_t, Element => vars_example.Point.Item,
       Element_Array      => vars_example.Point.Item_Array,
-      Default_Terminator => (others => <>));
+      Default_Terminator => (x => 0, y => 0));
 
    subtype Pointer is C_Pointers.Pointer;
 

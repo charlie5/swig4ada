@@ -28,7 +28,7 @@ package template_example.vecdouble is
    package C_Pointers is new Interfaces.C.Pointers
      (Index => Interfaces.C.size_t, Element => template_example.vecdouble.Item,
       Element_Array      => template_example.vecdouble.Item_Array,
-      Default_Terminator => (others => <>));
+      Default_Terminator => (v => null, sz => 0));
 
    subtype Pointer is C_Pointers.Pointer;
 

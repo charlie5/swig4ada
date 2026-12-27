@@ -421,6 +421,22 @@ is
 
 
 
+   procedure has_the_Whole_of (Self : in Item;   the_Package : in ada_Package.view)
+   is
+      the_Requirements : a_packages_withing_Requirements;
+   begin
+      if Self.State.package_withing_requirements_Map.Contains (the_Package)
+      then
+         the_Requirements := Self.State.package_withing_requirements_Map.Element (the_Package);
+      end if;
+
+      the_Requirements.normal_With_is_required := True;
+
+      Self.State.package_withing_requirements_Map.include (the_Package, the_Requirements);
+   end has_the_Whole_of;
+
+
+
    procedure for_each_Whole (Self : in Item;   act_on : not null access procedure (the_Package : in ada_Package.view))
    is
       use package_to_withing_requirements_Maps;

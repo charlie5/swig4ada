@@ -25,7 +25,7 @@ package preproc.EmbeddedDefines is
    package C_Pointers is new Interfaces.C.Pointers
      (Index => Interfaces.C.size_t, Element => preproc.EmbeddedDefines.Item,
       Element_Array      => preproc.EmbeddedDefines.Item_Array,
-      Default_Terminator => (others => <>));
+      Default_Terminator => (dummy => 0));
 
    subtype Pointer is C_Pointers.Pointer;
 

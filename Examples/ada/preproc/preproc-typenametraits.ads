@@ -25,7 +25,7 @@ package preproc.TypeNameTraits is
    package C_Pointers is new Interfaces.C.Pointers
      (Index => Interfaces.C.size_t, Element => preproc.TypeNameTraits.Item,
       Element_Array      => preproc.TypeNameTraits.Item_Array,
-      Default_Terminator => (others => <>));
+      Default_Terminator => (val => 0));
 
    subtype Pointer is C_Pointers.Pointer;
 

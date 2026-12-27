@@ -25,7 +25,7 @@ package example.foo is
    package C_Pointers is new Interfaces.C.Pointers
      (Index              => Interfaces.C.size_t, Element => example.foo.Item,
       Element_Array      => example.foo.Item_Array,
-      Default_Terminator => (others => <>));
+      Default_Terminator => (null record));
 
    subtype Pointer is C_Pointers.Pointer;
 

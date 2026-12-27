@@ -25,7 +25,7 @@ package li_carrays.XY is
    package C_Pointers is new Interfaces.C.Pointers
      (Index              => Interfaces.C.size_t, Element => li_carrays.XY.Item,
       Element_Array      => li_carrays.XY.Item_Array,
-      Default_Terminator => (others => <>));
+      Default_Terminator => (x => 0, y => 0));
 
    subtype Pointer is C_Pointers.Pointer;
 
