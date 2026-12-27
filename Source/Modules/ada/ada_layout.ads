@@ -75,6 +75,25 @@ is
    -- its class ('unsized_Kind'), as GNAT takes no clause of one which is out of the alignment of its elements.
 
 
+   function takes_no_Room (the_Record : in ada_Type.composite.a_record.view;
+                           Index      : in Positive) return Boolean;
+   --
+   -- True for a member which is declared and takes no room: an array of no length ('is_of_no_Length'), and a
+   -- structure of no size, which is one of C with no members, which GNU C gives none, or one of either language
+   -- with no members but such ('struct { int data [0]; }'). Where its record is given its places, it is given its
+   -- own, as GNAT places a member of no size which has no clause where C has it not (after the last member of a
+   -- packed structure, where C has it after the first).
+
+
+   function holds_Elements_of_no_Size (the_Record : in ada_Type.composite.a_record.view;
+                                       Index      : in Positive) return Boolean;
+   --
+   -- True for a member which is an array, of a length, of structures of no size. C gives such an array no room, and
+   -- GNAT gives each element of an array of the tool's room, as it is aliased: a byte ('component of "Item_Array"
+   -- padded by 8 bits'), or as much as its type is aligned to. No record of Ada has the member as its class has it,
+   -- so the record is one which is left to GNAT ('unsized_Kind'), and C alone makes an object of its class.
+
+
    function needs_Layout (the_Record : in ada_Type.composite.a_record.view) return Boolean;
    --
    -- True where GNAT would not lay the record out as C++ does: it has a bit-field, a base class which takes

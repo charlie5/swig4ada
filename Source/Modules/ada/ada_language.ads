@@ -167,6 +167,7 @@ is
 
    function main_Package      (Self : access Item) return ada_Package.view;     -- The top package of the main module.
    function top_Package_of    (Self : access Item;   the_Module : in unbounded_String) return ada_Package.view;     -- That of the module of the name.
+   function binds_C           (Self : access Item) return Boolean;             -- The run binds C, and not C++.
 
    function to_ada_subProgram (Self : access Item;   the_c_Function   : in c_Function.view)    return ada_subProgram.view;
    function to_ada_Parameters (Self : access Item;   the_c_Parameters : in c_parameter.Vector) return ada_Parameter .vector;

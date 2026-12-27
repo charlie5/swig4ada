@@ -606,6 +606,22 @@ is
 
 
 
+   procedure is_of_C (Self : access Item)
+   is
+   begin
+      Self.is_of_C := True;
+   end is_of_C;
+
+
+
+   function is_of_C (Self : access Item) return Boolean
+   is
+   begin
+      return Self.is_of_C;
+   end is_of_C;
+
+
+
    procedure has_an_ineligible_Copy (Self : access Item)
    is
    begin

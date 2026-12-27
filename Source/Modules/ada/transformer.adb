@@ -1590,6 +1590,11 @@ is
                               new_ada_Record.layout_is_not_Followed;
                            end if;
 
+                           if Self.binds_C     -- A structure of C with no members has no size, which the layout asks.
+                           then
+                              new_ada_Record.is_of_C;
+                           end if;
+
                            if the_c_Type.has_an_ineligible_Copy
                            then
                               new_ada_Record.has_an_ineligible_Copy;

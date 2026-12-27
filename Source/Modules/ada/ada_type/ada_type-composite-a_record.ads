@@ -82,6 +82,8 @@ is
    function  stated_Alignment       (Self : access Item) return Natural;              -- The alignment which an attribute states of its class, in bytes, or 0.
    procedure layout_is_not_Followed (Self : access Item);
    function  layout_is_not_Followed (Self : access Item) return Boolean;              -- An attribute places a member of its class as the layout engine does not.
+   procedure is_of_C                (Self : access Item);
+   function  is_of_C                (Self : access Item) return Boolean;              -- It is a structure or a union of C: with no members it has no size, as GNU C has it, where C++ gives an empty class a byte.
 
    procedure is_a_standard_wide_String (Self : access Item);
    function  is_a_standard_wide_String (Self : access Item) return Boolean;           -- Its class is a string of wide characters of the standard library ('std::wstring').
@@ -190,6 +192,7 @@ private
          is_Packed                                 : Boolean := False;
          stated_Alignment                          : Natural := 0;
          layout_is_not_Followed                    : Boolean := False;
+         is_of_C                                   : Boolean := False;
          has_an_ineligible_Copy                    : Boolean := False;
          cpp_Name                                  : unbounded_String;
          has_lost_Layout                           : Boolean := False;

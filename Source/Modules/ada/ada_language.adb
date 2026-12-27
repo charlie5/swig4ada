@@ -14627,6 +14627,14 @@ is
 
 
 
+   function binds_C (Self : access Item) return Boolean
+   is
+   begin
+      return not Self.in_cpp_Mode;
+   end binds_C;
+
+
+
    function to_ada_subProgram (Self : access Item;   the_c_Function : in c_Function.view) return ada_subProgram.View
    is
       use ada.Exceptions;

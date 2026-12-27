@@ -1739,6 +1739,26 @@ is
 
 
 
+   function zero_Attribute (the_Enumeration : in ada_Type.elementary.scalar.discrete.enumeration.view) return String
+   --
+   --  The attribute by which an enumeration is asked for its zero. It is ''Val (0)', the first of its values: so of a
+   --  character, and of an enumeration which is written as an integer type, whose first is 0. Where a literal of it is 0
+   --  and is not the first ('enum balance { owing = -1, even = 0, owed = 1 };') it is ''Enum_Val (0)', the literal of that
+   --  number, which is an attribute of GNAT's: C ends an array with it. One with no literal of 0 has no zero, and its
+   --  first stands for it.
+   --
+   is
+      Zero          : constant gmp.discrete.Integer := gmp.discrete.to_Integer (0);
+      has_a_Zero    : constant Boolean :=          not the_Enumeration.is_Open
+                                          and then not the_Enumeration.is_a_Character
+                                          and then (for some Each of the_Enumeration.Literals => Each.Value = Zero);
+      Zero_is_first : constant Boolean := (for all Each of the_Enumeration.Literals => not (Each.Value < Zero));
+   begin
+      return (if has_a_Zero and then not Zero_is_first then "'Enum_Val (0)" else "'Val (0)");
+   end zero_Attribute;
+
+
+
    function Zero_of_a_core_Record (the_Record : in ada_Type.composite.a_record.view) return a_Zero
    --
    --  The zero of a record of the tool's own support package ('swig.ads'), whose components the model has not: of the
@@ -1809,27 +1829,14 @@ is
 
       elsif the_Resolved.all in ada_Type.elementary.scalar.discrete.enumeration.item'Class
       then
-         --  The first of its values, which the type itself is asked for, as the terminator of the pointers of an
-         --  enumeration is: a character is so too, and an enumeration which is written as an integer type. Where a
-         --  literal of it is 0 and is not the first ('enum balance { owing = -1, even = 0, owed = 1 };') it is that
-         --  one, by its number: C ends an array with it. One with no literal of 0 has no zero, and its first stands
-         --  for it.
+         --  The type itself is asked for it, as the terminator of the pointers of an enumeration is (see 'zero_Attribute').
          --
-         declare
-            the_Enumeration : constant ada_Type.elementary.scalar.discrete.enumeration.view
-              := ada_Type.elementary.scalar.discrete.enumeration.view (the_Resolved);
-            Zero            : constant gmp.discrete.Integer := gmp.discrete.to_Integer (0);
-            has_a_Zero      : constant Boolean :=          not the_Enumeration.is_Open
-                                                  and then not the_Enumeration.is_a_Character
-                                                  and then (for some Each of the_Enumeration.Literals => Each.Value = Zero);
-            Zero_is_first   : constant Boolean := (for all Each of the_Enumeration.Literals => not (Each.Value < Zero));
-         begin
-            return (if may_name (From, the_Type)
-                    then (Text         => the_Type.qualified_Name & (if has_a_Zero and then not Zero_is_first then "'Enum_Val (0)" else "'Val (0)"),
-                          needs_System => False,
-                          Named        => ada_Type.Vectors.to_Vector (the_Type, 1))
-                    else no_Zero);
-         end;
+         return (if may_name (From, the_Type)
+                 then (Text         =>   the_Type.qualified_Name
+                                       & zero_Attribute (ada_Type.elementary.scalar.discrete.enumeration.view (the_Resolved)),
+                       needs_System => False,
+                       Named        => ada_Type.Vectors.to_Vector (the_Type, 1))
+                 else no_Zero);
 
       elsif the_Resolved.all in an_Array_class
       then
@@ -2177,9 +2184,12 @@ is
                            end if;
 
                         elsif      the_Places (Each).Size = 0
-                          and then is_of_no_Length (the_Record, Each)
+                          and then takes_no_Room (the_Record, Each)
+                          and then Displacement (the_Record, Each) /= as_Storage     -- Storage of no size is no component.
                         then   -- An array of no length, which takes no room. GNAT places one which has no clause where
-                               -- C has it not (after a 'char', in a record of the alignment of two bytes, at 1).
+                               -- C has it not (after a 'char', in a record of the alignment of two bytes, at 1). So it
+                               -- is with a structure of no size: one of C with no members, and one of either language
+                               -- with none but an array of no length.
                            append (the_Source,   NL & "         " & placed_Name (the_Record, Each, the_Places) & " at 0 range"
                                                & Natural'Image (the_Places (Each).First) & " .."
                                                & (if the_Places (Each).First = 0 then " -1"
@@ -5090,7 +5100,12 @@ is
                      end;
                   elsif resolved_Type.all in ada_Type.elementary.scalar.discrete.enumeration.item'Class
                   then
-                     default_Terminator := +accessed_type_Name & "'Val (0)";
+                     --  The literal which is 0, where that is not its first. (Until 2026-12-27 it was the first whatever
+                     --  that was: an array of 'enum balance { owing = -1, even = 0, owed = 1 };' which C ends with 0
+                     --  was read to its first 'owing'.)
+                     --
+                     default_Terminator :=   +accessed_type_Name
+                                           & zero_Attribute (ada_Type.elementary.scalar.discrete.enumeration.view (resolved_Type));
                   elsif resolved_Type.qualified_Name = "system.Address"
                   then   -- Such as opaque structs and incomplete classes.
                      default_Terminator := +"system.null_Address";

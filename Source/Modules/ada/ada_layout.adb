@@ -183,6 +183,69 @@ is
 
 
 
+   function takes_no_Room (the_Record : in ada_Type.composite.a_record.view;
+                           Index      : in Positive) return Boolean
+   is
+      the_Component : constant access ada_Variable.item'Class := the_Record.Components (Index);
+      the_Type      : constant ada_Type.view := (if the_Component.my_Type.resolved_Type /= null then the_Component.my_Type.resolved_Type
+                                                 else                                                 the_Component.my_Type);
+   begin
+      if is_of_no_Length (the_Record, Index)
+      then
+         return True;
+      end if;
+
+      if         the_Component.array_Bounds.is_Empty
+        and then not the_Component.is_base_Class
+        and then not the_Component.is_virtual_Base
+        and then the_Type.all in ada_Type.composite.a_record.item'Class
+      then
+         declare
+            its_Record : constant ada_Type.composite.a_record.view := ada_Type.composite.a_record.view (the_Type);
+            its_Places :          component_Places (1 .. its_Record.component_Count);
+            Size       :          Natural;
+            Alignment  :          Natural;
+            data_Size  :          Natural;
+         begin
+            return          laid_Out (its_Record, its_Places, Size, Alignment, data_Size)
+                   and then Size = 0;
+         end;
+      end if;
+
+      return False;
+   end takes_no_Room;
+
+
+
+   function holds_Elements_of_no_Size (the_Record : in ada_Type.composite.a_record.view;
+                                       Index      : in Positive) return Boolean
+   is
+      the_Component : constant access ada_Variable.item'Class := the_Record.Components (Index);
+      the_Type      : constant ada_Type.view := (if the_Component.my_Type.resolved_Type /= null then the_Component.my_Type.resolved_Type
+                                                 else                                                 the_Component.my_Type);
+      the_Element   : constant ada_Type.composite.a_record.view := held_Record (the_Component.my_Type);
+   begin
+      if        the_Element = null
+        or else the_Element = the_Record
+        or else the_Type.all not in ada_Type.composite.an_array.item'Class
+        or else is_of_no_Length (the_Record, Index)
+      then
+         return False;
+      end if;
+
+      declare
+         its_Places : component_Places (1 .. the_Element.component_Count);
+         Size       : Natural;
+         Alignment  : Natural;
+         data_Size  : Natural;
+      begin
+         return          laid_Out (the_Element, its_Places, Size, Alignment, data_Size)
+                and then Size = 0;
+      end;
+   end holds_Elements_of_no_Size;
+
+
+
    function unsized_Kind (the_Record : in ada_Type.composite.a_record.view) return an_unsized_Kind
    is
 
@@ -206,6 +269,8 @@ is
                         and then (for some Each in 1 .. the_Record.component_Count                   -- (see 'is_of_no_Length').
                                   =>         is_of_no_Length (the_Record, Each)
                                     and then Displacement (the_Record, Each) /= in_Place))
+               or else (for some Each in 1 .. the_Record.component_Count      -- An array of structures of no size, to each
+                        => holds_Elements_of_no_Size (the_Record, Each))      -- of which GNAT gives room.
                or else (         not the_Record.base_Classes.is_Empty
                         and then (        the_Record.component_Count > 0
                                   or else the_Record.Packing /= 0      -- Which may make it smaller than its parent, with no member.
@@ -1025,7 +1090,8 @@ is
 
       has_a_Part_of_no_Size : Boolean := False;
 
-      is_Crowded  : constant Boolean     := holds_one_empty_Class_twice (the_Record);
+      is_Crowded  : constant Boolean     :=          not the_Record.is_of_C     -- Two objects of one type may have one address in C,
+                                            and then holds_one_empty_Class_twice (the_Record);     -- where one of them has no size.
       placed_Here :          empty_Parts;          -- Each empty class which the class has so far, where that may be in the way of another.
       Extent      :          Natural     := 0;     -- Where what is placed ends, with the empty bases: they take no room which another part cannot use.
 
@@ -1492,9 +1558,14 @@ is
 
       if         Size = 0
         and then not has_a_Part_of_no_Size
+        and then not the_Record.is_of_C
       then
          Size := 8;     -- A class with no members has the size of one byte. One whose members take no room ('struct
-      end if;           -- bpf_raw_tracepoint_args { __u64 args [0]; };') takes none, as GCC has it (2026-12-20).
+      end if;           -- bpf_raw_tracepoint_args { __u64 args [0]; };') takes none, as GCC has it (2026-12-20). Nor
+                        -- does a structure of C with no members ('struct lock_class_key { };'), which GNU C gives no
+                        -- size, so that what follows a member of one is where that member is. (Until 2026-12-27 it
+                        -- was a byte in C too: the record of a structure which holds one was right, as GNAT gives a
+                        -- null record no size either, and the check of its wrapper took it to be larger and failed.)
 
       data_Size := rounded_Up (Size, 8);
 
