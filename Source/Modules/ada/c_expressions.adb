@@ -108,6 +108,28 @@ is
    end common_Type;
 
 
+   function string_Number (type_Name : in String) return String
+   is
+      Name   : constant String  := ada.Strings.fixed.Trim (type_Name, Both);
+      Prefix : constant String  := "std::";
+      Within : constant Natural := (if         Name'Length > Prefix'Length
+                                      and then Name (Name'First .. Name'First + Prefix'Length - 1) = Prefix
+                                    then ada.Strings.fixed.Index (Name, "::", From => Name'First + Prefix'Length)
+                                    else 0);
+   begin
+      if        Within = 0
+        or else Name (Name'First + Prefix'Length .. Within - 1) not in   "string"      | "wstring"      | "u8string"      | "u16string"      | "u32string"
+                                                                       | "string_view" | "wstring_view" | "u8string_view" | "u16string_view" | "u32string_view"
+      then
+         return "";
+      end if;
+
+      return (if    Name (Within + 2 .. Name'Last) = "size_type"       then "size_t"
+              elsif Name (Within + 2 .. Name'Last) = "difference_type" then "ptrdiff_t"
+              else                                                          "");
+   end string_Number;
+
+
    function standard_Type (type_Name : in String) return a_type_Meaning
    is
       Name : constant String := ada.Strings.fixed.Trim (type_Name, Both);
@@ -139,6 +161,8 @@ is
       elsif Name in "ptrdiff_t" | "std::ptrdiff_t" | "ssize_t" | "intmax_t"       then   return Known (a_long);
       elsif Name in "uint64_t" | "std::uint64_t" | "uintptr_t" | "std::uintptr_t" then   return Known (an_unsigned_long);
       elsif Name in "size_t"   | "std::size_t"   | "uintmax_t"                    then   return Known (an_unsigned_long);
+      elsif string_Number (Name) = "size_t"                                       then   return Known (an_unsigned_long);     -- 'std::string::size_type', as the module has it ('c_library_Type').
+      elsif string_Number (Name) = "ptrdiff_t"                                    then   return Known (a_long);
       elsif Name = "__int128_t"                                                   then   return Known (an_int128);     -- The typedefs of GCC of its own.
       elsif Name = "__uint128_t"                                                  then   return Known (an_unsigned_int128);
       end if;

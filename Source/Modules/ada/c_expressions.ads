@@ -77,6 +77,14 @@ is
    --
    -- That of a name which C or its library gives a standard type ('float', 'unsigned long', 'size_t', 'uint8_t').
 
+   function string_Number (type_Name : in String) return String;
+   --
+   -- The type of C which a string of the standard library, or a view of one, names within itself: 'size_t' for its
+   -- 'size_type' ('std::string::size_type', 'std::u16string_view::size_type') and 'ptrdiff_t' for its
+   -- 'difference_type', as the standard has them. "" for any other name. The strings are those which the standard
+   -- names with its own allocator ('string', 'wstring', 'u8string', 'u16string', 'u32string') and the view of each:
+   -- of another instance of 'basic_string' the allocator says what the two are, so nothing is said of one.
+
 
    ----------
    --- Values

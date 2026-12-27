@@ -408,6 +408,24 @@
 %apply  uintptr_t   { std::uintptr_t };
 
 
+// - the two numbers which a string of the standard library, or a view of one, names within itself are 'size_t' and
+//   'ptrdiff_t' to the Ada module ('std::string::size_type', 'std::wstring_view::difference_type'), as the standard
+//   has them: the class of 'std::string' is declared by its name alone, so no declaration has either, and each name
+//   is given the typemaps of its number here, as the names above are. (Until 2026-12-27 it had none, and was a type
+//   which nothing defines, an address: 'using size_type = std::string::size_type;' of 'Glib::ustring'.) The names
+//   are those of 'string_Number' of the module's 'c_Expressions', and a string which is added there is added here.
+
+%apply  size_t      { std::string::size_type,          std::wstring::size_type,          std::u8string::size_type,
+                      std::u16string::size_type,       std::u32string::size_type,
+                      std::string_view::size_type,     std::wstring_view::size_type,     std::u8string_view::size_type,
+                      std::u16string_view::size_type,  std::u32string_view::size_type };
+
+%apply  ptrdiff_t   { std::string::difference_type,          std::wstring::difference_type,          std::u8string::difference_type,
+                      std::u16string::difference_type,       std::u32string::difference_type,
+                      std::string_view::difference_type,     std::wstring_view::difference_type,     std::u8string_view::difference_type,
+                      std::u16string_view::difference_type,  std::u32string_view::difference_type };
+
+
 // - a declaration which brings such a name into a namespace ('namespace lib { using std::size_t; }') names what the
 //   core knows no symbol for, of which it warns (315, "Nothing known about 'std::size_t'."), though the Ada module
 //   binds the type, by the lines above. The warning is turned off for a declaration of each of these names. (Until

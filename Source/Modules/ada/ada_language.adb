@@ -7389,6 +7389,11 @@ is
    --  a symbol with no tag, and one of a view by a symbol with one, neither of which any object has. The functions by
    --  which '-thicken' reads a variable as a string of Ada name each such variable, and a program then did not link.)
    --
+   --  Nor is it the class where it is the scope of one of the two numbers which a string names within itself
+   --  ('std::string::size_type', 'std::wstring::difference_type'; 'string_Number' of 'c_Expressions'): G++ gives a
+   --  variable of one no tag, as it is a 'size_t' or a 'ptrdiff_t'. (Until 2026-12-27 it was given one: 'npos' of
+   --  'Glib::ustring', 'static const size_type npos', was imported by a symbol which no object has.)
+   --
    is
       Resolved : constant String := +doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (to_Doh (swig_Type))));
 
@@ -7396,6 +7401,30 @@ is
       function is_part_of_a_Name (the_Character : in Character) return Boolean
       is (        ada.Characters.handling.is_Alphanumeric (the_Character)
           or else the_Character = '_');
+
+
+      function is_the_Scope_of_a_Number (From, After : in Positive) return Boolean
+      --
+      --  Whether the name of a class which begins at the one place, and which the other follows, is the scope of one
+      --  of the two numbers that a string names within itself ('std::string::size_type'): a number, which bears no tag.
+      --
+      is
+         Last : Natural := After + 1;
+      begin
+         if        Last > Resolved'Last
+           or else Resolved (After .. Last) /= "::"
+         then
+            return False;
+         end if;
+
+         while      Last < Resolved'Last
+           and then is_part_of_a_Name (Resolved (Last + 1))
+         loop
+            Last := Last + 1;
+         end loop;
+
+         return c_Expressions.string_Number (Resolved (From .. Last)) /= "";
+      end is_the_Scope_of_a_Number;
 
 
       function names (the_Class : in String) return Boolean
@@ -7417,6 +7446,7 @@ is
                             or else not is_part_of_a_Name (Resolved (Found - 1)))
                  and then (        After > Resolved'Last
                            or else not is_part_of_a_Name (Resolved (After)))
+                 and then not is_the_Scope_of_a_Number (Found, After)
                then
                   return True;
                end if;
@@ -14168,6 +14198,17 @@ is
    --  '__uint128_t'), which no header declares: each is the integer which it names, which the forge makes. (Until
    --  2026-12-23 they were types which are not known, as the integers were.)
    --
+   --  And so are the two numbers which a string of the standard library, or a view of one, names within itself
+   --  ('std::string::size_type', 'std::wstring_view::difference_type'): the standard has the first as 'std::size_t'
+   --  and the second as 'std::ptrdiff_t', and the library declares the class of 'std::string' by its name alone, as
+   --  it is the type of a support package, so no declaration has either ('string_Number' of 'c_Expressions' is the
+   --  rule, which the evaluator asks too; the library gives each name the typemaps of its number). (Until 2026-12-27
+   --  such a name was that of a type which nothing defines: 'using size_type = std::string::size_type;' of
+   --  'Glib::ustring' was an address, in which a function took and returned the number, the tool warned of it (865),
+   --  and a static member of it was imported by a symbol with the tag of a string, which the library has not. By the
+   --  user's word, after the GUI's round 20.) A library file which declares such a name has it as it declares it
+   --  ('std_u16string.i'), as the name is then known and this is not asked.
+   --
    --  'written_in_a_Class' is as 'demand_c_Type_for' has it.
    --
    is
@@ -14224,6 +14265,15 @@ is
         and then is_Known (Named (Named'First .. First - 1) & "p.void")
       then
          return Self.swig_type_Map_of_c_type.Element (+(Named (Named'First .. First - 1) & "p.void"));
+      end if;
+
+      if         First /= 0
+        and then (        First = Named'First
+                  or else Named (First - 1) = '.')
+        and then c_Expressions.string_Number (Named (First .. Named'Last)) /= ""
+        and then is_Known (Named (Named'First .. First - 1) & c_Expressions.string_Number (Named (First .. Named'Last)))
+      then
+         return Self.swig_type_Map_of_c_type.Element (+(Named (Named'First .. First - 1) & c_Expressions.string_Number (Named (First .. Named'Last))));
       end if;
 
       if         First /= 0
