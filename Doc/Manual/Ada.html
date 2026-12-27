@@ -1930,6 +1930,23 @@ is otherwise read and set by such functions, which take no <tt>Self</tt>.
 <p>
 A pointer to a structure is <tt>Pointer</tt> of its package, an instance of
 <tt>Interfaces.C.Pointers</tt>, so pointer arithmetic is available.
+An array which C ends by an element of zeros
+(<tt>static struct option choices [] = { {"all", 0, 0, 'a'}, {0, 0, 0, 0} };</tt>) is read
+to that element with no terminator stated (<tt>option.C_Pointers.Value (the_Choices)</tt>,
+and <tt>Virtual_Length</tt> for the number of those ahead of it): the default terminator of
+the pointers of a structure is the zero of the structure, which gives each component the
+zero of its type (<tt>Default_Terminator =&gt; (name =&gt; Interfaces.C.Strings.Null_Ptr,
+has_arg =&gt; 0, flag =&gt; null, val =&gt; 0)</tt>).
+That is 0 for a number, <tt>null</tt> for a pointer, the null address for an address, its
+own zero for a structure or an array within the structure, and for an enumeration the
+literal which is 0, or the first of its literals where none is (C ends no array by such a
+one).
+A pointer to a typedef of an array has the array of zeros.
+A union has its first member, of zeros, and an array of unions, or of structures which hold
+one, is read by its length (<tt>Value (the_Pointer, Length =&gt; 3)</tt>): Ada compares no
+unchecked union, so <tt>Value</tt> with a terminator raises <tt>Program_Error</tt> for one.
+(Until 2026-12-27 the terminator of a structure gave no component a value, and GNAT warned
+of each.)
 A pointer to a standard C type is in <tt>swig.Pointers</tt>
 (<tt>swig.Pointers.int_Pointer</tt>), and <tt>void*</tt> is <tt>swig.void_ptr</tt>.
 What is <tt>const</tt>, <tt>volatile</tt> or both is of the type which it qualifies
@@ -2180,7 +2197,9 @@ the room which it is given, and is no string to read.
 A pointer to a class member is a record of the package <tt>swig</tt>: a pointer to a member
 function is <tt>swig.member_function_Pointer</tt> (two words: the address of the function, or
 its place in the table of virtual functions, and the adjustment of <tt>this</tt>), and a
-pointer to a member variable is <tt>swig.member_data_Pointer</tt> (its offset). A typedef of
+pointer to a member variable is <tt>swig.member_data_Pointer</tt> (its offset). The null
+pointer to a member variable is the offset -1, as 0 is the first member of the class, and
+the zero of a structure has that for such a member, where it ends an array. A typedef of
 one is a subtype of it. One which is constant (<tt>int Target::* const which;</tt>, as a
 member, a parameter or the result of a function) is the same record.
 Ada takes such a pointer from C++, as the result of a function, a
