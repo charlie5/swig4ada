@@ -16,76 +16,6 @@ is
    delete_Symbol   : unbounded_String;     -- The function of the wrapper which destructs an object and frees it, likewise.
    class_cpp_Name  : constant String := (if Self.in_cpp_Mode then +DOH_Pointer (get_Attribute (Self.getCurrentClass, "name")) else "");
 
-   type a_Finding is (None, Open, Closed);     -- Of an 'operator delete': there is none, one which is public, or one which is not.
-
-   the_base_Lists : constant array (1 .. 3) of unbounded_String     -- The attributes which hold the nodes of the bases
-     := [+"bases", +"protectedbases", +"privatebases"];             -- of a class, as the core found them.
-
-
-   function found_in (the_Class : in Node_Pointer;   Depth : in Positive) return a_Finding
-   --
-   --  The 'operator delete' which 'delete' of an object of the class names, as C++ finds it: that of the class, or
-   --  else that of a base class, which is then no more open than the base is inherited. One which is deleted is not
-   --  public either. None, where the class and the base classes which the core has found declare none.
-   --
-   is
-      use type C.int;
-      use type DOH_Pointer;
-
-      the_Child : Node_Pointer := first_Child (the_Class);
-      Result    : a_Finding    := None;
-   begin
-      while the_Child /= null
-      loop
-         if Attribute (the_Child, "name") = "operator delete"
-         then
-            if        Attribute (the_Child, "access") in "private" | "protected"
-              or else Attribute (the_Child, "value")   = "delete"
-            then
-               return Closed;
-            end if;
-
-            Result := Open;
-         end if;
-
-         the_Child := next_Sibling (the_Child);
-      end loop;
-
-      if        Result /= None     -- That of the class hides those of its bases.
-        or else Depth   > 32
-      then
-         return Result;
-      end if;
-
-      for Each of the_base_Lists
-      loop
-         declare
-            the_Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, to_String (Each)));
-         begin
-            if the_Bases /= null
-            then
-               for i in 0 .. DohLen (the_Bases) - 1
-               loop
-                  case found_in (Node_Pointer (DohGetitem (the_Bases, i)), Depth + 1)
-                  is
-                     when None   =>   null;
-                     when Closed =>   return Closed;
-                     when Open   =>
-                        if Each /= "bases"     -- A member of a base which is not inherited publicly is not public.
-                        then
-                           return Closed;
-                        end if;
-
-                        Result := Open;
-                  end case;
-               end loop;
-            end if;
-         end;
-      end loop;
-
-      return Result;
-   end found_in;
-
 
    function deletes_privately return Boolean
    --
@@ -98,7 +28,30 @@ is
    --  (Until 2026-11-28 the class alone was looked at, and not its base classes, so that the wrapper of a class
    --  whose base declares the operator did not compile.)
    --
-   is (found_in (Self.getCurrentClass, Depth => 1) = Closed);
+   is (Deletion_of (Self.getCurrentClass) = Closed);
+
+
+   function is_never_deleted return Boolean
+   --
+   --  Whether C++ refuses 'delete' of an object of the class, whoever asks: the 'operator delete' which it would call
+   --  is deleted, or the class declares the operator in forms of its own alone, none of which 'delete' calls. So it
+   --  is with a class which is made only in a pool, as LLVM's 'yaml::Node' is. Nothing then frees an object of it:
+   --  the core's function which deletes one is not made, and 'destruct' destructs the object where it is, as
+   --  'destruct_0' does.
+   --
+   --  (Until 2026-12-27 the function which destructs and frees was written all the same, by the operator of the
+   --  class, and the wrapper did not compile.)
+   --
+   is (Deletion_of (Self.getCurrentClass) = Refused);
+
+
+   function is_deleted_as_the_Interface_says return Boolean
+   --
+   --  Whether the interface file says what deletes an object of the class: a destructor which '%extend' adds, or an
+   --  'unref' feature. The core's function of the wrapper then does that, and names no 'operator delete'.
+   --
+   is (        Attribute (the_Node, "feature:extend") /= ""
+       or else String'(+doh_Item (Swig_unref_call (Self.getCurrentClass))) /= "");
 
 
    function the_freeing_Function return String
@@ -119,9 +72,9 @@ is
    --  by the 'operator new' of its class, and which Ada destructed by a call that does not dispatch, was freed by
    --  another allocator than made it.)
    --
-   is (if    found_in (Self.getCurrentClass, Depth => 1) /= None then "swig_ada_free_by_its_class"
-       elsif Self.current_c_Class.has_an_unknown_Base            then "swig_ada_free"
-       else                                                           "::operator delete");
+   is (if    Deletion_of (Self.getCurrentClass) /= None then "swig_ada_free_by_its_class"
+       elsif Self.current_c_Class.has_an_unknown_Base   then "swig_ada_free"
+       else                                                  "::operator delete");
 
 
    procedure bind_the_Deletion
@@ -254,7 +207,8 @@ begin
 
    if not (   check_Attribute (the_Node, "access", "protected")
            or check_Attribute (the_Node, "access", "private")
-           or deletes_privately)
+           or (    (deletes_privately or is_never_deleted)
+               and not is_deleted_as_the_Interface_says))
    then
       Status := swigMod.Language.item (Self.all).destructorHandler (the_node);
 
@@ -303,28 +257,33 @@ begin
                    or check_Attribute (the_Node, "access", "private"))
    then
       declare
-         the_Class : constant String := as_a_Type (Self, +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (Self.getCurrentClass, "name")))));
-         the_Free  : constant String := the_freeing_Function;
+         the_Class : constant String  := as_a_Type (Self, +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (Self.getCurrentClass, "name")))));
+         is_Freed  : constant Boolean := not is_never_deleted;
+         the_Free  : constant String  := (if is_Freed then the_freeing_Function else "");
       begin
-         if the_Free /= "::operator delete"
+         if         is_Freed
+           and then the_Free /= "::operator delete"
          then
             Swig_fragment_emit (to_Doh ("SwigAdaFree"));     -- Asked for here, so that a wrapper which has no use of it is as it was.
          end if;
 
          destruct_Symbol := wrapper_Symbol (Self, "ada_destruct_" & class_cpp_Name);
-         delete_Symbol   := wrapper_Symbol (Self, "ada_delete_"   & class_cpp_Name);
+         delete_Symbol   := (if is_Freed then wrapper_Symbol (Self, "ada_delete_" & class_cpp_Name)
+                                         else destruct_Symbol);     -- There is no deleting variant: C++ refuses the 'delete'.
 
          print_to (DOH_Pointer (Self.f_Ada),   "extern ""C"" void " & to_String (destruct_Symbol) & " (" & the_Class & " * self)" & NL
                                              & "{"                                                                              & NL
                                              & "  typedef " & the_Class & " swig_ada_class;"                                    & NL
                                              & "  self->swig_ada_class::~swig_ada_class ();"                                    & NL
                                              & "}"                                                                              & NL & NL
-                                             & "extern ""C"" void " & to_String (delete_Symbol) & " (" & the_Class & " * self)"   & NL
-                                             & "{"                                                                              & NL
-                                             & "  typedef " & the_Class & " swig_ada_class;"                                    & NL
-                                             & "  self->swig_ada_class::~swig_ada_class ();"                                    & NL
-                                             & "  " & the_Free & " (self);"                                                     & NL
-                                             & "}"                                                                              & NL & NL);
+                                             & (if is_Freed
+                                                then   "extern ""C"" void " & to_String (delete_Symbol) & " (" & the_Class & " * self)" & NL
+                                                     & "{"                                                                            & NL
+                                                     & "  typedef " & the_Class & " swig_ada_class;"                                  & NL
+                                                     & "  self->swig_ada_class::~swig_ada_class ();"                                  & NL
+                                                     & "  " & the_Free & " (self);"                                                   & NL
+                                                     & "}"                                                                            & NL & NL
+                                                else   ""));     -- One print, as each ends its text with a line.
       end;
    end if;
 

@@ -312,6 +312,14 @@ is
    --  Whether C++ deletes the destructor of a class: the class declares it so, or leaves it to the compiler and holds
    --  what cannot then be destroyed (see its body).
 
+   type a_Deletion is (None, Open, Closed, Refused);
+
+   function Deletion_of (the_Class : in Node_Pointer;   Depth : in Positive := 1) return a_Deletion;
+   --
+   --  What 'delete' of an object of a class finds, as C++ seeks it: no 'operator delete' of the class or of its bases
+   --  (the global one frees), one which is public, one which is not, or none which it may call, so that C++ refuses
+   --  the 'delete' (see its body).
+
    function default_Constructor_is_deleted (the_Class : in Node_Pointer;   Depth : in Positive := 1) return Boolean;
    --
    --  Whether C++ deletes the default constructor which it gives a class that declares no constructor, or that leaves
@@ -5877,7 +5885,8 @@ is
                is_Class  : constant Boolean          :=          the_Class /= null
                                                         and then Attribute (the_Class, "nodeType") = "class"
                                                         and then get_Attribute (the_Class, "allocate:private_destructor")         = null
-                                                        and then get_Attribute (the_Class, "allocate:deleted_default_destructor") = null;
+                                                        and then get_Attribute (the_Class, "allocate:deleted_default_destructor") = null
+                                                        and then Deletion_of (the_Class) /= Refused;     -- C++ refuses the 'delete' of one.
             begin
                return (if    not (is_Class or is_String) then ""
                        elsif Self.in_cpp_Mode            then "delete result;"
@@ -8741,6 +8750,168 @@ is
          set_Attribute (doh_Node (the_Class), the_deleted_destructor_Mark, (if Deleted then "1" else "0"));
       end return;
    end destructor_is_deleted;
+
+
+
+   function Deletion_of (the_Class : in Node_Pointer;   Depth : in Positive := 1) return a_Deletion
+   --
+   --  What 'delete' of an object of the class finds, as C++ seeks it: the 'operator delete' of the class, or else that
+   --  of a base class, which is then no more open than the base is inherited. A base is sought by its name, as the
+   --  core leaves out one which is an instance that no '%template' names: its template then tells of it.
+   --
+   --  A class which declares the operator hides that of its bases and the global one, whatever its forms. Of those
+   --  'delete' calls the one which takes the object alone, where the class has it, and else one which takes the size
+   --  or the alignment of the object too. A form which takes anything else (a pool, a place: what the 'new' of that
+   --  form was given) frees what a constructor left by an exception, and 'delete' never calls it. So where the form
+   --  which is called is deleted, or the class declares none which is called, C++ refuses the 'delete', as it does
+   --  of a class which is made only in a pool (LLVM's 'yaml::Node'): 'Refused'. Where that form is not public,
+   --  'Closed'. Each answer is as G++ and Clang have it ('classes-and-layout-6.md').
+   --
+   --  (Until 2026-12-27 this was 'found_in' of the destructor handler, by which any form that was deleted or not
+   --  public made the answer 'Closed', and any other 'Open': the wrapper of a class whose operator is deleted, or
+   --  which declares a form of its own alone, did not compile, and a class with a public operator beside a form of
+   --  its own which is not had no 'delete'. The bases were those which the core had found, so that the operator of
+   --  a template with no instance was not seen.)
+   --
+   is
+      use type C.int;
+      use type DOH_Pointer;
+      use type SwigType_Pointer;
+      use type c_Expressions.a_type_Meaning;
+
+      the_Size : constant c_Expressions.a_type_Meaning := c_Expressions.standard_Type ("size_t");
+
+
+      function is_called_by_Delete (the_Operator : in Node_Pointer) return Boolean
+      --
+      --  Whether 'delete' may call a form of the operator: each parameter after the object is the size of the object
+      --  ('std::size_t', or the type which that is), its alignment ('std::align_val_t') or the mark of a form which
+      --  destructs too ('std::destroying_delete_t'), as the standard names them.
+      --
+      is
+         the_First     : constant Node_Pointer := Node_Pointer (get_Attribute (the_Operator, "parms"));
+         the_Parameter :          Node_Pointer := (if the_First = null then null else next_Sibling (the_First));
+      begin
+         while the_Parameter /= null
+         loop
+            declare
+               the_Type : constant SwigType_Pointer := SwigType_Pointer (get_Attribute (the_Parameter, "type"));
+               Resolved : constant SwigType_Pointer := (if the_Type = null then null
+                                                                           else SwigType_typedef_resolve_all (the_Type));
+               Plain    : constant SwigType_Pointer := (if Resolved = null then null
+                                                                           else SwigType_Pointer (doh_Copy (doh_Item (SwigType_strip_qualifiers (Resolved)))));
+            begin
+               if        Plain = null
+                 or else SwigType_issimple (Plain) = 0     -- A pointer or a reference, as to a pool.
+               then
+                  return False;
+               end if;
+
+               declare
+                  Name : constant String := without_the_outermost_Scope (+doh_Item (Plain));
+               begin
+                  if not (        Name in "std::align_val_t" | "align_val_t" | "std::destroying_delete_t" | "destroying_delete_t"
+                          or else c_Expressions.standard_Type (Name) = the_Size)
+                  then
+                     return False;
+                  end if;
+               end;
+            end;
+
+            the_Parameter := next_Sibling (the_Parameter);
+         end loop;
+
+         return True;
+      end is_called_by_Delete;
+
+
+      function takes_the_Object_alone (the_Operator : in Node_Pointer) return Boolean
+      is
+         the_First : constant Node_Pointer := Node_Pointer (get_Attribute (the_Operator, "parms"));
+      begin
+         return          the_First /= null
+                and then next_Sibling (the_First) = null;
+      end takes_the_Object_alone;
+
+
+      function State_of (the_Operator : in Node_Pointer) return a_Deletion
+      is (if    Attribute (the_Operator, "value")  = "delete"                 then Refused
+          elsif Attribute (the_Operator, "access") in "private" | "protected" then Closed
+          else                                                                     Open);
+
+
+      the_Child : Node_Pointer := first_Child (the_Class);
+      is_Named  : Boolean      := False;     -- The class declares the operator, in any form.
+      Alone     : a_Deletion   := None;      -- Its form which takes the object alone.
+      Other     : a_Deletion   := None;      -- The least open of its other forms which 'delete' calls.
+      Result    : a_Deletion   := None;
+   begin
+      while the_Child /= null
+      loop
+         if Attribute (the_Child, "name") = "operator delete"
+         then
+            is_Named := True;
+
+            if is_called_by_Delete (the_Child)
+            then
+               if takes_the_Object_alone (the_Child)
+               then
+                  Alone := State_of (the_Child);
+               else
+                  Other := a_Deletion'Max (Other, State_of (the_Child));
+               end if;
+            end if;
+         end if;
+
+         the_Child := next_Sibling (the_Child);
+      end loop;
+
+      if is_Named     -- That of the class hides those of its bases.
+      then
+         return (if    Alone /= None then Alone
+                 elsif Other /= None then Other
+                 else                     Refused);
+      end if;
+
+      if Depth > 32
+      then
+         return None;
+      end if;
+
+      for Each of the_base_Lists
+      loop
+         declare
+            the_Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, to_String (Each)));
+         begin
+            if the_Bases /= null
+            then
+               for i in 0 .. DohLen (the_Bases) - 1
+               loop
+                  declare
+                     the_Base : constant Node_Pointer := class_Node_of (SwigType_Pointer (DohGetitem (the_Bases, i)),
+                                                                        Symtab_Pointer (get_Attribute (the_Class, "sym:symtab")));
+                  begin
+                     case (if the_Base = null then None else Deletion_of (the_Base, Depth + 1))
+                     is
+                        when None    =>   null;
+                        when Closed  =>   return Closed;
+                        when Refused =>   return Refused;
+                        when Open    =>
+                           if Each /= "baselist"     -- A member of a base which is not inherited publicly is not public.
+                           then
+                              return Closed;
+                           end if;
+
+                           Result := Open;
+                     end case;
+                  end;
+               end loop;
+            end if;
+         end;
+      end loop;
+
+      return Result;
+   end Deletion_of;
 
 
 
