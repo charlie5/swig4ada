@@ -3904,7 +3904,13 @@ object which Ada declared or allocated.
 delete</tt>: that of its class, where the class or a base class declares one, and the
 global one else, as <tt>delete</tt> does in C++, whether or not the call dispatches.
 It is only for an object which C++ allocated with <tt>new</tt>.
-For a class whose destructor is not virtual the two are the same, and neither frees.
+For a class whose destructor is not virtual the two are the same, and neither frees,
+whether or not the class has other virtual functions: an object of it which C++
+allocated is freed by <tt>delete</tt> (below).
+Where a base class is one which the interface file does not show, the tool does not see
+whether the destructor is virtual by it: the wrapper asks the compiler, where the
+destructor is one which the class defines in itself or leaves to the compiler, and one
+which the library defines is taken as the interface file shows it.
 Nor does either free an object of a class which C++ refuses to delete (below).
 </ul>
 
