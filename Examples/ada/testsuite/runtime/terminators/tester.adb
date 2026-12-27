@@ -131,5 +131,20 @@ begin
                                                                       "whose elements are read");
    end Arrays_of_Arrays;
 
+
+
+   Arrays_of_an_Enumeration :
+   declare
+      the_Balances : constant Pointers.balance_Pointer := Binding.balances;
+      the_States   : constant Pointers.state_t_Pointer := Binding.states;
+   begin
+      check (Pointers.C_balance_Pointers.Virtual_Length (the_Balances) = 3,
+                                                                      "an array of an enumeration is read to its literal of 0, which is not its first");
+      check (Pointers.C_balance_Pointers.Value (the_Balances) = [owing, owed, owing, even],
+                                                                      "so its first literal is an element as any other");
+      check (Pointers.C_state_t_Pointers.Virtual_Length (the_States) = 2,
+                                                                      "one whose first literal is 0 is read to that, as it was");
+   end Arrays_of_an_Enumeration;
+
    finish;
 end Tester;

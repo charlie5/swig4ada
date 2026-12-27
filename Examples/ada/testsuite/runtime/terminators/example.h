@@ -181,3 +181,19 @@ struct packed { char kind;  long start;  int ids [2];  struct spot place; };
 #pragma pack (pop)
 
 struct packed *packed (void) { return 0; }
+
+
+/* Arrays of an enumeration, which C ends by 0: the terminator of the pointers of an enumeration is its literal of 0,
+   which is not the first of 'balance'. */
+
+enum balance *balances (void)
+{
+   static enum balance the_balances [] = { owing, owed, owing, even };
+   return the_balances;
+}
+
+state_t *states (void)
+{
+   static state_t the_states [] = { busy, busy, idle };
+   return the_states;
+}

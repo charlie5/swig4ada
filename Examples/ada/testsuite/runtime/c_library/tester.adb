@@ -235,6 +235,22 @@ with
      c_library.fw_early,
      c_library.fw_all,
      c_library.peg,
+     c_library.es_none,
+     c_library.es_nil,
+     c_library.es_holder,
+     c_library.es_tail,
+     c_library.es_lead,
+     c_library.es_twice,
+     c_library.es_deep,
+     c_library.es_both,
+     c_library.es_bits,
+     c_library.es_packed,
+     c_library.es_either,
+     c_library.es_gap,
+     c_library.es_flex,
+     c_library.es_fbits,
+     c_library.es_rows,
+     c_library.es_frows,
 
      Callbacks,
 
@@ -3380,6 +3396,106 @@ begin
       check (fe_read_by (fe_at'Access, fe_where) = 8,              "a function which takes one is called through a pointer");
       check (fe_held_in (the_Holder'unchecked_Access) = 10,        "and a member is one");
    end An_Enumeration_which_is_never_defined;
+
+   --  A structure of C with no members has no size, so what follows a member of one is where that member is. (Until
+   --  2026-12-27 the checks of the wrapper took such a member for a byte, and stopped each structure which holds one.)
+   --
+   Structures_with_no_Members :
+   declare
+      the_Holder : aliased es_holder.Item;
+      the_Tail   :         es_tail  .Item;
+      the_Lead   :         es_lead  .Item;
+      the_Twice  :         es_twice .Item;
+      the_Deep   :         es_deep  .Item;
+      the_Both   : aliased es_both  .Item;
+      the_Bits   : aliased es_bits  .Item;
+      the_Packed : aliased es_packed.Item;
+      the_Gap    :         es_gap   .Item;
+      the_Flexed :         es_fbits .Item;
+
+      the_Rows   : constant es_rows .Pointer := es_rows .new_Item;
+      the_Frows  : constant es_frows.Pointer := es_frows.new_Item;
+
+      use type interfaces.C.short;
+   begin
+      check (    es_none.Item'Object_Size = 0 and es_size (0)  = 0
+             and es_nil .Item'Object_Size = 0 and es_size (11) = 0,
+                                                                   "a structure of C with no members, and a union, has no size, as C has it");
+
+      check (    es_place (1) = the_Holder.nothing'Position
+             and es_place (2) = the_Holder.after  'Position
+             and es_size  (1) = es_holder.Item'Object_Size / 8,    "what follows a member of one is where that member is");
+      check (the_Holder.after'Position = 4 and es_holder.Item'Object_Size = 64,
+                                                                   "which is after the member ahead of it, in a structure of two numbers");
+
+      es_fill (the_Holder'unchecked_Access);
+
+      check (the_Holder.before = 11 and the_Holder.after = 22,     "Ada reads the members on each side of it where C writes them");
+
+      the_Holder.after := 33;
+
+      check (es_after (the_Holder'unchecked_Access) = 33,          "and C reads what Ada writes");
+
+      check (    es_place (3) = the_Tail.e'Position and es_size (2) = es_tail.Item'Object_Size / 8
+             and es_place (4) = the_Lead.c'Position and es_size (3) = es_lead.Item'Object_Size / 8,
+                                                                   "one which ends its structure, and one which begins it, take no room");
+      check (    es_place (5) = the_Twice.b'Position and es_size (4) = es_twice.Item'Object_Size / 8
+             and es_twice.Item'Object_Size = 0,                    "a structure of nothing but two of them has no size, and both are at its start");
+      check (    es_place (6) = the_Deep.n'Position and es_size (5) = es_deep.Item'Object_Size / 8,
+                                                                   "nor does that one take room in another");
+      check (    es_place (7) = the_Both.n   'Position
+             and es_place (8) = the_Both.u   'Position
+             and es_place (9) = the_Both.last'Position
+             and es_size  (6) = es_both.Item'Object_Size / 8,      "several of them, and a union with no members, among the members of one structure");
+
+      the_Both.n    := 40;
+      the_Both.last := interfaces.C.char'Val (2);
+
+      check (es_both_sum (the_Both'unchecked_Access) = 42,         "whose members C reads");
+
+      es_bits_fill (the_Bits'unchecked_Access);
+
+      check (    es_place (10) = the_Bits.e'Position
+             and es_place (11) = the_Bits.c'Position
+             and es_size  (7)  = es_bits.Item'Object_Size / 8,     "one between bit-fields is given its place, where the record is given its places");
+      check (the_Bits.low = 5 and the_Bits.high = 21 and the_Bits.c = 'z',
+                                                                   "and the bit-fields on each side of it are read");
+
+      the_Packed.n := 77;
+
+      check (    es_place (12) = the_Packed.e'Position
+             and es_place (13) = the_Packed.n'Position
+             and es_size  (8)  = es_packed.Item'Object_Size / 8,   "and so in a packed structure");
+      check (es_packed_n (the_Packed'unchecked_Access) = 77,       "whose number C reads");
+
+      check (    es_size (9)   = es_either.Item'Object_Size / 8
+             and es_place (14) = the_Gap.n'Position
+             and es_size (10)  = es_gap.Item'Object_Size / 8,      "a union which holds one, and a structure which declares one with no name");
+
+      check (    es_flex.Item'Object_Size = 0 and es_size (12) = 0
+             and es_place (15) = the_Flexed.f'Position
+             and es_place (16) = the_Flexed.c'Position
+             and es_size  (13) = es_fbits.Item'Object_Size / 8,    "a structure of nothing but an array of no length has no size either, and is given its place among bit-fields");
+
+      --  An array of structures of no size takes no room in C, and GNAT gives each element of its array room: the
+      --  structure which holds one is made by C alone, and its members are reached by functions.
+      --
+      es_rows_fill (the_Rows);
+
+      check (es_rows.s (the_Rows).all = 1234 and es_size (14) = 4, "a member after an array of structures with no members is reached where C has it");
+
+      es_rows.s (the_Rows).all := 77;
+
+      check (es_rows_s (the_Rows) = 77,                            "and written");
+      check (es_rows_gap (the_Rows) = 1,                           "the array takes no room in its structure");
+
+      es_frows_fill (the_Frows);
+
+      check (es_frows.n (the_Frows).all = 4321 and es_size (15) = 8,
+                                                                   "and so with an array of structures of nothing but an array of no length");
+      es_rows .delete (the_Rows);
+      es_frows.delete (the_Frows);
+   end Structures_with_no_Members;
 
    --  'ie_level_t' is declared by a typedef of the interface file alone, and the compiler has its definition: it is
    --  an enumeration, which a function takes and returns as a number. (Until 2026-12-26 it was an address.)

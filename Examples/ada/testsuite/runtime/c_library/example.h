@@ -2939,3 +2939,93 @@ static sa_family_t     family_of_socket (int fd)                    { struct soc
 static void            close_the_socket (int fd)                    { close (fd); }
 static int             a_stream_kind    (void)                      { return SOCK_STREAM; }
 static sa_family_t     the_local_family (void)                      { return AF_UNIX; }
+
+
+/* A structure with no members, which GNU C gives no size, where C++ gives an empty class a byte: what follows a
+   member of one is where that member is. (Until 2026-12-27 the layout engine had it as a byte in C too. The record of
+   a structure which holds one was right, as GNAT gives a null record no size either, and the checks of the wrapper
+   took it to be larger: the wrapper file of this case would not have compiled.) */
+
+struct es_none   { };
+union  es_nil    { };
+
+struct es_holder { int before;   struct es_none nothing;   int after; };
+struct es_tail   { char c;   struct es_none e; };
+struct es_lead   { struct es_none e;   char c; };
+struct es_twice  { struct es_none a;   struct es_none b; };
+struct es_deep   { struct es_twice t;   int n; };
+struct es_both   { struct es_none a;   struct es_none b;   int n;   union es_nil u;   char last; };
+struct es_bits   { unsigned low : 3;   struct es_none e;   unsigned high : 5;   char c; };     /* Which is given its places, and the member its own. */
+#pragma pack (push, 1)
+struct es_packed { char c;   struct es_none e;   int n; };
+#pragma pack (pop)
+union  es_either { struct es_none e;   int n; };
+struct es_gap    { struct { } gap;   int n; };                                                  /* One with no name. */
+
+/* A structure of nothing but an array of no length has no size either, in C as in C++, and a member of one which no
+   clause placed GNAT put after the others (at 8 of 'es_fbits', where C has it at 4). And an array, of a length, of
+   structures of no size takes no room in C, where GNAT gives each element of an array room: a structure which holds
+   one is one which C alone makes. (Until 2026-12-27 the record of 'es_frows' was of 20 bytes where C has 8, with
+   nothing said.) */
+
+struct es_flex   { int data [0]; };
+struct es_fbits  { unsigned low : 3;   struct es_flex f;   unsigned high : 5;   char c; };
+struct es_rows   { char c;   struct es_none many [3];   short s; };
+struct es_frows  { char c;   struct es_flex many [3];   int n; };
+
+static size_t es_place (int which)
+{
+  switch (which)
+    {
+    case 1:  return offsetof (struct es_holder, nothing);
+    case 2:  return offsetof (struct es_holder, after);
+    case 3:  return offsetof (struct es_tail,   e);
+    case 4:  return offsetof (struct es_lead,   c);
+    case 5:  return offsetof (struct es_twice,  b);
+    case 6:  return offsetof (struct es_deep,   n);
+    case 7:  return offsetof (struct es_both,   n);
+    case 8:  return offsetof (struct es_both,   u);
+    case 9:  return offsetof (struct es_both,   last);
+    case 10: return offsetof (struct es_bits,   e);
+    case 11: return offsetof (struct es_bits,   c);
+    case 12: return offsetof (struct es_packed, e);
+    case 13: return offsetof (struct es_packed, n);
+    case 14: return offsetof (struct es_gap,    n);
+    case 15: return offsetof (struct es_fbits,  f);
+    default: return offsetof (struct es_fbits,  c);
+    }
+}
+
+static size_t es_size (int which)
+{
+  switch (which)
+    {
+    case 1:  return sizeof (struct es_holder);
+    case 2:  return sizeof (struct es_tail);
+    case 3:  return sizeof (struct es_lead);
+    case 4:  return sizeof (struct es_twice);
+    case 5:  return sizeof (struct es_deep);
+    case 6:  return sizeof (struct es_both);
+    case 7:  return sizeof (struct es_bits);
+    case 8:  return sizeof (struct es_packed);
+    case 9:  return sizeof (union  es_either);
+    case 10: return sizeof (struct es_gap);
+    case 11: return sizeof (union  es_nil);
+    case 12: return sizeof (struct es_flex);
+    case 13: return sizeof (struct es_fbits);
+    case 14: return sizeof (struct es_rows);
+    case 15: return sizeof (struct es_frows);
+    default: return sizeof (struct es_none);
+    }
+}
+
+static void es_fill        (struct es_holder* h)         { h->before = 11;   h->after = 22; }
+static int  es_after       (const struct es_holder* h)   { return h->after; }
+static void es_bits_fill   (struct es_bits* b)           { b->low = 5;   b->high = 21;   b->c = 'z'; }
+static int  es_packed_n    (const struct es_packed* p)   { return p->n; }
+static int  es_both_sum    (const struct es_both* b)     { return b->n + b->last; }
+static void es_rows_fill   (struct es_rows* r)           { r->c = 'r';   r->s = 1234; }
+static int  es_rows_s      (const struct es_rows* r)     { return r->s; }
+static int  es_rows_gap    (const struct es_rows* r)     { return (int) ((const char*) r->many - (const char*) r); }
+static void es_frows_fill  (struct es_frows* r)          { r->c = 'f';   r->n = 4321; }
+static int  es_frows_n     (const struct es_frows* r)    { return r->n; }

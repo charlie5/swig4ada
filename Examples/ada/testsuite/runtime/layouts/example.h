@@ -2001,3 +2001,19 @@ struct nil { int x;   Ln_size size; };
 inline int ln_value    (Ln_size s)          { return (int) s; }
 inline int ln_nil_sum  (const nil& n)       { return n.x * 10 + (int) n.size; }
 inline int ln_nil_size ()                   { return (int) sizeof (nil); }
+
+
+//  A structure of nothing but an array of no length has no size in C++ too (2026-12-27; an extension of GNU's). A
+//  member of one which no clause placed GNAT put after the others (at 8 of 'Zs_bits', where C++ has it at 4), and an
+//  array of them takes no room, where GNAT gives each element of its array as much as its type is aligned to: the
+//  record of 'Zs_rows' was of 20 bytes where its class is of 8, with nothing said. Such a class is made by C++ alone.
+//
+struct Zs_flex   { int data [0]; };
+struct Zs_bits   { unsigned low : 3;   Zs_flex f;   unsigned high : 5;   char c; };
+struct Zs_rows   { char c;   Zs_flex many [3];   int n; };
+
+inline int  zs_place     (int which)          { return (int) (which == 1 ? offsetof (Zs_bits, f) : offsetof (Zs_bits, c)); }
+inline int  zs_size      (int which)          { return (int) (which == 1 ? sizeof (Zs_flex) : which == 2 ? sizeof (Zs_bits) : sizeof (Zs_rows)); }
+inline void zs_bits_fill (Zs_bits* b)         { b->low = 6;   b->high = 19;   b->c = 'q'; }
+inline void zs_rows_fill (Zs_rows* r)         { r->c = 'z';   r->n = 2468; }
+inline int  zs_rows_n    (const Zs_rows* r)   { return r->n; }

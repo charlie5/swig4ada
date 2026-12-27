@@ -1089,5 +1089,126 @@ begin
       check (Size = 8 and the_Places (1).Size = 8 and the_Places (2).Size = 0,        "both are at the start, and the first alone has its component");
    end empty_classes_which_are_kept_apart;
 
+   structures_of_no_size :     -- struct none { };  struct holder { int before;  struct none nothing;  int after; };
+   declare                     -- struct twice { struct none a;  struct none b; };  struct deep { struct twice t;  int n; };
+      package Arrays renames ada_Type.composite.an_array;     -- struct bits { unsigned low : 3;  struct none e;  unsigned high : 5;  char c; };
+                                                              -- struct rows { char c;  struct none many [3];  short s; };
+                                                              -- And of either language:  struct Flex { int data [0]; };
+                                                              -- struct Flexed { unsigned low : 3;  Flex f;  unsigned high : 5;  char c; };
+                                                              -- struct Flexes { char c;  Flex many [3];  int n; };
+      function new_Structure (Name : in String;   of_C : in Boolean := True) return Records.view
+      is
+         Result : constant Records.view := new_Record (Name);
+      begin
+         Result.layout_Name_is (+Name);     -- One with no member is told by it from one which is never defined.
+
+         if of_C
+         then
+            Result.is_of_C;
+         end if;
+
+         return Result;
+      end new_Structure;
+
+      the_None   : constant Records.view := new_Structure ("none");
+      the_Holder : constant Records.view := new_Structure ("holder");
+      the_Twice  : constant Records.view := new_Structure ("twice");
+      the_Deep   : constant Records.view := new_Structure ("deep");
+      the_Bits   : constant Records.view := new_Structure ("bits");
+      the_Rows   : constant Records.view := new_Structure ("rows");
+
+      the_Class  : constant Records.view := new_Structure ("Class",   of_C => False);     -- The same two, of C++.
+      the_Keeper : constant Records.view := new_Structure ("Keeper",  of_C => False);
+
+      the_Flex   : constant Records.view := new_Structure ("Flex",    of_C => False);
+      the_Flexed : constant Records.view := new_Structure ("Flexed",  of_C => False);
+      the_Flexes : constant Records.view := new_Structure ("Flexes",  of_C => False);
+
+      the_Places : component_Places (1 .. 4);
+   begin
+      add (the_Holder, "before",  Int);
+      add (the_Holder, "nothing", the_None.all'Access);
+      add (the_Holder, "after",   Int);
+
+      add (the_Twice,  "a",       the_None.all'Access);
+      add (the_Twice,  "b",       the_None.all'Access);
+
+      add (the_Deep,   "t",       the_Twice.all'Access);
+      add (the_Deep,   "n",       Int);
+
+      add (the_Bits,   "low",     Unsigned, Bits => 3);
+      add (the_Bits,   "e",       the_None.all'Access);
+      add (the_Bits,   "high",    Unsigned, Bits => 5);
+      add (the_Bits,   "c",       Char);
+
+      add (the_Rows,   "c",       Char);
+      add (the_Rows,   "many",    Arrays.new_Item (Module_p, +"none_array",
+                                                   the_array_dimension_upper_Bounds => [1 => Arrays.unConstrained],
+                                                   element_Type                     => the_None.all'Access).all'Access);
+      the_Rows.Components (2).array_Bounds.append (2);
+      add (the_Rows,   "s",       Short);
+
+      add (the_Keeper, "before",  Int);
+      add (the_Keeper, "nothing", the_Class.all'Access);
+      add (the_Keeper, "after",   Int);
+
+      add (the_Flex,   "data",    Arrays.new_Item (Module_p, +"int_array",
+                                                   the_array_dimension_upper_Bounds => [1 => Arrays.unConstrained],
+                                                   element_Type                     => Int).all'Access);
+      the_Flex.Components (1).array_Bounds.append (-1);
+
+      add (the_Flexed, "low",     Unsigned, Bits => 3);
+      add (the_Flexed, "f",       the_Flex.all'Access);
+      add (the_Flexed, "high",    Unsigned, Bits => 5);
+      add (the_Flexed, "c",       Char);
+
+      add (the_Flexes, "c",       Char);
+      add (the_Flexes, "many",    Arrays.new_Item (Module_p, +"flex_array",
+                                                   the_array_dimension_upper_Bounds => [1 => Arrays.unConstrained],
+                                                   element_Type                     => the_Flex.all'Access).all'Access);
+      the_Flexes.Components (2).array_Bounds.append (2);
+      add (the_Flexes, "n",       Int);
+
+      check (laid_Out (the_None, the_Places (1 .. 0), Size, Alignment, data_Size),    "a structure of C with no members is laid out");
+      check (Size = 0 and Alignment = 8,                                              "it has no size, as GNU C has it");
+
+      check (laid_Out (the_Holder, the_Places (1 .. 3), Size, Alignment, data_Size),  "a structure which holds one is laid out");
+      check (    the_Places (2).First = 32 and the_Places (2).Size = 0
+             and the_Places (3).First = 32 and Size = 64,                             "what follows the member is where the member is");
+      check (not needs_Layout (the_Holder) and takes_no_Room (the_Holder, 2),         "it needs no clause, as GNAT gives a null record no size either");
+
+      check (laid_Out (the_Twice, the_Places (1 .. 2), Size, Alignment, data_Size),   "one of nothing but two such members is laid out");
+      check (the_Places (2).First = 0 and Size = 0,                                   "both are at the start, as two objects of a type may be in C, and it has no size");
+
+      check (laid_Out (the_Deep, the_Places (1 .. 2), Size, Alignment, data_Size),    "one which holds that one is laid out");
+      check (the_Places (2).First = 0 and Size = 32 and takes_no_Room (the_Deep, 1),  "which takes no room in it");
+
+      check (laid_Out (the_Bits, the_Places, Size, Alignment, data_Size),             "one with such a member between bit-fields is laid out");
+      check (    the_Places (2).First = 8  and the_Places (3).First = 8
+             and the_Places (4).First = 16 and Size = 32,                             "the member ends the byte of the bit-field ahead of it");
+      check (needs_Layout (the_Bits) and takes_no_Room (the_Bits, 2),                 "and is given its place where the others are");
+
+      check (laid_Out (the_Rows, the_Places (1 .. 3), Size, Alignment, data_Size),    "one with an array of them is laid out as C has it");
+      check (    the_Places (2).Size = 0 and the_Places (3).First = 16
+             and Size = 32,                                                           "the array takes no room");
+      check (    holds_Elements_of_no_Size (the_Rows, 2) and is_Unsized (the_Rows)
+             and not holds_Elements_of_no_Size (the_Holder, 2)
+             and not is_Unsized (the_Holder),                                         "and its record is none which Ada lays out so, as GNAT gives each element room: C alone makes one");
+
+      check (laid_Out (the_Class, the_Places (1 .. 0), Size, Alignment, data_Size)
+             and Size = 8,                                                            "a class of C++ with no members has its byte still");
+      check (laid_Out (the_Keeper, the_Places (1 .. 3), Size, Alignment, data_Size)
+             and the_Places (3).First = 64 and Size = 96,                             "and what follows a member of one is after it");
+
+      check (laid_Out (the_Flex, the_Places (1 .. 1), Size, Alignment, data_Size)
+             and Size = 0 and Alignment = 32,                                         "a structure of nothing but an array of no length has no size, in either language");
+      check (laid_Out (the_Flexed, the_Places, Size, Alignment, data_Size),           "one with such a member between bit-fields is laid out");
+      check (    the_Places (2).First = 32 and the_Places (2).Size = 0
+             and the_Places (3).First = 32 and the_Places (4).First = 40
+             and Size = 64,                                                           "the member is where its type is aligned to, and what follows it is there");
+      check (needs_Layout (the_Flexed) and takes_no_Room (the_Flexed, 2),             "and is given its place where the others are");
+      check (holds_Elements_of_no_Size (the_Flexes, 2) and is_Unsized (the_Flexes),   "and one with an array of them is none which Ada lays out as its class is");
+   end structures_of_no_size;
+
    finish;
 end layout_Test;

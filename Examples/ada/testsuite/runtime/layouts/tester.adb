@@ -213,6 +213,9 @@ with
      layouts.Pn_box_short,
      layouts.Fw_report,
      layouts.nil,
+     layouts.Zs_flex,
+     layouts.Zs_bits,
+     layouts.Zs_rows,
      layouts.Pointers,
 
      System,
@@ -2282,6 +2285,37 @@ begin
       check (    layouts.nil.Item'Object_Size / 8   = Integer (ln_nil_size)
              and ln_nil_sum (a_Nil'unchecked_Access)   = 40,       "and a structure of the name of that literal keeps it, and is laid out as C++ has it");
    end an_Enumeration_with_no_Literal;
+
+   --  A structure of nothing but an array of no length has no size, in C++ as in C. A member of one is given its
+   --  place where its record is given its places (until 2026-12-27 GNAT put it after the others), and a class
+   --  which holds an array of them is made by C++ alone, as GNAT gives each element of an array room.
+   --
+   Structures_of_no_Size :
+   declare
+      the_Bits : aliased  Zs_bits.Item;
+      the_Rows : constant Zs_rows.Pointer := Zs_rows.new_Item;
+   begin
+      check (    Zs_flex.Item'Object_Size = 0 and zs_size (1) = 0, "a structure of nothing but an array of no length has no size");
+
+      zs_bits_fill (the_Bits'unchecked_Access);
+
+      check (    Integer (zs_place (1)) = the_Bits.f'Position
+             and Integer (zs_place (2)) = the_Bits.c'Position
+             and Integer (zs_size  (2)) = Zs_bits.Item'Object_Size / 8,
+                                                                   "a member of one between bit-fields is where C++ has it");
+      check (the_Bits.low = 6 and the_Bits.high = 19 and the_Bits.c = 'q',
+                                                                   "and the bit-fields on each side of it are read");
+
+      zs_rows_fill (the_Rows);
+
+      check (Zs_rows.n (the_Rows).all = 2468 and zs_size (3) = 8,  "a member after an array of them is reached where C++ has it, in a class which C++ alone makes");
+
+      Zs_rows.n (the_Rows).all := 99;
+
+      check (zs_rows_n (the_Rows) = 99,                            "and written");
+
+      Zs_rows.delete (the_Rows);
+   end Structures_of_no_Size;
 
    finish;
 end Tester;
