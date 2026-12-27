@@ -1783,9 +1783,9 @@ address is taken and returned by its value, as a handle is.
 </p>
 
 <p>
-In three places no wrapper function stands between Ada and C++, so nothing can ask: a pointer to
+In two places no wrapper function stands between Ada and C++, so nothing can ask: a pointer to
 a function which takes or returns such a type by value, through which Ada and C++ call each other
-directly, and a variable and a member of one, which Ada reads and writes where they are.
+directly, and a variable of one (a static member too), which Ada reads and writes where it is.
 The binding has an address in each, which is right where the type is a handle of the size of an
 address (a pointer, or a number of that size), and wrong for anything else: a structure, a number
 or an enumeration of another size, and through a pointer to a function a real number too, which is
@@ -1797,13 +1797,13 @@ the type is no such handle:
 <div class="shell"><pre>
 error: static assertion failed: swig4ada: 'Pack' is passed as an address by the pointer to a function 'shapes.pack_maker', and is no handle of that size: show the tool the definition of the type.
 error: static assertion failed: swig4ada: 'Pack' is read as an address in 'shapes.the_pack', and is no handle of that size: show the tool the definition of the type.
-error: static assertion failed: swig4ada: 'Colour' is read as an address in 'shapes.Holder.colour', and is no handle of that size: show the tool the definition of the type.
+error: static assertion failed: swig4ada: 'Colour' is read as an address in 'shapes.Holder.shared', and is no handle of that size: show the tool the definition of the type.
 </pre></div>
 
 <p>
-The message names the type whose definition the tool is not shown, and the pointer to a function,
-the variable or the member (by the package of its class) as the binding has it.
-Where the declaration has the type by a typedef which the tool is shown (a member of
+The message names the type whose definition the tool is not shown, and the pointer to a function
+or the variable (a static member by the package of its class) as the binding has it.
+Where the declaration has the type by a typedef which the tool is shown (a variable of
 <tt>GLfloat</tt>, of a header which has <tt>typedef khronos_float_t GLfloat;</tt> and is bound
 without the header of <tt>khronos_float_t</tt>), the message names what that typedef is at last,
 <tt>khronos_float_t</tt>: that is the type whose definition is wanted.
@@ -1812,9 +1812,21 @@ header in the interface file, or define the type there), and the type is a recor
 or a number as any other is; or leave the declaration out (<tt>%ignore</tt>).
 A type which the compiler has not defined either draws the message in C++, and in C the
 compiler's own error of the size of an incomplete type, at the line of the check.
-A member of such a type makes its class one which C++ alone makes, as its size is not known to
-the tool: the member is reached by a function which returns a pointer to it, and the check is of
-what that pointer points to.
+</p>
+
+<p>
+A member of such a type is not checked.
+It makes its class one which C++ alone makes, as its size is not known to the tool, so the member
+is reached by a function which returns a pointer to it, or to the first of its elements where it
+is an array.
+That pointer is right whatever the type is: it is what a function takes by a pointer to the type,
+as a pointer to the type which any other function returns is.
+So a structure which holds by value a class of another library, of which the interface file
+declares the name alone (<tt>class Mutex;</tt>), is bound, its wrapper file compiles, and the
+address of the member is given to the functions which take one.
+What a program reads or sets through that pointer (<tt>.all</tt>) is an address, which is right for
+a handle of the size of an address alone, and nothing checks that the type is one: the tool warns
+of it (below), and the program is not to read or set there what is no handle.
 </p>
 
 <p>
@@ -1828,12 +1840,23 @@ shapes.i:12: Warning 865: The type 'Pack' is defined by nothing which the tool i
 </pre></div>
 
 <p>
+The use which it names, and those which it counts, are the ones which the wrapper file checks.
+A type which nothing but members hold, each reached by its address, is warned of in other words,
+as no wrapper stops for it:
+</p>
+
+<div class="shell"><pre>
+shapes.i:14: Warning 865: The type 'Mutex' is defined by nothing which the tool is shown. It is reached by its address in 'shapes.Shard.shard_mu', and in 1 place more, where a function of the wrapper returns that address, which is right whatever the type is: what a program reads or sets there is an address, which is right for a handle of the size of an address alone, and nothing checks that the type is one. Show the tool the definition of the type.
+</pre></div>
+
+<p>
 So a header which is bound without the header of one of its types says so when it is bound, by
 one warning for the type, where the compiler would say it for each use of it.
 The tool cannot tell a handle from anything else, so the warning is given of a type which is a
 handle too, whose wrapper compiles: <tt>%warnfilter (865) Cell;</tt> ahead of the declaration of
 such a type turns it off for that type, and <tt>-w865</tt> for the whole binding.
-Where the checks are left out (below) the warning is given all the same, and ends otherwise:
+Where the checks are left out (below) the warning is given all the same, and that of a use
+which they would check ends otherwise:
 <i>and nothing checks that the type is one, as the checks of the wrapper are left out
 ('-no-check-handles')</i>.
 </p>
@@ -1842,10 +1865,10 @@ Where the checks are left out (below) the warning is given all the same, and end
 The assertions are made by a compiler of C++11, or of C11, and later ones.
 They are left out altogether where the binding is generated with <tt>-no-check-handles</tt>, or
 where the wrapper file is compiled with <tt>SWIG_ADA_NO_HANDLE_CHECKS</tt> defined.
-That is for a program which reaches each such variable and member by its address alone: of an
-object, the <tt>'Address</tt> of the variable, and the pointer which the function of a member
-returns, are the address which a parameter takes, and what a function takes by a pointer to the
-type; it is the value which Ada reads there that is no address of anything.
+That is for a program which reaches each such variable by its address alone: of an object, the
+<tt>'Address</tt> of the variable is the address which a parameter takes, and what a function
+takes by a pointer to the type; it is the value which Ada reads there that is no address of
+anything.
 A pointer to a function is never right for such a type which is no handle, checked or not.
 </p>
 
@@ -5888,7 +5911,8 @@ bound.</td>
 <td>A type which nothing that the tool is shown defines is an address to the binding where
 no wrapper function asks the compiler what it is: in what a pointer to a function takes or
 returns, in a variable or in a member. That is right for a handle alone, which the wrapper file
-checks (<a href="#Ada_structures">Structures and unions</a>). Given once for a type.</td>
+checks of a pointer to a function and of a variable, and not of a member, which is reached by its
+address (<a href="#Ada_structures">Structures and unions</a>). Given once for a type.</td>
 </tr>
 
 </table>
