@@ -1215,6 +1215,20 @@ A type of the C library which a header names in the namespace <tt>std</tt>
 a function takes and returns it by value, as it does the type with no namespace, and a
 typedef of it is a subtype of that type
 (<tt>typedef std::size_t count_t;</tt> is <tt>subtype count_t is interfaces.C.size_t;</tt>).
+The two numbers which a string of the standard library, or a view of one, names within itself
+(<tt>std::string::size_type</tt>, <tt>std::wstring_view::difference_type</tt>) are those
+types too, <tt>interfaces.C.size_t</tt> and <tt>interfaces.C.ptrdiff_t</tt>, as the standard
+has them: of <tt>std::string</tt>, <tt>std::wstring</tt>, <tt>std::u8string</tt>,
+<tt>std::u16string</tt> and <tt>std::u32string</tt>, and of the view of each
+(<tt>std::string_view</tt>). So an alias of one in a class
+(<tt>using size_type = std::string::size_type;</tt>) is
+<tt>subtype size_type is interfaces.C.size_t;</tt>, and what the class declares with it takes,
+returns and holds the number. No library file need be included for them.
+Nothing else which such a class names within itself is known by this (its
+<tt>value_type</tt>, its iterators), nor a name of another instance of
+<tt>std::basic_string</tt>; and one which is written with no <tt>std::</tt>, within that
+namespace or after <tt>using namespace std;</tt>, is known where the library file of its
+string is included (<tt>std_string.i</tt>).
 A name which a declaration brings into a namespace
 (<tt>namespace lib { using std::size_t;  using std::string; }</tt>) is the type which it
 names in <tt>std</tt>, in whatever is declared with it there: a function, a member, a
