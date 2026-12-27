@@ -14296,8 +14296,9 @@ is
    function library_File_of (Name : in String) return String
    --
    --  The file of SWIG's library which declares the name, where it is that of an integer type of the C library which
-   --  the module does not know of itself: those of POSIX ('Lib/ada/sys_types.i'), and those of <stdint.h> which are of
-   --  no fixed width (upstream's 'stdint.i'); "" for any other name. The module knows the types of a fixed width,
+   --  the module does not know of itself: those of POSIX ('Lib/ada/sys_types.i'), the two of its sockets
+   --  ('Lib/ada/sys_socket.i', 2026-12-27: 'socklen_t' and 'sa_family_t'), and those of <stdint.h> which are of no
+   --  fixed width (upstream's 'stdint.i'); "" for any other name. The module knows the types of a fixed width,
    --  'size_t', 'ptrdiff_t' and the two of the size of an address of itself, and no other.
    --
    --  It is asked by what warns of a type which is not known, which names the file ('prune_unknown_C_Types';
@@ -14313,6 +14314,10 @@ is
                  | "dev_t" | "ino_t"   | "blkcnt_t" | "clock_t" | "time_t" | "clockid_t"
       then
          return "sys_types.i";
+
+      elsif Name in "socklen_t" | "sa_family_t"
+      then
+         return "sys_socket.i";
 
       elsif     Name in "intmax_t" | "uintmax_t"
         or else begins_with ("int_fast")  or else begins_with ("uint_fast")
