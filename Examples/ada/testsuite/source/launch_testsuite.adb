@@ -440,6 +440,7 @@ is
                Library         : unbounded_String;
                Also_Link       : unbounded_String;
                Cxx_Options     : unbounded_String;
+               Ada_Options     : unbounded_String;
 
             when a_Step =>
                Command : unbounded_String;
@@ -842,6 +843,7 @@ is
                                           Library       : in String  := "";
                                           Also_Link     : in String  := "";
                                           Cxx_Options   : in String  := "";
+                                          Ada_Options   : in String  := "";
                                           check_Classes : in Boolean := True)
    --
    --  Notes a run-time case, to be run: its binding is generated, and its tester built and run. 'Imported' names an
@@ -851,6 +853,8 @@ is
    --  'Library' names a library of the system which the case binds, and with which its tester is linked.
    --  'Also_Link' names the further libraries of one which is several ('BulletCollision,LinearMath'), by commas.
    --  'Cxx_Options' are further switches of the compiler for the wrapper, C++ or C, by commas ('-I/usr/include/bullet').
+   --  'Ada_Options' are further switches of the compiler for the specs and the tester, by commas: a file of pragmas for
+   --  the whole of the case ('-gnatec=<file>'), named from the folder of its objects, 'runtime-build/<case>/obj'.
    --
    --  The warnings which the Ada module gives (those numbered from 861), the preprocessor's of a macro which is
    --  defined again (207, an error of upstream's), and the core's of a 'using' declaration which names what it does
@@ -883,7 +887,8 @@ is
                              Input           => +Input,
                              Library         => +Library,
                              Also_Link       => +Also_Link,
-                             Cxx_Options     => +Cxx_Options));
+                             Cxx_Options     => +Cxx_Options,
+                             Ada_Options     => +Ada_Options));
    end run;
 
 
@@ -902,6 +907,7 @@ is
       Library     : constant String  := to_String (the_Job.Library);
       Also_Link   : constant String  := to_String (the_Job.Also_Link);
       Cxx_Options : constant String  := to_String (the_Job.Cxx_Options);
+      Ada_Options : constant String  := to_String (the_Job.Ada_Options);
 
       Generator : constant String :=   Naming & "../../../../../ada-build/swig4ada -ada" & (if use_CPP then " -c++" else "")
                                      & (if Options = "" then "" else " " & Options) & " -outdir .";
@@ -965,6 +971,7 @@ is
                   &          (if Library = "" then "" else " -XLIBRARY=" & Library)
                   &          (if Also_Link   = "" then "" else " -XLINK="        & as_Switches (Also_Link))
                   &          (if Cxx_Options = "" then "" else " -XCXX_OPTIONS=" & Cxx_Options)
+                  &          (if Ada_Options = "" then "" else " -XADA_OPTIONS=" & Ada_Options)
                   & " && echo 'Running.'"
                   & " && ./tester"
                   & (if not the_Job.check_Classes then ""
@@ -1444,6 +1451,43 @@ is
                 & " && cd ../wrong_library_types_c"
                 & " && " & refused ("example_wrap.c",   "gcc -std=gnu17", use_CPP => False));
    end check_the_library_Assertions;
+
+
+
+   procedure check_the_Terminators
+   --
+   --  The default terminator of the pointers of a record is the zero of the record: an aggregate which names each of
+   --  its components, with the zero of what that is declared as. Until 2026-12-27 it was '(others => <>)', which gives
+   --  no component a value, and GNAT warned of it: of each component, with no switch, and of a record with none,
+   --  with '-gnatwa'. The case 'terminators' shows that an array is read to its element of zeros. This compiles its
+   --  specs, and those of 'classes.i' beside it, which is of C++, with every warning, and requires none of those
+   --  (each spec must compile, so an aggregate which took a component for another kind fails here too). It then
+   --  compiles 'boxed/boxed.ads', which has the terminator as it was, and requires the warnings ('expected-messages'):
+   --  so GNAT words them as the step looks for them.
+   --
+   is
+      Source : constant String := "../../runtime/terminators";
+      Tool   : constant String := "../../../../../ada-build/swig4ada -ada";
+
+      function quiet (Folder, Language, Wrapper, Input : in String) return String
+      is
+      begin
+         return   "mkdir -p " & Folder & " && cd " & Folder & " && rm -f *.ads *.ali compile.log"
+                & " && " & Tool & Language & " -outdir . -o ./" & Wrapper & " " & Source & "/" & Input & " > generate.log 2>&1"
+                & " && for Each in *.ads; do gcc -c -gnatc -gnatwa -I../../../../.. $Each >> compile.log 2>&1"
+                &    " || { echo ""The spec '$Each' does not compile.""; grep -m 3 error compile.log; exit 1; }; done"
+                & " && if grep 'is uninitialized\|choice is redundant\|previous choices cover' compile.log;"
+                &    " then echo 'A terminator draws a warning.'; false; fi";
+      end quiet;
+
+   begin
+      run_Step ("that a terminator draws no warning",
+                  "cd unit-build && " & quiet ("terminators", "", "example_wrap.c", "example.i")
+                & " && cd .. && "     & quiet ("terminators_cxx", " -c++", "classes_wrap.cxx", "classes.i")
+                & " && gcc -c -gnatc -gnatwa " & Source & "/boxed/boxed.ads > boxed.log 2>&1"
+                & " && grep -o 'warning: .*' boxed.log | sed 's/^warning: //; s/ \[.*//' | LC_ALL=C sort > messages.txt"
+                & " && diff " & Source & "/boxed/expected-messages messages.txt");
+   end check_the_Terminators;
 
 
 
@@ -2607,6 +2651,9 @@ begin
       run ("overloads");           -- Overloading, default arguments, operators and a static member function.
       run ("kept_storage");        -- Members whose type the interface does not show and whose size is known, and classes which 'new' does not make.
       run ("c_library",   use_CPP => False);     -- A binding to C: structures, a union, arrays, strings, callbacks and variables.
+      run ("terminators",                        -- Arrays which C ends by an element of zeros, read to the default terminator of their pointers,
+           use_CPP     => False,                  -- with each scalar which nothing gives a value begun as no value of its type: a terminator which
+           Ada_Options => "-gnatec=../../../runtime/terminators/scalars.adc");     -- gave a member none would end no array.
       run ("smart_pointers");      -- A class which is used through a smart pointer.
       run ("imports",     Imported => "base");   -- A module which imports another, and derives from one of its classes.
       run ("extensions");          -- Members added with '%extend', and a function with an '%exception'.
@@ -3244,6 +3291,7 @@ begin
       check_the_layout_Assertions;
       check_the_handle_Assertions;
       check_the_library_Assertions;
+      check_the_Terminators;
       check_that_Arguments_can_differ;
       check_that_a_held_pure_Function_is_asked_for;
       check_the_Bootstrap;

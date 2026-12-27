@@ -232,3 +232,32 @@ struct Kept_rows
 inline int    kept_sum     (const Kept_rows* k)   { return k->before + 10 * k->after + 100 * k->row [1] + 1000 * k->unshown [1].value; }
 inline double kept_halves  (const Kept_rows* k)   { return k->halves [0] + k->halves [1]; }
 inline int    kept_size    ()                     { return (int) sizeof (Kept_rows); }
+
+
+/* An array which C++ ends by an object of zeros, of a class with a base and an enumeration with a type: Ada reads it
+   through its pointer up to the default terminator, which is the zero of the class, the base among its members. */
+
+enum class Side : unsigned char { left, right };
+
+struct Marked   { int id;  char tag; };
+struct Sided    : Marked { Side side;  short extra; };
+
+inline Sided* the_sided ()
+{
+  static Sided the_Sided [] = { {{1, 'a'}, Side::right, 2}, {{0, 0}, Side::left, 3}, {{0, 'b'}, Side::left, 0}, {{0, 0}, Side::left, 0} };
+  return the_Sided;
+}
+
+
+/* One of a structure which holds pointers to the members of a class. C++ has -1 for the null pointer to a data member,
+   as 0 is the first member of the class: the element which points to that member, and is of zeros, does not end the
+   array, and the one which C++ gives no value does. */
+
+struct Pointed  { int first;  int second;  int doubled () const { return 2 * first; } };
+struct Reaching { int Pointed::*where;  int (Pointed::*how) () const;  int count; };
+
+inline Reaching* the_reaching ()
+{
+  static Reaching the_Reaching [] = { {&Pointed::second, &Pointed::doubled, 1}, {&Pointed::first, 0, 0}, {} };
+  return the_Reaching;
+}

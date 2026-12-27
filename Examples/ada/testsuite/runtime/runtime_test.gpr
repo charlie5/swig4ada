@@ -5,6 +5,7 @@
 --  A case which binds a library of the system names it by '-XLIBRARY=<name>', and is linked with it, and with
 --  the switches of '-XLINK', by commas, where the library is several ('-XLINK=-lBulletCollision,-lLinearMath').
 --  '-XCXX_OPTIONS' gives further switches of the compiler of the wrapper, C++ or C, by commas ('-XCXX_OPTIONS=-I/usr/include/bullet').
+--  '-XADA_OPTIONS' gives further switches of the compiler of the specs and the tester, by commas ('-XADA_OPTIONS=-gnatec=<file>').
 --
 project Runtime_Test is
 
@@ -14,6 +15,7 @@ project Runtime_Test is
    Library  := external ("LIBRARY", "");
    Link     := external_as_list ("LINK", ",");
    Cxx      := external_as_list ("CXX_OPTIONS", ",");
+   Ada      := external_as_list ("ADA_OPTIONS", ",");
 
    for Languages   use ("Ada", Lang);
    for Main        use ("tester.adb");
@@ -35,7 +37,7 @@ project Runtime_Test is
    end Builder;
 
    package Compiler is
-      for Default_Switches ("ada") use ("-g", "-gnat2022", "-gnata", "-fsanitize=address");
+      for Default_Switches ("ada") use ("-g", "-gnat2022", "-gnata", "-fsanitize=address") & Ada;
       for Default_Switches ("c++") use ("-g", "-fno-access-control", "-fsanitize=address", "-fno-omit-frame-pointer",
                                         "-I" & Runtime_Test'Project_Dir & the_Case,
                                         "-I" & Runtime_Test'Project_Dir & "../../../test-suite") & Cxx;     -- For a case of upstream's suite.

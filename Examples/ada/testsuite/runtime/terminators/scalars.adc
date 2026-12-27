@@ -1,0 +1,4 @@
+--  Each scalar which nothing gives a value is begun as no value of its type, where it has such a one: a terminator
+--  which gave a member no value, as that of a record did until 2026-12-27, then ends no array, and the case fails.
+--
+pragma Initialize_Scalars;

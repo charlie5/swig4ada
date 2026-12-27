@@ -8,6 +8,8 @@ with
      arrays.Trailed_item,
      arrays.Tail,
      arrays.Kept_rows,
+     arrays.Sided,
+     arrays.Reaching,
      arrays.trio_ref,
      arrays.table_ref,
 
@@ -357,6 +359,39 @@ begin
       check (Kept_rows.with_shorts (the_Kept, Shorts (0)'unchecked_Access) = 59,
                                                                         "and a typedef of its own is one too");
    end typedefs_of_References_to_Arrays;
+
+
+   an_Array_which_ends_in_an_Object_of_Zeros :
+   declare
+      the_Sided : constant Sided.Pointer    := Binding.the_sided;
+      Read      : constant Sided.Item_Array := Sided.C_Pointers.Value (the_Sided);
+   begin
+      check (Sided.C_Pointers.Virtual_Length (the_Sided) = 3,           "an array of a class with a base is as long as C++ has it, up to its object of zeros");
+      check (Read'Length = 4,                                           "and is read whole, with that object");
+      check (Read (0).Marked.id = 1 and Read (0).Marked.tag = 'a' and Read (0).side = right and Read (0).extra = 2,
+                                                                        "its first object is as C++ has it, the base among its members");
+      check (Read (1).Marked.id = 0 and Read (1).extra = 3,             "an object whose base is of zeros does not end it");
+      check (Read (2).Marked.tag = 'b' and Read (2).extra = 0,          "nor does one whose base alone is not");
+      check (Read (3).Marked.id = 0 and Read (3).Marked.tag = nul and Read (3).side = left and Read (3).extra = 0,
+                                                                        "the object of zeros does");
+   end an_Array_which_ends_in_an_Object_of_Zeros;
+
+
+   an_Array_of_Pointers_to_Members :
+   declare
+      use type system.Address;
+
+      the_Reaching : constant Reaching.Pointer    := Binding.the_reaching;
+      Read         : constant Reaching.Item_Array := Reaching.C_Pointers.Value (the_Reaching);
+   begin
+      check (Reaching.C_Pointers.Virtual_Length (the_Reaching) = 2,     "an array of a structure with pointers to members is as long as C++ has it");
+      check (Read (0).where.Offset = 4 and Read (0).how.Code /= system.null_Address and Read (0).count = 1,
+                                                                        "its first object points to a member and to a function");
+      check (Read (1).where.Offset = 0 and Read (1).how.Code = system.null_Address and Read (1).count = 0,
+                                                                        "one which points to the first member, and is of zeros, does not end it");
+      check (Read (2).where.Offset = -1 and Read (2).how.Code = system.null_Address and Read (2).how.Adjustment = 0,
+                                                                        "the one which C++ gives no value does: its pointer to a data member is -1");
+   end an_Array_of_Pointers_to_Members;
 
    finish;
 end Tester;

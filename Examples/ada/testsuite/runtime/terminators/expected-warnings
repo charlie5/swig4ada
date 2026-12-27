@@ -1,0 +1,1 @@
+example.i:1: Warning 861: The member 'place' of 'terminators.packed' is not aligned as its type is, as its class is packed, and is no number or pointer, nor an array of those: it only reserves its storage, as 'place_storage'.

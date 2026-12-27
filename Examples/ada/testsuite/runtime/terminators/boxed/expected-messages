@@ -1,0 +1,4 @@
+"others" choice is redundant
+component "X" of type "int" is uninitialized
+component "Y" of type "int" is uninitialized
+previous choices cover all components
