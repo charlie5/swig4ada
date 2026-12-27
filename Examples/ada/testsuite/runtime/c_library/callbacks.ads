@@ -123,4 +123,10 @@ is
    --
    -- A function which Ada puts into an array of pointers to functions, which C calls: three times 'X'.
 
+
+   function told (fd : in int;   Length : in c_library.reach_length_t) return int
+     with Convention => C;
+   --
+   -- A function of the type 'reach_teller', which takes a typedef of a 'socklen_t' by value: the two, added.
+
 end Callbacks;

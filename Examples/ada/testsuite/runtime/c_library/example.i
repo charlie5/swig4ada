@@ -7,6 +7,7 @@
 %}
 
 %include <sys_types.i>     // 'off_t', 'ssize_t', 'mode_t' and the like, which the header uses.
+%include <sys_socket.i>    // 'socklen_t' and 'sa_family_t', which <sys/socket.h> declares by macros of the C library.
 
 %include "example.h"
 

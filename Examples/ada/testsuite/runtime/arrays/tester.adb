@@ -147,6 +147,23 @@ begin
                                                                     "a pointer to an array of ino_t, which is of 64 bits and has no sign");
    end the_integer_types_of_POSIX;
 
+   the_integer_types_of_its_Sockets :
+   declare
+      use type arrays.socklen_t,
+               arrays.sa_family_t;
+
+      the_Length : aliased arrays.socklen_t := 4_000_000_000;
+   begin
+      --  The types which <sys_socket.i> declares, in C++, where the interface includes <sys_types.i> too. (Until
+      --  2026-12-27 the tool had no such file, and each was a type which is not known.)
+      --
+      check (longer (4_000_000_000, 5) = 4_000_000_000,             "socklen_t, which is of 32 bits and has no sign");
+
+      lengthen (the_Length'unchecked_Access, 10);
+      check (the_Length = 4_000_000_010,                            "a reference to a socklen_t");
+      check (no_family = arrays.sa_family_t'Last,                   "sa_family_t, which is of 16 bits and has no sign");
+   end the_integer_types_of_its_Sockets;
+
    variables :
    begin
       check (limit = 10,                                            "a variable of C++ is read");

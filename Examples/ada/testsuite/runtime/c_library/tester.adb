@@ -7,6 +7,7 @@ with
      c_library.Info,
      c_library.Outer,
      c_library.placed,
+     c_library.reached,
      c_library.methods,
      c_library.ledger,
      c_library.reader,
@@ -432,6 +433,61 @@ begin
                                                                    "an array of them, and a pointer to one");
       check (the_Placed.stamp = 86_400,                            "and a 'time_t' after them");
    end the_integer_types_of_POSIX;
+
+   the_integer_types_of_its_Sockets :
+   declare
+      use type c_library.socklen_t,
+               c_library.sa_family_t,
+               c_library.Pointers.socklen_t_Pointer;
+
+      the_Length  : aliased socklen_t       := 0;
+      the_Lengths : aliased socklen_t_array := [1, 2, 4_000_000_000];
+      the_Reached : aliased reached.Item;
+      the_Kind    : aliased int             := -1;
+      the_Socket  : constant int            := a_local_socket;
+   begin
+      --  The interface includes <sys_socket.i>, which declares each as the standard type that the C library has it as,
+      --  and the wrapper asks the compiler whether it is. (Until 2026-12-27 the tool had no such file: what named a
+      --  'socklen_t' was left out, and a typedef which was the first to name it was an address.)
+      --
+      check (         socklen_t'Size = 32
+             and then socklen_t'First = 0
+             and then length_doubled (2_000_000_000) = 4_000_000_000,
+                                                                   "a 'socklen_t' is an integer of 32 bits with no sign");
+      check (         sa_family_t'Size = 16
+             and then family_after (65_534) = 65_535,              "and a 'sa_family_t' one of 16");
+      check (         reach_length_t'Last = socklen_t'Last
+             and then length_less (0) = socklen_t'Last,            "a typedef which a macro makes of the first is that number, where it is the first to name it");
+
+      length_of_an_int (the_Length'unchecked_Access);
+      check (the_Length = int'Size / 8,                            "C writes one of the caller through a pointer");
+      check (lengths_sum (the_Lengths (0)'unchecked_Access, 3) = 4_000_000_003,
+                                                                   "a pointer to an array of them");
+      check (told_by (Callbacks.told'Access, fd => 40, length => 2) = 42,
+                                                                   "C calls a function of Ada with one, by value");
+
+      reached_fill (the_Reached'unchecked_Access);
+      check (reached.Item'Object_Size / 8 = Integer (size_of_reached),
+                                                                   "a structure with members of them has the size of C");
+      check (         the_Reached.tag    = 'r'
+             and then the_Reached.family = 65_000
+             and then the_Reached.length = 4_000_000_000,          "whose members are where C has them");
+      check (         the_Reached.lengths (1) = socklen_t'Last
+             and then the_Reached.next.all    = socklen_t'Last,    "an array of them, and a pointer to one");
+
+      --  A socket of the system: the library writes the length of an option through the pointer, and gives the
+      --  family of a socket's address.
+      --
+      the_Length := the_Kind'Size / 8;
+
+      check (         the_Socket >= 0
+             and then kind_of_socket (the_Socket, the_Kind'unchecked_Access, the_Length'unchecked_Access) = 0
+             and then the_Kind   = a_stream_kind
+             and then the_Length = int'Size / 8,                   "the C library takes and writes the length of an option of a socket");
+      check (family_of_socket (the_Socket) = the_local_family,     "and gives the family of its address");
+
+      close_the_socket (the_Socket);
+   end the_integer_types_of_its_Sockets;
 
    the_integers_of_the_Size_of_an_Address :
    declare

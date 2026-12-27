@@ -2900,3 +2900,42 @@ typedef enum fe_only fe_only_t;
 
 int                    fe_put       (fe_only_t l);
 int                    fe_put_tag   (enum fe_only l);
+
+
+/* The integer types of the sockets of POSIX ('socklen_t', 'sa_family_t'), which the interface file takes from
+   <sys_socket.i>: <sys/socket.h> declares each by macros of the C library, which an interface file cannot show the
+   tool. Each is the standard type which the C library has it as, and the wrapper asks the compiler whether it is.
+   (Until 2026-12-27 the tool had no such file. What named a 'socklen_t' was left out; and a typedef which was the
+   first to name it, as that of c-ares is, 'typedef CARES_TYPEOF_ARES_SOCKLEN_T ares_socklen_t;', was a structure
+   which is declared and not defined, an address, at which the wrapper of a pointer to a function did not compile.) */
+
+#include <sys/socket.h>
+#include <unistd.h>
+
+#define REACH_TYPEOF_LENGTH socklen_t
+
+typedef REACH_TYPEOF_LENGTH reach_length_t;                        /* As c-ares has its own. */
+typedef int (*reach_teller) (int fd, reach_length_t length);       /* Which C calls with one, by value. */
+
+struct reached { char tag;   sa_family_t family;   socklen_t length;   reach_length_t lengths [2];   socklen_t* next; };
+
+static socklen_t       length_doubled   (socklen_t length)          { return 2 * length; }
+static sa_family_t     family_after     (sa_family_t family)        { return (sa_family_t) (family + 1); }
+static reach_length_t  length_less      (reach_length_t length)     { return length - 1; }     /* Which has no sign, so that zero gives its greatest. */
+static void            length_of_an_int (socklen_t* length)         { *length = (socklen_t) sizeof (int); }
+static socklen_t       lengths_sum      (const socklen_t* lengths, int n)   { socklen_t sum = 0;   int i;   for (i = 0; i < n; i++) sum += lengths [i];   return sum; }
+static int             told_by          (reach_teller teller, int fd, reach_length_t length)   { return teller (fd, length); }
+static void            reached_fill     (struct reached* r)         { r->tag = 'r';   r->family = 65000;   r->length = 4000000000u;   r->lengths [0] = 1;
+                                                                      r->lengths [1] = 4294967295u;   r->next = &r->lengths [1]; }
+static int             size_of_reached  (void)                      { return (int) sizeof (struct reached); }
+
+/* A socket of the system itself. The library writes the length of what it gives through a pointer to a 'socklen_t',
+   and the family of the address of a socket is a 'sa_family_t'. */
+
+static int             a_local_socket   (void)                      { return socket (AF_UNIX, SOCK_STREAM, 0); }
+static int             kind_of_socket   (int fd, int* kind, socklen_t* length)   { return getsockopt (fd, SOL_SOCKET, SO_TYPE, kind, length); }
+static sa_family_t     family_of_socket (int fd)                    { struct sockaddr_storage at;   socklen_t length = sizeof (at);   at.ss_family = 0;
+                                                                      return getsockname (fd, (struct sockaddr*) &at, &length) == 0 ? at.ss_family : 0; }
+static void            close_the_socket (int fd)                    { close (fd); }
+static int             a_stream_kind    (void)                      { return SOCK_STREAM; }
+static sa_family_t     the_local_family (void)                      { return AF_UNIX; }

@@ -146,4 +146,12 @@ is
       return 3 * X;
    end triple;
 
+
+
+   function told (fd : in int;   Length : in c_library.reach_length_t) return int
+   is
+   begin
+      return fd + int (Length);
+   end told;
+
 end Callbacks;

@@ -1,0 +1,2 @@
+swig4ada: 'sa_family_t' is not as 'unsigned short', which <sys_socket.i> takes it for.
+swig4ada: 'socklen_t' is not as 'unsigned int', which <sys_socket.i> takes it for.

@@ -1412,6 +1412,41 @@ is
 
 
 
+   procedure check_the_library_Assertions
+   --
+   --  A file of the tool's library which declares the integer types of a header of the system takes each as the
+   --  standard type which the C library has it as here, and has the wrapper assert that the compiler has it so. The
+   --  cases 'c_library' and 'arrays' show that the assertions pass. This shows that those of 'sys_socket.i' can
+   --  fail: 'runtime/wrong_library_types' has an interface file which includes the file, and a header by the name of
+   --  the system's ('other/sys/socket.h') which declares the two types as another platform has them, 'socklen_t' with
+   --  a sign and 'sa_family_t' of another size. The wrapper must compile with the header of the system, and must not
+   --  with the other, with the message of each type and of no other ('expected-messages'), in C and in C++.
+   --
+   is
+      Source : constant String := "../../runtime/wrong_library_types";
+
+      function refused (Wrapper, Compiler : in String;   use_CPP : in Boolean) return String
+      is
+      begin
+         return   "../../../../../ada-build/swig4ada -ada" & (if use_CPP then " -c++" else "") & " -outdir . -o ./" & Wrapper
+                &    " " & Source & "/example.i > generate.log 2>&1"
+                & " && " & Compiler & " -fsyntax-only " & Wrapper
+                & " && if " & Compiler & " -fsyntax-only -I" & Source & "/other " & Wrapper & " > compile.log 2>&1;"
+                &    " then echo 'The wrapper compiles where the types of the sockets are not as the library file takes them.'; false; fi"
+                & " && grep -o 'swig4ada: .*takes it for\.' compile.log | tr -d '\\' | LC_ALL=C sort -u > messages.txt"
+                & " && diff " & Source & "/expected-messages messages.txt";
+      end refused;
+
+   begin
+      run_Step ("that an assertion of a library file of the system's types can fail",
+                  "mkdir -p unit-build/wrong_library_types unit-build/wrong_library_types_c && cd unit-build/wrong_library_types"
+                & " && " & refused ("example_wrap.cxx", "g++",            use_CPP => True)
+                & " && cd ../wrong_library_types_c"
+                & " && " & refused ("example_wrap.c",   "gcc -std=gnu17", use_CPP => False));
+   end check_the_library_Assertions;
+
+
+
    procedure check_that_Arguments_can_differ
    --
    --  Every case shows that './check_arguments' finds the functions of a wrapper to be as the specs have them. This
@@ -3208,6 +3243,7 @@ begin
 
       check_the_layout_Assertions;
       check_the_handle_Assertions;
+      check_the_library_Assertions;
       check_that_Arguments_can_differ;
       check_that_a_held_pure_Function_is_asked_for;
       check_the_Bootstrap;

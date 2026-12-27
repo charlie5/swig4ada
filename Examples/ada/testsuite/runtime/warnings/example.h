@@ -231,3 +231,20 @@ struct Maker
 };
 
 inline int beside_unmade ()           { return 29; }
+
+
+/* A type of the sockets of POSIX which a file of the tool's library declares ('socklen_t', of <sys_socket.i>) is a
+   type which is not known where the interface file does not include that file, and so is a typedef of it which is
+   the first to name it, as that of c-ares is: what names either is left out, and the warning of the type names the
+   file. (Until 2026-12-27 the tool had no such file and named none. The typedef was a class which is declared and
+   not defined, an address: a function gave the address of a copy of the number, and the wrapper of a pointer to a
+   function which takes one did not compile.) A function which uses them and names neither is bound. */
+
+#include <sys/socket.h>
+
+typedef socklen_t reach_t;
+
+typedef int (*reach_fn) (reach_t length);                                // 861: the pointer to a function, with its array and its pointer
+inline reach_t   reach_after (reach_t length)     { return length + 1; }      // 861: the typedef is of a type which is not known ...
+inline socklen_t reach_ahead (socklen_t length)   { return length - 1; }      //      ... as the type itself is
+inline int       reach_twice (int length)         { return (int) (reach_after (length) + reach_ahead (length)); }

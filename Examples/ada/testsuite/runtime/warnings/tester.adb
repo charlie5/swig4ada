@@ -155,5 +155,13 @@ begin
                                                                  "and one which takes and returns an enumeration that is declared with its type");
    end beside_an_Enumeration_which_is_never_defined;
 
+   --  'reach_t' is a typedef of 'socklen_t', which the interface file does not show the tool ('%include
+   --  <sys_socket.i>' does), and which the typedef is the first to name. (Until 2026-12-27 it was a class which is
+   --  declared and not defined, an address: 'reach_after' was bound, and gave the address of a copy of the number,
+   --  and the wrapper stopped at 'reach_fn'. Each is now left out, as 'reach_ahead' is, with the warning which names
+   --  the file.)
+   --
+   check (reach_twice (20) = 40,             "a function is bound beside those which name a typedef of a type of the sockets that a library file declares");
+
    finish;
 end Tester;

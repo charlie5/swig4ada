@@ -43,6 +43,13 @@ inline time_t             a_day_after (time_t then)         { return then + 8640
 inline uid_t              no_user  ()                       { return (uid_t) -1; }
 inline ino_t              node_of  (const ino_t* nodes, int i)   { return nodes [i]; }
 
+/* Those of its sockets, which the interface file takes from <sys_socket.i>, beside the file above. */
+#include <sys/socket.h>
+
+inline socklen_t          longer   (socklen_t a, socklen_t b)       { return a > b ? a : b; }
+inline void               lengthen (socklen_t& length, socklen_t by)   { length += by; }
+inline sa_family_t        no_family ()                      { return (sa_family_t) -1; }
+
 /* Variables. */
 int          limit       = 10;
 double       weights [3] = { 0.5, 1.5, 2.5 };

@@ -14,5 +14,6 @@ const char*         name_pairs [][2]    = { {"one", "first"}, {"two", "second"} 
 %}
 
 %include <sys_types.i>     // The integer types of POSIX.
+%include <sys_socket.i>    // And those of its sockets.
 
 %include "example.h"
