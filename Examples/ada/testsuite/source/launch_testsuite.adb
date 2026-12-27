@@ -2651,6 +2651,7 @@ begin
       run ("overloads");           -- Overloading, default arguments, operators and a static member function.
       run ("kept_storage");        -- Members whose type the interface does not show and whose size is known, and classes which 'new' does not make.
       run ("refused_deletes");     -- Classes of which C++ refuses a 'delete', for the 'operator delete' which each declares or inherits: nothing frees an object of one.
+      run ("destructs_in_place");  -- Classes with virtual functions whose destructor is not virtual: 'destruct' of one destructs an object where it is and frees nothing.
       run ("c_library",   use_CPP => False);     -- A binding to C: structures, a union, arrays, strings, callbacks and variables.
       run ("terminators",                        -- Arrays which C ends by an element of zeros, read to the default terminator of their pointers,
            use_CPP     => False,                  -- with each scalar which nothing gives a value begun as no value of its type: a terminator which
