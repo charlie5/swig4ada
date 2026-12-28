@@ -46,7 +46,8 @@ Installs to /usr/local.
 
 With Alire: the repository is the crate 'swig4ada' ('alire.toml'), which builds the same project. The crate depends on
 Alire's 'libgmp' and on the crate of the support packages; the PCRE2 library and cBound's 'gmp' project are no
-crates of Alire yet, and are found as above.
+crates of Alire yet, and are found as above. The crate is declared for Linux, where it has been built (Arch, Debian 13
+and Ubuntu); cBound's 'gmp' needs GMP 6.3.0 or later, which Fedora 40 and CentOS Stream 10 have not.
 
 - $ alr build                                 ~ Builds 'ada-build/swig4ada', with GNAT 12 or later.
 - $ alr exec -- swig4ada -ada -c++ foo.i      ~ Runs it, here or in a crate which depends on this one.
@@ -56,9 +57,9 @@ crates of Alire yet, and are found as above.
 The tool finds its library beside its own executable: '../share/swig/4.5.1' from it where it is installed, under any
 prefix, and '../Lib' where it is run in this repository ('swig4ada -swiglib' says which folder it reads). The folder
 which the variable SWIG_LIB names comes ahead of both. A standard SWIG reads the same variable, so set it for the
-command and not for the shell where one is installed too. Nothing else is shared with a standard SWIG: the tool is 'swig4ada', never 'swig', and the two libraries are one folder only where
-both are of version 4.5.1 and are installed under one prefix. The support packages are a crate of their own,
-'swig4ada_support' (see 'Usage', below).
+command and not for the shell where one is installed too. Nothing else is shared with a standard SWIG: the tool is
+'swig4ada', never 'swig', and the two libraries are one folder only where both are of version 4.5.1 and are installed
+under one prefix. The support packages are a crate of their own, 'swig4ada_support' (see 'Usage', below).
 
 
 Usage
