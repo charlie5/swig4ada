@@ -623,6 +623,18 @@ begin
                   end;
                end if;
 
+               --  The core has the function which deletes an object do so by 'delete arg1;'. Where the compiler alone
+               --  knows whether C++ lets an object of the class be deleted, as a base class which the interface does not
+               --  show may keep it from being, the compiler says: the object is deleted, or is left as it is with an
+               --  exception pending ('swig_ada_delete_asked', of a fragment of 'ada.swg' which is asked for here, so that
+               --  a wrapper with no such class is as it was; until 2026-12-28 the wrapper did not compile then).
+               --
+               if Attribute (N, the_asked_deletion_Mark) /= ""
+               then
+                  Swig_fragment_emit (to_Doh ("SwigAdaDeleteAsked"));
+                  set_Attribute (N, "wrap:action", "swig_ada_delete_asked (arg1);");     -- A line for the core's line.
+               end if;
+
                --  Now write code to make the function call.
                --
                declare

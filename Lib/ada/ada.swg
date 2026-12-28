@@ -1652,6 +1652,41 @@ static void swig_ada_any_free (T* object, swig_ada_rank<0>)
 %}
 
 /* -----------------------------------------------------------------------------
+ * How an object is deleted, where the compiler is asked whether C++ lets it be (a fragment, as above): a class which is
+ * derived from what the interface does not show may have, by that base, an 'operator delete' which is deleted, or one
+ * in forms of its own alone, none of which 'delete' calls. C++ then refuses a 'delete' of an object of the class.
+ * ----------------------------------------------------------------------------- */
+
+%fragment ("SwigAdaDeleteAsked", "header") %{
+#ifdef __cplusplus
+/* Deletes an object of a class, where C++ lets one be deleted. Where it does not, the object is left as it is,
+   neither destructed nor freed: an exception is pending (see 'swig.Exceptions'). The compiler says which, as it
+   alone knows of a class which is derived from what the interface does not show. */
+#if __cplusplus >= 201103L
+template <typename T>
+static auto swig_ada_deleted_asked (T *object, int) -> decltype (delete object, void ())
+{
+  delete object;
+}
+
+template <typename T>
+static void swig_ada_deleted_asked (T *, long)
+{
+  SWIG_AdaThrowException (SWIG_AdaException, "C++ refuses a 'delete' of an object of this class, by the 'operator delete' of a base class which the interface does not show, so nothing is destructed or freed.");
+}
+
+template <typename T>
+static void swig_ada_delete_asked (T *object)
+{
+  swig_ada_deleted_asked (object, 0);
+}
+#else   /* Before C++11 the compiler cannot be asked, and the object is deleted, as it was until 2026-12-28. */
+#  define swig_ada_delete_asked(object) delete (object)
+#endif
+#endif
+%}
+
+/* -----------------------------------------------------------------------------
  * How Ada throws an object of a class, where the exceptions of C++ reach Ada ('-cpp-exceptions', which alone has this
  * fragment; the Ada module asks for it where it writes a use of the function).
  * ----------------------------------------------------------------------------- */

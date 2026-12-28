@@ -320,6 +320,11 @@ is
    --  (the global one frees), one which is public, one which is not, or none which it may call, so that C++ refuses
    --  the 'delete' (see its body).
 
+   function deletion_is_not_Known (the_Class : in Node_Pointer) return Boolean;
+   --
+   --  Whether the compiler alone knows what 'delete' of an object of a class finds, as C++ seeks the operator in a
+   --  base class which the interface does not show (see its body).
+
    function default_Constructor_is_deleted (the_Class : in Node_Pointer;   Depth : in Positive := 1) return Boolean;
    --
    --  Whether C++ deletes the default constructor which it gives a class that declares no constructor, or that leaves
@@ -498,6 +503,12 @@ is
    --  'std::array' is laid out as, the name by which it enters that type. 'standard_Array' reads it.
    --
    the_standard_array_Mark : constant String := "ada:standard_array";
+
+   --  The attribute by which the destructor handler notes, on the node of a destructor, that the compiler alone knows
+   --  whether C++ lets an object of its class be deleted ('deletion_is_not_Known'). The step of 'functionWrapper' which
+   --  writes the call reads it, as the core's handler has that function written.
+   --
+   the_asked_deletion_Mark : constant String := "ada:delete_asked";
 
    function  class_Node_of              (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return Node_Pointer;
    function  is_a_cpp_constructed_Class (Self : access Item;   the_Class : in Node_Pointer) return Boolean;
@@ -5888,9 +5899,26 @@ is
                                                         and then get_Attribute (the_Class, "allocate:deleted_default_destructor") = null
                                                         and then Deletion_of (the_Class) /= Refused;     -- C++ refuses the 'delete' of one.
             begin
-               return (if    not (is_Class or is_String) then ""
-                       elsif Self.in_cpp_Mode            then "delete result;"
-                       else                                   "free (result);");
+               if not (is_Class or is_String)
+               then
+                  return "";
+
+               elsif not Self.in_cpp_Mode
+               then
+                  return "free (result);";
+
+               elsif      is_Class
+                 and then deletion_is_not_Known (the_Class)
+               then
+                  --  A base class which the interface does not show may keep C++ from deleting one: the compiler says.
+                  --  (Until 2026-12-28 the 'delete' was written all the same, and the wrapper did not compile then.)
+                  --
+                  Swig_fragment_emit (to_Doh ("SwigAdaDeleteAsked"));     -- Asked for here, so that a wrapper which has no use of it is as it was.
+                  return "swig_ada_delete_asked (result);";
+
+               else
+                  return "delete result;";
+               end if;
             end;
          end what_frees_it;
 
@@ -8912,6 +8940,92 @@ is
 
       return Result;
    end Deletion_of;
+
+
+
+   function deletion_is_not_Known (the_Class : in Node_Pointer) return Boolean
+   --
+   --  Whether the compiler alone knows what 'delete' of an object of the class finds: C++ seeks the 'operator delete'
+   --  in a base class which the interface does not show. It seeks the operator in the class, and where the class
+   --  declares none, in each of its bases, and so on: a class which declares it hides whatever its bases have. So a
+   --  base which is not shown is asked wherever no class between it and the class declares the operator, and may
+   --  then declare it deleted, or in forms of its own alone, or beside that of another base, which C++ takes for
+   --  neither: in each case C++ refuses the 'delete'.
+   --
+   --  It is asked of a class of which 'Deletion_of' finds no operator, or an open one. Where that finds the 'delete'
+   --  refused or closed by a base which is shown, nothing which another base declares opens it.
+   --
+   --  Whatever writes a 'delete' of an object of such a class has the compiler say ('swig_ada_delete_asked', of the
+   --  fragment 'SwigAdaDeleteAsked' of 'ada.swg'): the object is deleted where C++ lets it be, and where it does not
+   --  the object is left as it is, with an exception pending, as no object is made where C++ refuses a 'new' of such
+   --  a class ('swig_ada_new_asked'). Each answer is as G++ and Clang have it ('classes-and-layout-6.md').
+   --
+   --  (Until 2026-12-28 the 'delete' was written as it is of any other class, and the wrapper did not compile where
+   --  such a base keeps the class from being deleted.)
+   --
+   is
+      use type C.int;
+      use type DOH_Pointer;
+
+
+      function declares_the_Operator (the_Class : in Node_Pointer) return Boolean
+      is
+         the_Child : Node_Pointer := first_Child (the_Class);
+      begin
+         while the_Child /= null
+         loop
+            if Attribute (the_Child, "name") = "operator delete"
+            then
+               return True;
+            end if;
+
+            the_Child := next_Sibling (the_Child);
+         end loop;
+
+         return False;
+      end declares_the_Operator;
+
+
+      function is_sought_in_an_unshown_Base (of_Class : in Node_Pointer;   Depth : in Positive) return Boolean
+      is
+      begin
+         if        Depth > 32
+           or else declares_the_Operator (of_Class)     -- Which hides that of its bases.
+         then
+            return False;
+         end if;
+
+         for Each of the_base_Lists
+         loop
+            declare
+               the_Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (of_Class, to_String (Each)));
+            begin
+               if the_Bases /= null
+               then
+                  for i in 0 .. DohLen (the_Bases) - 1
+                  loop
+                     declare
+                        the_Base : constant Node_Pointer := class_Node_of (SwigType_Pointer (DohGetitem (the_Bases, i)),
+                                                                           Symtab_Pointer (get_Attribute (of_Class, "sym:symtab")));
+                     begin
+                        if        the_Base = null
+                          or else is_sought_in_an_unshown_Base (the_Base, Depth + 1)
+                        then
+                           return True;
+                        end if;
+                     end;
+                  end loop;
+               end if;
+            end;
+         end loop;
+
+         return False;
+      end is_sought_in_an_unshown_Base;
+
+   begin
+      return          Deletion_of (the_Class) in None | Open
+             and then is_sought_in_an_unshown_Base (the_Class, Depth => 1);
+   end deletion_is_not_Known;
 
 
 

@@ -234,6 +234,16 @@ begin
            or (    (deletes_privately or is_never_deleted)
                and not is_deleted_as_the_Interface_says))
    then
+      --  Where a base class which the interface does not show may keep C++ from deleting an object of the class, the
+      --  function of the wrapper which deletes one has the compiler say ('write_the_Call' of 'functionWrapper', which
+      --  the core's handler calls, reads the attribute).
+      --
+      if         deletion_is_not_Known (Self.getCurrentClass)
+        and then not is_deleted_as_the_Interface_says
+      then
+         set_Attribute (the_Node, the_asked_deletion_Mark, "1");
+      end if;
+
       Status := swigMod.Language.item (Self.all).destructorHandler (the_node);
 
       bind_the_Deletion;
