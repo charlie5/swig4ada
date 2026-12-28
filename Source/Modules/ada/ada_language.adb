@@ -15290,13 +15290,14 @@ is
    procedure set_the_Default (Self : access Item;   the_Parameter : in c_Parameter.view;   value_Text : in String)
    --
    --  Gives a parameter its default argument, where it is worked out as the value of a constant of its type would be: an
-   --  integer, a 'bool' ('swig.bool'Val (1)'), a 'char' or a real number, as Ada writes it; a null pointer ('NULL', '0',
+   --  integer, a 'char' or a real number, as Ada writes it; a 'bool', as 1 or 0; a null pointer ('NULL', '0',
    --  'nullptr'); or a literal of an enumeration ('Fast', 'S::B', 'ns::Color::Green'), by its number. Otherwise the
    --  parameter is left with none.
    --
-   --  The parameter says which of these its default is ('default_is_Null', 'default_is_Literal'), and the source
-   --  generator writes a null pointer and a literal as the Ada type of the parameter has them. (Until 2026-11-27 the
-   --  default was text alone, "null" or "'Enum_Val (5)", which the source generator knew by its first character: the
+   --  The parameter says which of these its default is ('default_is_Null', 'default_is_Literal', 'default_is_Truth'), and
+   --  the source generator writes a null pointer, a literal and a truth value as the Ada type of the parameter has them.
+   --  (Until 2026-12-28 a 'bool' was text, "swig.bool'Val (1)", of the number which 'swig.bool' then was. Until 2026-11-27
+   --  the default was text alone, "null" or "'Enum_Val (5)", which the source generator knew by its first character: the
    --  null of a 'void*', which is an address in Ada, did not compile.)
    --
    is
@@ -15317,7 +15318,8 @@ is
 
       elsif to_String (the_Type.Name) = "bool"
       then
-         the_Parameter.Default := +("swig.bool'Val (" & number_Value (Self, Text, of_Type => the_Type) & ")");     -- Which is 0 or 1.
+         the_Parameter.Default          := +number_Value (Self, Text, of_Type => the_Type);     -- Which is 0 or 1.
+         the_Parameter.default_is_Truth := True;
 
       elsif     the_Type.is_an_Integer
         or else to_String (the_Type.Name) in "signed char" | "unsigned char" | "char"
@@ -15336,6 +15338,7 @@ is
          the_Parameter.Default            := null_unbounded_String;
          the_Parameter.default_is_Null    := False;
          the_Parameter.default_is_Literal := False;
+         the_Parameter.default_is_Truth   := False;
    end set_the_Default;
 
 
@@ -15633,6 +15636,7 @@ is
             the_ada_Parameter.Default            := the_c_Parameter.Default;
             the_ada_Parameter.default_is_Null    := the_c_Parameter.default_is_Null;
             the_ada_Parameter.default_is_Literal := the_c_Parameter.default_is_Literal;
+            the_ada_Parameter.default_is_Truth   := the_c_Parameter.default_is_Truth;
 
             the_ada_Parameter.is_a_constant_Reference := the_c_Parameter.is_a_constant_Reference;
             the_ada_Parameter.may_change_its_Object   := the_c_Parameter.may_change_its_Object;

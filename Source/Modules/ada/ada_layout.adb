@@ -492,7 +492,8 @@ is
               elsif the_Name in "swig.intptr_t" | "swig.uintptr_t"                                                         then Standard'Address_Size
 
               elsif the_Name in   "interfaces.c.char"     | "interfaces.c.plain_char"  | "interfaces.c.signed_char" | "interfaces.c.unsigned_char"
-                                | "swig.bool"             | "interfaces.c.extensions.bool" | "character" | "short_short_integer"
+                                | "swig.bool"             | "interfaces.c.c_bool"      | "interfaces.c.extensions.bool"
+                                | "character"             | "short_short_integer"
                                 | "interfaces.integer_8"  | "interfaces.unsigned_8"                                        then 8
 
               elsif the_Name in   "interfaces.c.short"    | "interfaces.c.unsigned_short" | "short_integer"

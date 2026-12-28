@@ -226,8 +226,9 @@ is
       --
       --  Whether Ada cannot tell two subprograms of one name apart: their parameters and results are of the same
       --  types, two types being the same where one is a subtype of the other. C++ may tell such functions apart:
-      --  'f (bool)' and 'f (unsigned char)' are overloads there, and are one profile here, as 'swig.bool' is a
-      --  subtype of the unsigned character of C.
+      --  'f (wchar_t)' and 'f (char16_t)' are overloads there, and are one profile here, as the model has both as
+      --  subtypes of one character type. (Until 2026-12-28 'f (bool)' and 'f (unsigned char)' were one too, while
+      --  'swig.bool' was a subtype of the unsigned character of C: it is the Boolean of C, and they are two.)
       --
       is
          use ada.Characters.handling;
@@ -3511,10 +3512,11 @@ is
 
                   tell_apart_by_more_than_Case (the_ada_subProgram, in_Package => Result.Package_binding);
 
-                  --  Two forms of a function which C++ tells apart may be one profile in Ada ('int mod (bool, bool);'
-                  --  and 'int mod (unsigned char, unsigned char);', of CImg, as 'swig.bool' is a subtype of the unsigned
-                  --  character of C): the later is left out, as that of a class is. (Until 2026-12-18 it was asked of
-                  --  the functions of a class alone, and the spec of the binding did not compile.)
+                  --  Two forms of a function which C++ tells apart may be one profile in Ada (see 'have_one_Profile'):
+                  --  the later is left out, as that of a class is. (Until 2026-12-18 it was asked of the functions of a
+                  --  class alone, and the spec of the binding did not compile: 'int mod (bool, bool);' and 'int mod
+                  --  (unsigned char, unsigned char);', of CImg, which were one profile until 'swig.bool' became the
+                  --  Boolean of C, 2026-12-28.)
                   --
                   if is_already_Declared (Result.Package_binding, the_ada_subProgram)
                   then

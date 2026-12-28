@@ -80,6 +80,22 @@ is
 
 
 
+   procedure is_a_Truth (Self : access Item)
+   is
+   begin
+      Self.is_a_Truth := True;
+   end is_a_Truth;
+
+
+
+   function is_a_Truth (Self : access Item) return Boolean
+   is
+   begin
+      return Self.is_a_Truth;
+   end is_a_Truth;
+
+
+
    function contains_Literal (Self  : access Item;
                               Named : in     String) return Boolean
    is

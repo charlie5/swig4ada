@@ -792,8 +792,22 @@ is
 
             --  bool
             --
-            the_ada_Type := ada_type.a_subtype.new_subType (Self.Package_swig,  +"bool",
-                                                            base_type => Self.fetch_ada_Type (+"interfaces.c.plain_char")).all'Access;
+            --  It is a Boolean of the convention of C, 'interfaces.C.C_bool', which the model has as an enumeration
+            --  with no literal that says what it is, as it has the characters. (Until 2026-12-28 it was a subtype of
+            --  'interfaces.c.plain_char', a number: a program held a 'bool' against 0, and Ada could not tell a
+            --  function which takes a 'bool' from one which takes an 'unsigned char'.)
+            --
+            declare
+               the_Truth : constant ada_Type.elementary.scalar.discrete.enumeration.view
+                 := ada_Type.elementary.scalar.discrete.enumeration.new_Item (Self.Package_interfaces_c, +"C_bool");
+            begin
+               the_Truth.is_a_Truth;
+               Self.name_Map_of_ada_type.insert (the_Truth.qualified_Name, the_Truth.all'Access);
+
+               the_ada_Type := ada_type.a_subtype.new_subType (Self.Package_swig,  +"bool",
+                                                               base_type => the_Truth.all'Access).all'Access;
+            end;
+
             Self.name_Map_of_ada_type.insert (the_ada_Type.qualified_Name,  the_ada_Type);
 
             add_associated_swig_package_Types_for (the_ada_Type,  c_type_name => "bool");

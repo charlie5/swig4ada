@@ -773,6 +773,33 @@ is
 
 
 
+   function is_a_Truth (the_Type : in ada_Type.view) return Boolean
+   --
+   --  Whether a type is the Boolean of C ('swig.bool', or a subtype of it, as a typedef of 'bool' is): the model
+   --  says so of what it is a subtype of at last.
+   --
+   is
+      the_Resolved : constant ada_Type.view := (if    the_Type = null               then null
+                                                elsif the_Type.resolved_Type = null then the_Type
+                                                else                                     the_Type.resolved_Type);
+   begin
+      return          the_Resolved /= null
+             and then the_Resolved.all in ada_Type.elementary.scalar.discrete.enumeration.item'Class
+             and then ada_Type.elementary.scalar.discrete.enumeration.view (the_Resolved).is_a_Truth;
+   end is_a_Truth;
+
+
+
+   function truth_Image (is_True : in Boolean) return String
+   --
+   --  A value of 'swig.bool', as a spec writes it: the literal of 'interfaces.C.C_bool', by its full name. 'True' alone
+   --  would be the constant of a binding which has one of that name ('#define TRUE 1'), or that of 'Standard', which
+   --  is of another type. Every spec which declares anything names 'interfaces.C' in its context.
+   --
+   is (if is_True then "interfaces.C.True" else "interfaces.C.False");
+
+
+
    function by_Number (the_Type : in ada_Type.view) return String
    --
    --  The attribute which gives a value of an enumeration by its number: ''Enum_Val', by its representation, or
@@ -1634,15 +1661,15 @@ is
                        and then (        the_Component.my_Type.resolved_Type.all not in ada_type.elementary.scalar.discrete.Enumeration.item'Class
                                  or else ada_Type.elementary.scalar.discrete.enumeration.view (the_Component.my_Type.resolved_Type).is_a_Character)
                      then   -- A bit-field holds the values which its bits allow. (One of an enumeration of the interface is
-                            -- written with no range: its literals say what it holds.)
+                            -- written with no range: its literals say what it holds. So is one of a 'bool', which is the
+                            -- Boolean of C since 2026-12-28, and until then had the range of a number.)
                         declare
                            --  A character has no number, and is given by its position. (Until 2026-12-11 a bit-field of
                            --  a character type was passed over here as an enumeration, though the names of the types were
                            --  asked for below: it had no range, and its record did not compile, as its clause gave it fewer
                            --  bits than its type has.)
                            --
-                           is_a_Char     : constant Boolean :=        the_Component.my_Type.resolved_Type.all in ada_type.elementary.scalar.discrete.Enumeration.item'Class
-                                                               or else to_Lower (to_String (the_Component.my_Type.qualified_Name)) = "swig.bool";
+                           is_a_Char     : constant Boolean := the_Component.my_Type.resolved_Type.all in ada_type.elementary.scalar.discrete.Enumeration.item'Class;
                            is_Unsigned   : constant Boolean := the_Component.my_Type.resolved_Type.all in ada_Type.elementary.scalar.discrete.integer.modular.item'Class;
 
                            --  The bounds are written as the numbers which they are, and not as powers of two: a number
@@ -1826,6 +1853,10 @@ is
                     then Zero_of_a_core_Record (the_Record)
                     else Text_of (the_Record,  with_Zero => True,  From => From,  Depth => Depth + 1).Zero);
          end;
+
+      elsif is_a_Truth (the_Type)
+      then
+         return (Text => +truth_Image (False),   others => <>);     -- Which every spec can name (see 'truth_Image').
 
       elsif the_Resolved.all in ada_Type.elementary.scalar.discrete.enumeration.item'Class
       then
@@ -3853,7 +3884,17 @@ is
                     and then not is_the_self_Parameter
                     and then not is_a_thick_String
                   then
-                     if the_Parameter.default_is_Literal
+                     if the_Parameter.default_is_Truth
+                     then   -- A truth value, by the full name of its literal, which is named from 'Standard' where a
+                            -- parameter so far has the name of its package, as a type is.
+                        append (the_Source,   " := "
+                                            & (if (for some Index in all_Parameters.first_Index .. ada_Parameter.Vectors.to_Index (Cursor)
+                                                   => to_Lower (to_String (all_Parameters.Element (Index).Name)) = "interfaces")
+                                               then "standard."
+                                               else "")
+                                            & truth_Image (the_Parameter.Default /= "0"));
+
+                     elsif the_Parameter.default_is_Literal
                      then   -- A literal of an enumeration, by its number, of the type as it is named above.
                         append (the_Source,   " := " & name_in (declaration_Package, the_Parameter.my_Type)
                                             & by_Number (the_Parameter.my_Type) & " (" & the_Parameter.Default & ")");
@@ -5098,6 +5139,10 @@ is
                         default_Terminator := (if is_Abstract or is_Limited then +"(others => <>)"     -- Which is not written.
                                                else Terminator_of (accessed_Type, Self.declaration_Package).Text);
                      end;
+                  elsif is_a_Truth (accessed_Type)
+                  then   -- A typedef of 'bool': the pointers of 'bool' itself are those of 'swig.pointers', which end so too.
+                     default_Terminator := +truth_Image (False);
+
                   elsif resolved_Type.all in ada_Type.elementary.scalar.discrete.enumeration.item'Class
                   then
                      --  The literal which is 0, where that is not its first. (Until 2026-12-27 it was the first whatever
@@ -7212,7 +7257,7 @@ is
                         append (spec_Source,  " := '" & the_Variable.Value & "'");
 
                      when ada_Variable.a_Truth =>
-                        append (spec_Source,  (if the_Variable.Value = "false" then " := 0" else " := 1"));
+                        append (spec_Source,  " := " & truth_Image (the_Variable.Value /= "false"));
 
                      when ada_Variable.a_Size =>
                         --  The size of a C type ('sizeof(int)') is given by the size of its Ada type, where the
@@ -7230,7 +7275,11 @@ is
                         end if;
 
                      when ada_Variable.a_Number =>
-                        if the_Variable.my_Type.resolved_Type.all in ada_Type.elementary.scalar.discrete.enumeration.item'Class
+                        if is_a_Truth (the_Variable.my_Type)
+                        then   -- A 'bool' whose value was worked out ('const bool wide = sizeof (long) > 4;'), which is 0 or 1.
+                           append (spec_Source,  " := " & truth_Image (the_Variable.Value /= "0"));
+
+                        elsif the_Variable.my_Type.resolved_Type.all in ada_Type.elementary.scalar.discrete.enumeration.item'Class
                         then   -- A constant of an enumeration type, whose value is known by its representation, which may be below zero.
                            append (spec_Source,  " := " & the_Variable.my_Type.qualified_Name & by_Number (the_Variable.my_Type) & " (" & the_Variable.Value & ")");
                         else   -- Of the type as it is named above.

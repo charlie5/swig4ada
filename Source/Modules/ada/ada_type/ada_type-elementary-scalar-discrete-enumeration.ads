@@ -67,6 +67,12 @@ is
    --  Whether it is a character type of Ada ('Character' and the wider two), which has no literal in the model: a
    --  value of it is known by its position.
 
+   procedure is_a_Truth                   (Self : access Item);
+   function  is_a_Truth                   (Self : access Item) return Boolean;
+   --
+   --  Whether it is the Boolean of the convention of C ('interfaces.C.C_bool', which 'swig.bool' is a subtype of). It
+   --  has no literal in the model either: a value of it is written as one of the two of that type, by its full name.
+
    function  contains_Literal             (Self : access Item;   Named        : in String)           return Boolean;
 
    procedure add_transformed_Literal      (Self : access Item;   literal_Name : in unbounded_String);
@@ -100,6 +106,7 @@ private
          object_Size                : Natural := 0;
          is_Unsigned                : Boolean := False;
          is_a_Character             : Boolean := False;
+         is_a_Truth                 : Boolean := False;
       end record;
 
 end ada_Type.elementary.scalar.discrete.enumeration;

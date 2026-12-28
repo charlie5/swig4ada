@@ -21,7 +21,7 @@ is
    type a_value_Kind is (as_Written,       -- What Ada writes as it stands: a name, a character by its position, a string.
                          a_Number,         -- A number which has been worked out, as Ada writes it.
                          a_Character,      -- The character itself, which is written between quotes.
-                         a_Truth,          -- 'true' or 'false', as C writes them, which are 1 and 0 of 'swig.bool'.
+                         a_Truth,          -- 'true' or 'false', as C writes them: 'interfaces.C.True' and '.False', of 'swig.bool'.
                          a_Size,           -- The size of a C type, which is given by the size of the Ada type, 'sized_Type'.
                          an_Aggregate);    -- The elements of an array, in which one of an enumeration is marked.
 

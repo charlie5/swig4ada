@@ -199,7 +199,12 @@ is
    is
       Name : constant String := to_String (the_Element.Name);
    begin
-      if        the_Element.is_an_Integer
+      if the_Element.is_a_Truth
+      then   -- By the full name of its literal: 'swig.bool' is the Boolean of C, which the spec names so. (Until 2026-12-28
+             -- it was a number, and an element was 1 or 0.)
+         return (if number_Value (Self, Text, of_Type => the_Element) = "0" then "interfaces.C.False" else "interfaces.C.True");
+
+      elsif     the_Element.is_an_Integer
         or else Name in "signed char" | "unsigned char" | "char" | "bool"
         or else the_Element.is_a_Real
       then

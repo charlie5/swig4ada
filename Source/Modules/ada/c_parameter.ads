@@ -47,6 +47,7 @@ is
          Default            : unbounded_String;     -- A value as Ada writes it ('1'), or the number of a literal ('5'); or "".
          default_is_Null    : Boolean := False;     -- It is the null pointer ('0', 'NULL', 'nullptr').
          default_is_Literal : Boolean := False;     -- It is a literal of an enumeration, of which 'Default' is the number.
+         default_is_Truth   : Boolean := False;     -- It is 'true' or 'false' of a 'bool', of which 'Default' is "1" or "0".
       end record;
 
    type View is access all Item'Class;

@@ -42,7 +42,9 @@ is
    subtype int128              is interfaces.Integer_128;      -- '__int128' of GCC and Clang, which a machine of 64 bits has.
    subtype unsigned_int128     is interfaces.unSigned_128;
 
-   subtype bool                is C.plain_char;
+   subtype bool                is C.C_bool;                    -- The 'bool' of C and of C++: a Boolean of the convention of C, of one byte, whose
+                                                               -- values are 'interfaces.C.True' and 'interfaces.C.False'. (Until 2026-12-28 it was
+                                                               -- a number, 'C.plain_char', which a program held against 0.)
 
    --  A C++ 'std::string' is declared in 'swig.std_Strings'.
 

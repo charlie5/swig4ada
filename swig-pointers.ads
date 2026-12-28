@@ -52,7 +52,7 @@ is
    package c_bool_Pointers is new C.Pointers (Index              => C.size_t,
                                               Element            => swig.bool,
                                               element_Array      => bool_Array,
-                                              default_Terminator => 0);
+                                              default_Terminator => C.False);
    subtype bool_Pointer       is c_bool_Pointers.Pointer;
    type    bool_Pointer_array is array (C.Size_t range <>) of aliased bool_Pointer;
 
