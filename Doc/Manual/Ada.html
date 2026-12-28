@@ -121,7 +121,10 @@ functions.
 <li>Of several base classes which have virtual functions, the first is the parent of
 the Ada type. The others are reached through a function (see
 <a href="#Ada_inheritance">Inheritance</a>), and a function which overrides one of theirs
-cannot be overridden again in Ada.
+cannot be overridden again in Ada for every caller: C++ calls the function of Ada where it has
+the object by the class, and that of the class where it has it by such a base. A class which
+is abstract by a pure function of such a base has no <tt>construct</tt>, and no type is
+derived from it in Ada (see <a href="#Ada_deriving">Deriving from a C++ class in Ada</a>).
 <li>Directors are not needed for most virtual functions: a C++ class with virtual
 functions is derived from directly in Ada. A director is made only for a function which
 Ada cannot override so (see <a href="#Ada_directors">Directors</a>).
@@ -4341,6 +4344,23 @@ its default constructor, as above, or another, by an extension aggregate
 An abstract C++ class cannot be constructed by itself, so for one the wrapper file holds
 a concrete class which is derived from it, and it is that which <tt>construct</tt>
 makes; the Ada type then puts its own table of virtual functions in its place.
+It puts it in the place of one table: the first of the object, which the class shares with
+the parent of its Ada type. A base class which is not that parent, and has virtual functions
+(a second base class, say, or one which is inherited virtually beside a base which is not),
+has a table of its own in the object, by which C++ calls the
+functions which that base declares, and which stays as C++ made it.
+A function of such a base which the class overrides is among the functions of the class
+too, and a type of Ada may override it there: C++ then calls the function of Ada where it
+has the object by the class, and still that of the class where it has it by the base.
+And an abstract class has no <tt>construct</tt> where a function which it leaves pure is
+one which C++ calls by such a table (<tt>class Both : public First, public Second</tt>,
+where <tt>Second</tt> declares <tt>virtual int other () = 0;</tt> and <tt>Both</tt> does not
+define it, or declares it pure again): no type of Ada could define that function.
+Warning 861 says so of the class, and the compiler refuses a type which is derived from it in
+Ada (<tt>CPP constructor required for parent type "Item"</tt>). It says that where it
+compiles the type; a check of the spec alone (<tt>-gnatc</tt>) does not.
+Derive the type from a class of C++ which defines the function, of the library or of a
+header of your own; a class below which defines it is constructed as any other is.
 </p>
 
 <H3><a name="Ada_directors">41.5.6 Directors</a></H3>
