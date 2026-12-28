@@ -30,6 +30,9 @@ of SWIG, the folder 'Lib' of the crate, as '<prefix>/share/swig/4.5.1'. The tool
 it stands beside its own executable, installed ('../share/swig/4.5.1') or in the crate ('../Lib'), so it finds
 it under any prefix; the folder which the variable SWIG_LIB names comes ahead of both. The crate sets no
 SWIG_LIB, as a SWIG which is not this one reads that variable too.
+
+The crate is for Linux: the tool has not been built on macOS, and is not ready for Windows (it would not find
+its library there, and cBound's binding to GMP takes the integer types of C as Linux has them).
 """
 
 project-files = ["ada-build/swig_applet.gpr"]
@@ -43,6 +46,10 @@ Swig4ada_Build_Mode = ["debug", "release", "fast", "small"]     # "release" is t
 
 [environment]
 PATH.prepend = "${CRATE_ROOT}/ada-build"     # For 'alr exec -- swig4ada ...', here and in a crate which depends on this one.
+
+[available.'case(os)']
+linux = true     # Untried on macOS; on Windows the tool would not find its library, and cBound's 'gmp' is not right.
+'...' = false
 
 [[depends-on]]
 gnat             = ">=12"
