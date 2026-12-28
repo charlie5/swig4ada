@@ -3987,9 +3987,38 @@ object alone, and those which are given the size of the object (<tt>std::size_t<
 its alignment (<tt>std::align_val_t</tt>) too.
 A form of its own which a class declares beside one of those, deleted or not public,
 keeps the class from nothing: it has its <tt>delete</tt>.
-The tool does not see into a base class which the interface file does not show: where
-such a base deletes the operator, the wrapper does not compile, at the function which
-deletes an object, until the base is shown or the destructor of the class is ignored.
+</p>
+
+<p>
+The tool does not see into a base class which the interface file does not show.
+A class which is derived from one, and which declares no <tt>operator delete</tt> of its
+own, has its <tt>delete</tt> whatever that base declares, and the wrapper asks the compiler
+(where it is compiled as C++11 or later).
+Where C++ deletes an object of the class, <tt>delete</tt> does so, by the operator which
+C++ finds for it.
+Where C++ refuses (the base deletes the operator, declares it in forms of its own alone,
+or declares it beside that of another base, so that C++ takes neither), <tt>delete</tt>
+leaves the object as it is, neither destructed nor freed, and leaves an exception pending,
+which <tt>swig.Exceptions.check</tt> raises:
+</p>
+
+<div class="targetlang"><pre>
+Below.delete (the_Below);
+
+if swig.Exceptions.is_Pending           -- C++ refuses a 'delete' of a 'Below'.
+then
+   swig.Exceptions.clear;
+   give_back (the_Below);               -- A function of the library which made it.
+end if;
+</pre></div>
+
+<p>
+So does the procedure which frees the result of a function that is said to give a new
+object of such a class (<tt>%newobject</tt>).
+<tt>destruct</tt> of a class of which C++ refuses the <tt>delete</tt> destructs an object
+where it is, as its destructor is never virtual.
+Where the tool is shown the base, the binding says at once which of the two the class is:
+one of which C++ refuses a <tt>delete</tt> then has none in its package.
 </p>
 
 <p>
@@ -4162,6 +4191,10 @@ does not show may make the class abstract, by a pure function which the class do
 define, or may not let it be made by <tt>new</tt>: its <tt>new_Item</tt> makes the object
 where C++ does so (where the wrapper is compiled as C++11 or later), and else returns a
 null pointer and leaves an exception pending.
+And so it is with <tt>delete</tt> of such a class, where C++ seeks its <tt>operator
+delete</tt> in the base which is not shown: it deletes the object where C++ does, and else
+leaves it as it is, with an exception pending
+(see <a href="#Ada_constructors">Constructors and destructors</a>).
 A class whose <tt>operator new</tt> is deleted or private has no <tt>new_Item</tt>, as C++
 does not make one so; where its layout is known it has its <tt>construct</tt>, which makes
 the object in the storage which Ada declares.
