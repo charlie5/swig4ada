@@ -30,6 +30,9 @@ Install
 - Install cBound to provide the GMP library Ada binding.
 - Add the cBound 'tier-1/gmp/library' folder to your GPR_PROJECT_PATH
   (cBound's 'cbound-gpr_paths.sh' script sets up the paths for all of its bindings).
+  cBound's bindings name the project of the support packages, 'swig4ada_support' of this repository. The build
+  script below finds it by itself; for anything else which is built with a binding of cBound, set SWIG4ADA to the
+  folder of this repository ahead of that script, or add its 'swig4ada_support' folder to your GPR_PROJECT_PATH.
 
 - $ ./build_ada_swig.sh
 - $ sudo ./install_ada_swig.sh
@@ -37,12 +40,13 @@ Install
 The build is optimised, and keeps the checks of the language. For a build which also finds a variable that is read
 before it is set (at some 1.4 times the time of a run), build with `-XBuild_Mode=debug`:
 
-- $ cd ada-build && gprbuild -s -P swig_applet -Xrestrictions=xgc -XBuild_Mode=debug
+- $ cd ada-build && gprbuild -s -P swig_applet -aP ../swig4ada_support -Xrestrictions=xgc -XBuild_Mode=debug
 
 Installs to /usr/local.
 
 With Alire: the repository is the crate 'swig4ada' ('alire.toml'), which builds the same project. The crate depends on
-Alire's 'libgmp'; the PCRE2 library and cBound's 'gmp' project are no crates of Alire yet, and are found as above.
+Alire's 'libgmp' and on the crate of the support packages; the PCRE2 library and cBound's 'gmp' project are no
+crates of Alire yet, and are found as above.
 
 - $ alr build                                 ~ Builds 'ada-build/swig4ada', with GNAT 12 or later.
 - $ alr exec -- swig4ada -ada -c++ foo.i      ~ Runs it, here or in a crate which depends on this one.
