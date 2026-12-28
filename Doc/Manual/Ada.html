@@ -4022,6 +4022,29 @@ one of which C++ refuses a <tt>delete</tt> then has none in its package.
 </p>
 
 <p>
+A function which takes or returns such a class by value is bound as any other: one whose
+<tt>operator new</tt> or <tt>operator delete</tt> is deleted, declared in forms of its own
+alone or not public, and one which is derived from a class that the interface file does
+not show.
+Where its wrapper holds the object meanwhile, it makes it in storage of its own, on its
+stack, aligned as the class is, and destructs it there: neither operator of the class is
+called for it, and nothing is allocated.
+(A class of which the tool sees that <tt>new</tt> and <tt>delete</tt> may call its
+operators, or that it declares none, is held by the operator which <tt>new</tt> of it
+calls.)
+</p>
+
+<p>
+One thing the compiler cannot be asked.
+Where the base which is not shown declares the two operators not public and never defines
+them, as a class which is made only on the stack does, <tt>new_Item</tt> and
+<tt>delete</tt> of the class name them where the wrapper is compiled with access opened,
+and the wrapper does not link.
+The interface file then leaves the two out (<tt>%ignore Below::Below;</tt> and
+<tt>%nodefaultdtor Below;</tt>), or shows the tool the base.
+</p>
+
+<p>
 An object of a class which C++ constructs, and which is declared with no initial value,
 is given its default constructor by GNAT.
 </p>
