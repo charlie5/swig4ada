@@ -41,6 +41,21 @@ before it is set (at some 1.4 times the time of a run), build with `-XBuild_Mode
 
 Installs to /usr/local.
 
+With Alire: the repository is the crate 'swig4ada' ('alire.toml'), which builds the same project. The crate depends on
+Alire's 'libgmp'; the PCRE2 library and cBound's 'gmp' project are no crates of Alire yet, and are found as above.
+
+- $ alr build                                 ~ Builds 'ada-build/swig4ada', with GNAT 12 or later.
+- $ alr exec -- swig4ada -ada -c++ foo.i      ~ Runs it, here or in a crate which depends on this one.
+- $ alr install                               ~ Installs the tool to '~/.alire/bin' and the library of SWIG
+                                                to '~/.alire/share/swig/4.5.1' ('--prefix=<folder>' for another place).
+
+The tool finds its library in '/usr/local/share/swig/4.5.1', or in the folder which the variable SWIG_LIB names: under
+another prefix than '/usr/local', give it that folder ('SWIG_LIB=~/.alire/share/swig/4.5.1 swig4ada ...'). A standard
+SWIG reads the same variable, so set it for the command and not for the shell where one is installed too. Nothing else
+is shared with a standard SWIG: the tool is 'swig4ada', never 'swig', and the two libraries are one folder only where
+both are of version 4.5.1 and are installed under one prefix. The support packages are a crate of their own,
+'swig4ada_support' (see 'Usage', below).
+
 
 Usage
 =====
@@ -61,6 +76,11 @@ A program which uses the binding compiles the specs and the wrapper, and needs t
 'swig.Exceptions' (C++ exceptions). These are the 'swig*.ads'
 and 'swig*.adb' files at the root of this repository; they are not installed, so add that folder to the
 source directories of your project. The projects under 'Examples/ada' show how.
+
+They are a project of their own too, 'swig4ada_support/swig4ada_support.gpr', which the project of a binding may
+name in its context in place of that folder, and the crate 'swig4ada_support' of Alire
+('alr with swig4ada_support --use=<this repository>/swig4ada_support'). 'Doc/Manual/Ada.html' ("Compiling and linking")
+says what its two externals choose.
 
 With the option '-debug-log' (or the environment variable 'SWIG4ADA_DEBUG' set), a record of what the
 module does is written to 'swig4ada-debug.log' in the current directory.
