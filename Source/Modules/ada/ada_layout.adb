@@ -6,9 +6,13 @@ with
      ada_Variable,
      Logger,
 
+     pointer_Hash,
+
      ada.Strings.unbounded,
      ada.Characters.handling,
      ada.Containers.Vectors,
+     ada.Containers.indefinite_hashed_Maps,
+     ada.Finalization,
      interfaces.C;
 
 
@@ -19,6 +23,80 @@ is
        Logger,
        ada.Strings.unbounded,
        ada.Characters.handling;
+
+
+   --  What is worked out of a record is kept while one question is answered.
+   --
+   --  The layout of a class is asked for more than once while that of a class which is derived from it, or which
+   --  holds an object of it, is worked out: for its size, for what it takes as a base, for its place where it is an
+   --  empty base, and for what it keeps of an empty base of its own. Each of those worked it out whole, and that of
+   --  its own bases with it, so a chain of classes, each derived from the one before, took four times as long for
+   --  each class more where the classes are empty, and twice as long where they are not (found on 2026-12-28, until
+   --  when nothing was kept: one chain of twelve empty classes did not end in five minutes). So 'laid_Out_in_Parts'
+   --  keeps what it gives of a record, and gives that where it is asked of the record again.
+   --
+   --  It is kept only while the engine answers one question ('a_Question', an object of which is declared by each
+   --  function that asks of more than one record, or of one record more than once). The engine changes nothing of the
+   --  model, so nothing which is kept is out of date meanwhile; and whoever asks may change the model between two
+   --  questions, as the source generator does where it makes a class one which C++ alone makes.
+   --
+   type a_kept_Layout (Count : Natural) is
+      record
+         is_laid_Out : Boolean;
+         Places      : component_Places (1 .. Count);
+         Size        : Natural;
+         Alignment   : Natural;
+         data_Size   : Natural;
+         own_Size    : Natural;
+         own_Align   : Natural;
+      end record;
+
+   function Hashed is new pointer_Hash (ada_Type.composite.a_record.view);
+
+   package kept_layout_Maps is new ada.Containers.indefinite_hashed_Maps (Key_type        => ada_Type.composite.a_record.view,
+                                                                          Element_type    => a_kept_Layout,
+                                                                          Hash            => Hashed,
+                                                                          equivalent_Keys => "=");
+
+   kept_Layouts  : kept_layout_Maps.Map;     -- Asked by its key alone, and never walked: it is hashed by an address.
+   the_Questions : Natural := 0;             -- Those which are being answered, one within another.
+
+
+   type a_Question is new ada.Finalization.limited_Controlled with null record;
+   --
+   --  While an object of it is declared, what is worked out of a record is kept: for a scope, which ends however it
+   --  is left ('the_Question : a_Question with Unreferenced;').
+
+   overriding
+   procedure Initialize (Self : in out a_Question);
+   overriding
+   procedure Finalize   (Self : in out a_Question);
+
+
+
+   overriding
+   procedure Initialize (Self : in out a_Question)
+   is
+      pragma Unreferenced (Self);
+   begin
+      the_Questions := the_Questions + 1;
+   end Initialize;
+
+
+
+   overriding
+   procedure Finalize (Self : in out a_Question)
+   is
+      pragma Unreferenced (Self);
+   begin
+      the_Questions := the_Questions - 1;
+
+      if the_Questions = 0
+      then
+         kept_Layouts.clear;
+      end if;
+   end Finalize;
+
 
 
    function rounded_Up (Value : in Natural;   To : in Positive) return Natural
@@ -248,6 +326,8 @@ is
 
    function unsized_Kind (the_Record : in ada_Type.composite.a_record.view) return an_unsized_Kind
    is
+      the_Question : a_Question with Unreferenced;
+
 
       function is_left_to_GNAT (the_Record : in ada_Type.composite.a_record.view) return Boolean
       --
@@ -1069,13 +1149,17 @@ is
 
 
 
-   function laid_Out_in_Parts (the_Record : in     ada_Type.composite.a_record.view;
-                               Places     :    out component_Places;
-                               Size       :    out Natural;
-                               Alignment  :    out Natural;
-                               data_Size  :    out Natural;
-                               own_Size   :    out Natural;
-                               own_Align  :    out Natural) return Boolean
+   function worked_Out_in_Parts (the_Record : in     ada_Type.composite.a_record.view;
+                                 Places     :    out component_Places;
+                                 Size       :    out Natural;
+                                 Alignment  :    out Natural;
+                                 data_Size  :    out Natural;
+                                 own_Size   :    out Natural;
+                                 own_Align  :    out Natural) return Boolean
+   --
+   --  What 'laid_Out_in_Parts' gives of a record, worked out afresh: it alone calls this, and whatever else asks for
+   --  the layout of a record, here too, asks that one, which keeps it.
+   --
    is
       use type ada_Type.composite.a_record.view;
 
@@ -1582,6 +1666,54 @@ is
 
       Size := rounded_Up (Size, Alignment);
       return True;
+   end worked_Out_in_Parts;
+
+
+
+   function laid_Out_in_Parts (the_Record : in     ada_Type.composite.a_record.view;
+                               Places     :    out component_Places;
+                               Size       :    out Natural;
+                               Alignment  :    out Natural;
+                               data_Size  :    out Natural;
+                               own_Size   :    out Natural;
+                               own_Align  :    out Natural) return Boolean
+   is
+      the_Question : a_Question with Unreferenced;
+      Kept         : constant kept_layout_Maps.Cursor := kept_Layouts.find (the_Record);
+      is_laid_Out  :          Boolean;
+   begin
+      if kept_layout_Maps.has_Element (Kept)
+      then
+         declare
+            the_Layout : constant a_kept_Layout := kept_layout_Maps.Element (Kept);
+         begin
+            if the_Layout.Count = Places'Length     -- As it is, unless whoever asks gives room for more places than the record
+            then                                    -- has components: such a one is answered afresh, as it was.
+               Places    := the_Layout.Places;
+               Size      := the_Layout.Size;
+               Alignment := the_Layout.Alignment;
+               data_Size := the_Layout.data_Size;
+               own_Size  := the_Layout.own_Size;
+               own_Align := the_Layout.own_Align;
+
+               return the_Layout.is_laid_Out;
+            end if;
+         end;
+
+         return worked_Out_in_Parts (the_Record, Places, Size, Alignment, data_Size, own_Size, own_Align);
+      end if;
+
+      is_laid_Out := worked_Out_in_Parts (the_Record, Places, Size, Alignment, data_Size, own_Size, own_Align);
+
+      kept_Layouts.insert (the_Record, a_kept_Layout'(Count       => Places'Length,
+                                                      is_laid_Out => is_laid_Out,
+                                                      Places      => Places,
+                                                      Size        => Size,
+                                                      Alignment   => Alignment,
+                                                      data_Size   => data_Size,
+                                                      own_Size    => own_Size,
+                                                      own_Align   => own_Align));
+      return is_laid_Out;
    end laid_Out_in_Parts;
 
 
@@ -1604,6 +1736,7 @@ is
                             own_Bytes  :    out Natural;
                             Alignment  :    out Natural) return Boolean
    is
+      the_Question  : a_Question with Unreferenced;
       the_Places    : component_Places (1 .. the_Record.component_Count);
       the_Size      : Natural;
       the_Alignment : Natural;
@@ -1743,6 +1876,7 @@ is
    --  its members are reached by functions.
    --
    is
+      the_Question  : a_Question with Unreferenced;
       the_Places    : component_Places (1 .. the_Record.component_Count);
       the_Size      : Natural;
       the_Alignment : Natural;

@@ -581,6 +581,28 @@ static Typetab *SwigType_find_scope(Typetab *s, const SwigType *nameprefix) {
 
 static Typetab *resolved_scope = 0;
 
+/* swig4ada: the scopes in which the lookup at hand has sought, each of which keeps its mark until the lookup ends.
+
+   The scope of a class inherits that of every class which its class is derived from, however far (cplus_inherit_types_impl()
+   of typepass.cxx), and each of those inherits its own in turn. Upstream took the mark off a scope as it left it, so a name
+   which no class of a chain declares, as the name of most types is, was sought in a class as often as there are ways to it
+   through the others: 2**n times for a chain of n classes (found on 2026-12-28: upstream's own 'swig -python' takes ten
+   seconds for one chain of twenty classes with a member function each, and does not end in two minutes for one of twenty
+   four). A scope which has not the name, in itself or in what it inherits, has it not when it is come to again, so nothing is
+   found otherwise. */
+static Typetab **sought_scopes = 0;
+static int sought_count = 0;
+static int sought_room = 0;
+
+static int is_sought(Typetab *s) {
+  int i;
+  for (i = 0; i < sought_count; i++) {
+    if (sought_scopes[i] == s)
+      return 1;
+  }
+  return 0;
+}
+
 /* Internal function */
 
 static SwigType *_typedef_resolve(Typetab *s, String *base, int look_parent) {
@@ -594,12 +616,16 @@ static SwigType *_typedef_resolve(Typetab *s, String *base, int look_parent) {
 
   if (!Getmark(s)) {
     Setmark(s, 1);
+    if (sought_count == sought_room) {     /* swig4ada: typedef_resolve() takes the mark off. */
+      sought_room = sought_room ? 2 * sought_room : 64;
+      sought_scopes = (Typetab **) Realloc(sought_scopes, sought_room * sizeof(Typetab *));
+    }
+    sought_scopes[sought_count++] = s;
 
     ttab = Getattr(s, "typetab");
     type = Getattr(ttab, base);
     if (type) {
       resolved_scope = s;
-      Setmark(s, 0);
     } else {
       /* Hmmm. Not found in my scope.  It could be in an inherited scope */
       inherit = Getattr(s, "inherit");
@@ -610,14 +636,12 @@ static SwigType *_typedef_resolve(Typetab *s, String *base, int look_parent) {
         parent = Getattr(s, "parent");
         if (parent && Equal(Getattr(s, "name"), base) && Getattr(Getattr(parent, "typetab"), base)) {
           resolved_scope = parent;
-          Setmark(s, 0);
           return Getattr(Getattr(parent, "typetab"), base);
         }
         len = Len(inherit);
         for (i = 0; i < len; i++) {
           type = _typedef_resolve(Getitem(inherit, i), base, 0);
           if (type) {
-            Setmark(s, 0);
             break;
           }
         }
@@ -629,8 +653,13 @@ static SwigType *_typedef_resolve(Typetab *s, String *base, int look_parent) {
           type = parent ? _typedef_resolve(parent, base, 1) : 0;
         }
       }
-      Setmark(s, 0);
     }
+  } else if (look_parent && is_sought(s)) {
+    /* swig4ada: the lookup has sought in it already, as a scope which another inherits, and neither it nor what it inherits
+       has the name: its parent is next, as it was when the scope was sought in a second time. (A scope which something else
+       has marked gives nothing, as it did.) */
+    parent = Getattr(s, "parent");
+    type = parent ? _typedef_resolve(parent, base, 1) : 0;
   }
   return type;
 }
@@ -687,7 +716,10 @@ static String *template_parameters_resolve(const String *base) {
 }
 
 static SwigType *typedef_resolve(Typetab *s, String *base) {
-  return _typedef_resolve(s, base, 1);
+  SwigType *type = _typedef_resolve(s, base, 1);
+  while (sought_count > 0)     /* swig4ada: the lookup has ended (see sought_scopes). */
+    Setmark(sought_scopes[--sought_count], 0);
+  return type;
 }
 
 /* -----------------------------------------------------------------------------
