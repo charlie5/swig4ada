@@ -1,0 +1,48 @@
+name        = "swig4ada"
+description = "A fork of SWIG which generates Ada bindings to C and C++ libraries."
+version     = "1.0.0"
+
+authors            = ["Rod Kay", "The SWIG developers"]
+maintainers        = ["Rod Kay <rodakay5@gmail.com>"]
+maintainers-logins = ["charlie5"]
+
+licenses = "GPL-3.0-or-later"
+website  = "https://github.com/charlie5/swig4ada"
+tags     = ["binding", "generator", "swig", "c", "cxx"]
+
+long-description = """
+SWIG 4.5.1 with a language module, '-ada', which generates a thin Ada binding to a library of C or of C++:
+
+   $ swig4ada -ada [-c++] [-I<dir>] [-outdir <dir>] foo.i
+
+writes a family of Ada specs and the wrapper file 'foo_wrap.c' (or 'foo_wrap.cxx'), which a program compiles
+and links with the library. The specs need the packages of the crate 'swig4ada_support'.
+
+Beside the GMP library, which the crate depends on, a build needs two things which no crate of Alire has yet:
+
+   - the PCRE2 library ('libpcre2-8'), of the system;
+   - the project 'gmp' of cBound (https://github.com/charlie5/cBound, the folder 'tier-1/gmp/library' and,
+     for its 'swig' project, 'tier-0/swig/library') on GPR_PROJECT_PATH.
+
+The tool is 'swig4ada' and never 'swig', and it reads the library of SWIG as a SWIG of version 4.5.1 does
+which is installed under '/usr/local': from the folder which the variable SWIG_LIB names, or else from
+'/usr/local/share/swig/4.5.1'. 'alr install' installs the tool as '<prefix>/bin/swig4ada' and the library,
+the folder 'Lib' of the crate, as '<prefix>/share/swig/4.5.1'. The crate sets no SWIG_LIB, as a SWIG which is
+not this one reads that variable too.
+"""
+
+project-files = ["ada-build/swig_applet.gpr"]
+executables   = ["swig4ada"]
+
+[configuration]
+disabled = true     # The projects of the tool read nothing of Alire's configuration.
+
+[gpr-externals]
+Build_Mode = ["debug", "release", "fast", "small"]     # "release" is the default; "fast" and "small" are not for the tool.
+
+[environment]
+PATH.prepend = "${CRATE_ROOT}/ada-build"     # For 'alr exec -- swig4ada ...', here and in a crate which depends on this one.
+
+[[depends-on]]
+gnat   = ">=12"
+libgmp = "*"

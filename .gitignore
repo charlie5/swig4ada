@@ -65,3 +65,6 @@ Makefile
 tester
 swig4ada-debug.log
 #current_bug
+
+# What Alire makes of the crate 'swig4ada' ('alire.toml').
+/alire/

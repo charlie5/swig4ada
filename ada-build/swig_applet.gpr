@@ -55,4 +55,10 @@ is
       for Default_Switches ("C++") use ("-g", "-lgmp", "-lm", "-lpcre2-8");
    end Linker;
 
+
+   package Install
+   is
+      for Artifacts ("share/swig/4.5.1") use ("../Lib/");     -- The library of SWIG, with the tool ('gprinstall', 'alr install'): the files of 'Lib' and
+   end Install;                                               -- of its folders, where the tool looks for them under '/usr/local' ('SWIG_LIB' of 'swigconfig.h').
+
 end swig_Applet;
