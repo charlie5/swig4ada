@@ -9,9 +9,20 @@ with
      refused_deletes.Kept,
      refused_deletes.Mixed,
      refused_deletes.Sized,
+     refused_deletes.Below_pooled,
+     refused_deletes.Below_stamped,
+     refused_deletes.Below_counted,
+     refused_deletes.Below_plain,
+     refused_deletes.Deeper,
+     refused_deletes.Beside_plain,
+     refused_deletes.Beside_counted,
+     refused_deletes.Hider,
 
      Absent,
 
+     swig.Exceptions,
+
+     ada.Strings.fixed,
      interfaces.C,
 
      Checks;
@@ -27,6 +38,11 @@ procedure Tester
 --  'Absent' declares each 'delete' which the binding must not have, and is made visible beside the package of its
 --  class: a call below is of what 'Absent' declares, and would be ambiguous were the binding to have one too.
 --
+--  A class with a base class which the interface file does not show has a 'delete' whatever that base declares, as
+--  the tool does not see it, and the wrapper has the compiler say: where C++ refuses the 'delete', the object is left
+--  as it is and an exception is pending, and where it does not the object is deleted as C++ deletes it. (Until
+--  2026-12-28 the wrapper of a class of the first kind did not compile.)
+--
 is
    use refused_deletes,
        refused_deletes.Binding,
@@ -35,6 +51,18 @@ is
 
    function Destructed return int is (counted (destructors));
    function Freed      return int is (counted (by_the_global_operator));     -- What the global 'operator delete' was given.
+
+   function was_Refused return Boolean
+   --
+   --  Whether the wrapper has left the exception pending which says that C++ refuses a 'delete', which is then forgotten.
+   --
+   is
+      Refused : constant Boolean :=          swig.Exceptions.is_Pending
+                                    and then ada.Strings.fixed.Index (swig.Exceptions.pending_Message, "C++ refuses a 'delete'") /= 0;
+   begin
+      swig.Exceptions.clear;
+      return Refused;
+   end was_Refused;
 
 begin
    Made_only_in_a_Pool :
@@ -212,6 +240,111 @@ begin
       check (size_given_last = sized_size,                          "and that form is given the size of the object");
       check (Freed = At_first,                                      "none of them by the global operator");
    end Deleted_all_the_same;
+
+
+   By_a_Base_which_is_not_shown :
+   declare
+      Before      : constant int                   := Destructed;
+      At_first    : constant int                   := Freed;
+      the_Pooled  : constant Below_pooled .Pointer := make_below_pooled;
+      the_Second  : constant Below_pooled .Pointer := make_below_pooled;
+      the_Stamped : constant Below_stamped.Pointer := make_below_stamped;
+      the_Deeper  : constant Deeper       .Pointer := make_deeper;
+      the_Counted : constant Below_counted.Pointer := make_below_counted;
+      the_Plain   : constant Below_plain  .Pointer := make_below_plain;
+      the_Other   : constant Below_plain  .Pointer := make_below_plain;
+   begin
+      check (         Below_pooled .value (the_Pooled) .all = 11
+             and then Below_stamped.value (the_Stamped).all = 12
+             and then Below_counted.value (the_Counted).all = 13
+             and then Below_plain  .value (the_Plain)  .all = 14
+             and then Deeper       .more  (the_Deeper) .all = 15,
+                                                                    "objects of classes with a base class which the interface file does not show are read");
+      check (not swig.Exceptions.is_Pending,                        "and nothing is pending");
+
+      Below_pooled.delete (the_Pooled);
+
+      check (was_Refused,                                           "'delete' of a class whose base deletes the operator leaves an exception pending, which says that C++ refuses it");
+      check (Destructed = Before and Freed = At_first,              "and neither destructs the object nor frees it");
+      check (Below_pooled.value (the_Pooled).all = 11,              "which is as it was");
+
+      Below_pooled.destruct (the_Pooled.all);
+
+      check (Destructed = Before + 1 and Freed = At_first,          "'destruct' destructs it where it is");
+
+      free_make_below_pooled (the_Second);
+
+      check (was_Refused,                                           "what frees a new object of that class leaves the exception pending too");
+      check (Destructed = Before + 1 and Freed = At_first,          "and frees nothing");
+
+      Below_stamped.delete (the_Stamped);
+
+      check (was_Refused,                                           "so does 'delete' of a class whose base declares the operator in a form of its own alone");
+      check (Destructed = Before + 1 and Freed = At_first,          "with nothing destructed or freed");
+
+      Deeper.delete (the_Deeper);
+
+      check (was_Refused,                                           "and of a class which has such a base by a base which is shown");
+      check (Destructed = Before + 1 and Freed = At_first,          "with nothing destructed or freed");
+
+      Below_counted.delete (the_Counted);
+
+      check (not swig.Exceptions.is_Pending,                        "'delete' of a class whose base declares the form which 'delete' calls leaves nothing pending");
+      check (counted (by_hidden) = 1 and Destructed = Before + 2,   "and deletes the object by that form");
+      check (Freed = At_first,                                      "and not by the global operator");
+
+      Below_plain.delete (the_Plain);
+
+      check (not swig.Exceptions.is_Pending,                        "'delete' of a class whose base declares no operator leaves nothing pending");
+      check (Freed = At_first + 1 and Destructed = Before + 3,      "and deletes the object by the global operator");
+
+      free_make_below_plain (the_Other);
+
+      check (Freed = At_first + 2 and Destructed = Before + 4,      "as what frees a new object of it does");
+      check (not swig.Exceptions.is_Pending and counted (by_hidden) = 1,
+                                                                    "with nothing pending");
+   end By_a_Base_which_is_not_shown;
+
+
+   Beside_a_Base_which_is_shown :
+   declare
+      Before      : constant int                    := Destructed;
+      At_first    : constant int                    := Freed;
+      Hidden_then : constant int                    := counted (by_hidden);
+      the_Plain   : constant Beside_plain  .Pointer := make_beside_plain;
+      the_Counted : constant Beside_counted.Pointer := make_beside_counted;
+      the_Hider   : constant Hider         .Pointer := make_hider;
+   begin
+      check (         Beside_plain  .value (the_Plain)  .all = 16
+             and then Beside_counted.value (the_Counted).all = 17
+             and then Hider         .value (the_Hider)  .all = 18,
+                                                                    "classes with an operator of their own, or of a base which is shown, and a base which is not shown are read");
+
+      Beside_plain.delete (the_Plain);
+
+      check (not swig.Exceptions.is_Pending,                        "'delete' of a class whose base which is not shown declares no operator leaves nothing pending");
+      check (counted (by_shown) = 1 and Destructed = Before + 1,    "and deletes the object by the operator of the base which is shown");
+
+      Beside_counted.delete (the_Counted);
+
+      check (was_Refused,                                           "where both bases declare the operator C++ takes neither, and 'delete' leaves the exception pending");
+      check (         Destructed          = Before + 1
+             and then Freed               = At_first
+             and then counted (by_shown)  = 1
+             and then counted (by_hidden) = Hidden_then,
+                                                                    "with nothing destructed or freed");
+
+      release_beside (the_Counted);
+
+      check (Destructed = Before + 2 and Freed = At_first + 1,      "(the header frees that one, by the global operator)");
+
+      Hider.delete (the_Hider);
+
+      check (not swig.Exceptions.is_Pending,                        "'delete' of a class which declares the operator itself, below a base which deletes it, leaves nothing pending");
+      check (counted (by_its_own) = 1 and Destructed = Before + 3,  "and deletes the object by its own");
+      check (Freed = At_first + 1 and counted (by_hidden) = Hidden_then,
+                                                                    "and by no other");
+   end Beside_a_Base_which_is_shown;
 
    finish;
 end Tester;

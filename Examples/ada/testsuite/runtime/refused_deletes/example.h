@@ -10,9 +10,9 @@
 
 /* What is counted: the destructors which have run, and what each allocator has been given back. */
 
-enum counted_t { destructors, by_the_global_operator, by_mixed, by_sized, by_lent, by_kept };
+enum counted_t { destructors, by_the_global_operator, by_mixed, by_sized, by_lent, by_kept, by_hidden, by_shown, by_its_own };
 
-inline int& count_of (counted_t which)   { static int the_Counts [6] = { 0, 0, 0, 0, 0, 0 };   return the_Counts [which]; }
+inline int& count_of (counted_t which)   { static int the_Counts [9] = { 0, 0, 0, 0, 0, 0, 0, 0, 0 };   return the_Counts [which]; }
 inline int  counted  (counted_t which)   { return count_of (which); }
 
 void* operator new    (std::size_t n)                   { void* p = std::malloc (n ? n : 1);   if (!p) throw std::bad_alloc ();   return p; }
@@ -161,7 +161,7 @@ struct Lent
   void  operator delete (void*) = delete;
 };
 
-inline Lent* make_lent ()          { return new Lent; }
+inline Lent* make_lent ()          { return ::new (std::malloc (sizeof (Lent))) Lent; }     // In its place: Clang refuses a 'new' of the class too.
 inline void  lent_back (Lent* l)   { l->~Lent ();   count_of (by_lent) += 1;   std::free (l); }
 
 
@@ -221,3 +221,125 @@ public:
 inline Sized* make_sized ()         { return new Sized; }
 inline int    sized_size ()         { return (int) sizeof (Sized); }
 inline int    size_given_last ()    { return (int) size_given (); }
+
+
+/* Classes with a base class which the interface file does not show. The tool does not see what such a base declares
+   of the operator, so each has a 'delete', and the wrapper has the compiler say whether C++ lets an object of the
+   class be deleted: where it does not, the object is neither destructed nor freed, and an exception is pending.
+   (Until 2026-12-28 the 'delete' was written as it is of any class, and the wrapper did not compile for 'Below_pooled',
+   'Below_stamped' and 'Deeper', nor for what frees the new object of the first.) */
+
+#ifndef SWIG
+struct Hidden_pooled      // It deletes the form which 'delete' calls.
+{
+  void* operator new    (std::size_t n, Pool& p)   { return pool_take (p, n); }
+  void  operator delete (void*, Pool&)             {}
+  void  operator delete (void*) = delete;
+};
+
+struct Hidden_stamped     // It declares the operator in a form of its own alone.
+{
+  void* operator new    (std::size_t n, int)   { return pool_take (the_pool (), n); }
+  void  operator delete (void*, int)           {}
+};
+
+struct Hidden_counted     // It declares the form which 'delete' calls.
+{
+  void* operator new    (std::size_t n)   { return std::malloc (n); }
+  void  operator delete (void* p)         { count_of (by_hidden) += 1;   std::free (p); }
+};
+
+struct Hidden_plain       // It declares none.
+{
+  int below = 7;
+};
+#endif
+
+struct Below_pooled : Hidden_pooled
+{
+  int     value;
+  Counted mark;
+
+  Below_pooled () : value (11)   {}
+};
+
+struct Below_stamped : Hidden_stamped
+{
+  int     value;
+  Counted mark;
+
+  Below_stamped () : value (12)   {}
+};
+
+struct Below_counted : Hidden_counted
+{
+  int     value;
+  Counted mark;
+
+  Below_counted () : value (13)   {}
+};
+
+struct Below_plain : Hidden_plain
+{
+  int     value;
+  Counted mark;
+
+  Below_plain () : value (14)   {}
+};
+
+struct Deeper : Below_pooled     // By a base of its base, which is shown.
+{
+  int more;
+
+  Deeper () : more (15)   {}
+};
+
+inline Below_pooled*  make_below_pooled  ()   { return new (the_pool ()) Below_pooled; }
+inline Below_stamped* make_below_stamped ()   { return new (0) Below_stamped; }
+inline Below_counted* make_below_counted ()   { return new Below_counted; }
+inline Below_plain*   make_below_plain   ()   { return new Below_plain; }
+inline Deeper*        make_deeper        ()   { return new (the_pool ()) Deeper; }
+
+
+/* C++ seeks the operator in the class, and then in each of its bases: a class which declares it hides that of a base
+   which is not shown, and the tool then knows what 'delete' finds; and a base which is shown and declares it, beside
+   one which is not shown, leaves it to the compiler, as C++ takes neither where both declare one. */
+
+struct Shown_counted
+{
+  void* operator new    (std::size_t n)   { return std::malloc (n); }
+  void  operator delete (void* p)         { count_of (by_shown) += 1;   std::free (p); }
+};
+
+struct Beside_plain : Shown_counted, Hidden_plain          // The operator of the base which is shown frees one.
+{
+  int     value;
+  Counted mark;
+
+  Beside_plain () : value (16)   {}
+};
+
+struct Beside_counted : Shown_counted, Hidden_counted      // Each base declares one, so neither 'new' nor 'delete' is allowed.
+{
+  int     value;
+  Counted mark;
+
+  Beside_counted () : value (17)   {}
+};
+
+struct Hider : Hidden_pooled                               // Its own hides the deleted one of its base.
+{
+  int     value;
+  Counted mark;
+
+  Hider () : value (18)   {}
+
+  void* operator new    (std::size_t n)   { return std::malloc (n); }
+  void  operator delete (void* p)         { count_of (by_its_own) += 1;   std::free (p); }
+};
+
+inline Beside_plain*   make_beside_plain   ()   { return new Beside_plain; }
+inline Beside_counted* make_beside_counted ()   { return ::new Beside_counted; }     // By the global operator, which alone C++ allows.
+inline Hider*          make_hider          ()   { return new Hider; }
+
+inline void release_beside (Beside_counted* the_Object)   { the_Object->~Beside_counted ();   ::operator delete (the_Object); }
