@@ -1,6 +1,6 @@
 name        = "swig4ada_support"
 description = "Provides packages required by bindings produced by the 'swig4ada' tool."
-version     = "4.5.1"
+version     = "1.0.0"
 
 authors            = ["Rod Kay"]
 maintainers        = ["Rod Kay <rodakay5@gmail.com>"]
@@ -27,8 +27,6 @@ which uses either is linked with such a wrapper.
 
 'swig.cpp_Exceptions', which a binding that is generated with '-cpp-exceptions' needs, is left out unless the
 external 'Swig4ada_Support_Cpp_Exceptions' is "yes": it needs GNAT 15 or later, where the others need GNAT 12.
-
-The version is that of the swig4ada which writes the wrappers that the packages are to be linked with.
 """
 
 project-files = ["swig4ada_support.gpr"]
