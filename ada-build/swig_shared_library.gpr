@@ -4,10 +4,6 @@ is
    -- Scenario Variables
    --
 
-   type Os_Type is
-      ("Windows_NT", "Linux", "MacOSX");
-   Os : Os_Type := external ("OS", "Linux");
-
    type Build_Mode_Type is
       ("debug", "release", "fast", "small");
    Build_Mode : Build_Mode_Type := external ("Swig4ada_Build_Mode", "release");
@@ -69,18 +65,8 @@ is
          Binder_Options   := Binder_Options   & "-E";
          Compiler_Options := Compiler_Options & "-gnato"
                                               & "-fstack-check"
-                                              & "-g";
-         case OS
-         is
-            when "Linux"  =>
-               Compiler_Options := Compiler_Options & "-gnatVa";
-
-            when "Windows_NT"  =>
-               Compiler_Options := Compiler_Options & "-fno-inline"
-                                                    & "-gnatVcdeimoprst";
-            when "MacOSX" =>
-               null;
-         end case;
+                                              & "-g"
+                                              & "-gnatVa";
 
       when "release" =>
          Binder_Options   := Binder_Options   & "-E";
@@ -91,65 +77,29 @@ is
          C_Options        := C_Options        & "-O2";
 
       when "fast" =>
-         case OS
-         is
-            when "Linux"  =>
-               Compiler_Options := Compiler_Options & Fast_Options 
-                                                    & "-fomit-frame-pointer";
-            when "Windows_NT"  =>
-               Compiler_Options := Compiler_Options & Fast_Options
-                                                    & "-fipa-cp-clone"
-                                                    & "-fgcse-after-reload" 
-                                                    & "-ftree-vectorize"
-                                                    & "-mfpmath=sse"
-                                                    & "-msse3";
-            when "MacOSX" =>
-               null;
-         end case;
+         Compiler_Options := Compiler_Options & Fast_Options
+                                              & "-fomit-frame-pointer";
 
       when "small" =>
-         case OS
-         is
-            when "Linux"  =>
-               Compiler_Options := Compiler_Options & Small_Options 
-                                                    & "-fdata-sections";
-            when "Windows_NT"  =>
-               Compiler_Options := Compiler_Options & Small_Options;
-
-            when "MacOSX" =>
-               null;
-         end case;
+         Compiler_Options := Compiler_Options & Small_Options
+                                              & "-fdata-sections";
    end case;
 
 
-   -- Modify options to cater for the operating system.
+   --  The options are the same on every operating system (2026-12-28). Until then a scenario variable, "OS", chose
+   --  among those of Linux, of Windows and of macOS, and Linux was its default: these are the ones of Linux, by which
+   --  the tool has always been built. (A value which is given with '-X' is given to every project of a build, and
+   --  "OS" is a name which others read, and which Windows sets in the environment of every program.)
    --
-   
-   case OS
-   is
-      when "MacOSX" =>
-         Compiler_Options := Compiler_Options & "-gnatf" 
-                                              & "-gnatE" 
-                                              & "-gnatVcfimorst"
-                                              & "-gnatyhiknp";
-      when "Linux" =>
-         Binder_Options   := Binder_Options   & "-static";
 
-      when "Windows_NT" =>
-         null;
-   end case;
+   Binder_Options := Binder_Options & "-static";
 
 
    -- Define the packages.
    --
 
    package Ide is
-      case OS
-      is
-         when "Linux"      => for Default_Switches ("adacontrol") use ("-Ftgnat_short");
-         when "Windows_NT" => for Default_Switches ("adacontrol") use ("-F", "gnat_short");
-         when "MacOSX"     => for Default_Switches ("adacontrol") use ();
-      end case;
+      for Default_Switches ("adacontrol") use ("-Ftgnat_short");
    end Ide;
 
 
