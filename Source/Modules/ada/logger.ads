@@ -61,6 +61,11 @@ is
    --  which the source generator makes and does not write). It is silent until each which asked for silence has
    --  given it back, so one which asks within another does not end the silence of the other.
 
+   function  is_Silent return Boolean;
+   --
+   --  Whether a warning which is given now goes to the debug log alone: for a warning which is to be given later than
+   --  its declaration is read, and which is noted for that only where it would be said.
+
    procedure suspend_Silence (Depth :    out Natural);
    procedure resume_Silence  (Depth : in     Natural);
    --

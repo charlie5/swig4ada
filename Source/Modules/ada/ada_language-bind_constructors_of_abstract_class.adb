@@ -152,6 +152,32 @@ is
       return null;
    end Node_of;
 
+   procedure warn_once_its_Making_is_known (Message : in String)
+   --
+   --  Notes a warning that the class is given no construction function, which the source generator gives once the Ada
+   --  model is whole, unless the class is then one which C++ alone makes: such a class has no construction function
+   --  whatever else is so of it, as its layout is not known, and the warning would tell of nothing which is lost by
+   --  what it names. (Until 2026-12-28 it was given here, of every such class: 'FreestandingActivity' of grpc, which
+   --  holds a mutex and is 'public Activity, private Wakeable', drew it in each of 28 headers of a survey of the GUI,
+   --  beside the warning that C++ alone makes an object of it.)
+   --
+   --  Of a class of an imported module nothing is said, so nothing is noted: the warning goes to the debug log, as
+   --  it did.
+   --
+   is
+   begin
+      if Logger.is_Silent
+      then
+         warn (not_Bound, Message);
+      else
+         Self.construction_Warnings.append (a_construction_Warning'(the_Class => Self.current_c_Class,
+                                                                    Message   => +Message,
+                                                                    File      => +Logger.current_File,
+                                                                    Line      => Logger.current_Line,
+                                                                    Filter    => +Logger.current_Filter));
+      end if;
+   end warn_once_its_Making_is_known;
+
    function Base_whose_Table_has (the_Function : in Node_Pointer) return Node_Pointer
    --
    --  The base class by whose table of virtual functions C++ calls a function of the class, where that is a table
@@ -580,7 +606,8 @@ begin
    --  A pure function which C++ calls by a table that no type of Ada replaces can be defined by no such type, so the
    --  class is given no concrete class, and no construction function: the compiler then refuses a type which is
    --  derived from it in Ada ('CPP constructor required for parent type'), as it does below a class whose destructor
-   --  is pure.
+   --  is pure. The warning waits until the Ada model says whether C++ alone makes an object of the class, of which
+   --  it would tell of nothing that is lost.
    --
    for the_Function of all_Abstracts (the_Class)
    loop
@@ -589,10 +616,10 @@ begin
       begin
          if the_Base /= null
          then
-            warn (not_Bound,   "Unable to bind the constructors of class '" & Attribute (the_Class, "name")
-                             & "', as its pure virtual function '" & plain_Name (the_Function)
-                             & "' is called by the table of virtual functions of its base class '" & Attribute (the_Base, "name")
-                             & "', which no type of Ada replaces: no type which is derived from the class in Ada can define it.");
+            warn_once_its_Making_is_known (  "Unable to bind the constructors of class '" & Attribute (the_Class, "name")
+                                           & "', as its pure virtual function '" & plain_Name (the_Function)
+                                           & "' is called by the table of virtual functions of its base class '" & Attribute (the_Base, "name")
+                                           & "', which no type of Ada replaces: no type which is derived from the class in Ada can define it.");
             return;
          end if;
       end;

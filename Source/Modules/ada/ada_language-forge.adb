@@ -41,6 +41,7 @@ is
                                    results_Freed         => <>,
                                    copies_Freed          => <>,
                                    asked_with_no_Wrapper => <>,
+                                   construction_Warnings => <>,
                                    imported_Classes_defined_here => <>,
                                    name_Map_of_module    => <>,
                                    Module_core           => <>,

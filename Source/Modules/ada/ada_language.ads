@@ -306,6 +306,28 @@ private
    package wrapper_function_Vectors is new ada.Containers.Vectors (Positive, a_wrapper_Function);
 
 
+   ----------------------------
+   --- The construction warnings
+   --
+   --  The warning that a class is given no construction function tells of something lost only where Ada makes an
+   --  object of the class. Whether it does is not known while the class is read: a class whose layout is not known is
+   --  one which C++ alone makes, with no construction function whatever else is so of it, and which classes are so
+   --  the Ada model says once it is whole. Such a warning is therefore noted, with the place and the filter of the
+   --  declaration which it is about, and given once that is known, of each class which is not so (see
+   --  'warn_of_what_is_not_constructed' of the source generator).
+   --
+   type a_construction_Warning is
+      record
+         the_Class : c_Type.view;
+         Message   : unbounded_String;
+         File      : unbounded_String;
+         Line      : Natural;
+         Filter    : unbounded_String;
+      end record;
+
+   package construction_warning_Vectors is new ada.Containers.Vectors (Positive, a_construction_Warning);
+
+
    -----------------
    --- abstract_Shim
    --
@@ -433,6 +455,8 @@ private
          copies_Freed         : keyword_Maps.Map;           -- The types of which the compiler is asked and which a function returns, each by its module and its name, with
                                                             -- the function of the wrapper which frees a copy of one ('bind_what_frees_its_Copy').
          asked_with_no_Wrapper : c_Type.Vector;             -- The types which the binding has by value as an address with nothing to ask what each is ('asked_Name' of 'c_Type').
+
+         construction_Warnings : construction_warning_Vectors.Vector;     -- Those which wait until the Ada model says which classes C++ alone makes, in the order of their classes.
 
          a_Namespaces      : namespace_sets.Set;                 -- TODO: Make a hashed set, as length ordering is no longer important.
 

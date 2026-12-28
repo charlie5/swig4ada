@@ -9805,6 +9805,45 @@ is
 
 
 
+   procedure warn_of_what_is_not_constructed (Self : access ada_Language.item)
+   --
+   --  Gives each warning that a class has no construction function which was noted while the classes were read
+   --  ('construction_Warnings'), at the place of its declaration and in the order of the classes, but for that of a
+   --  class which C++ alone makes: its record is opaque, so it has no construction function whatever else is so of
+   --  it, and the warning of its layout has said that no function of the binding makes an object of it. A class
+   --  which has no type of Ada, or none which is a record, keeps its warning, as nothing else says what it lacks.
+   --
+   is
+      use type ada_Type.view;
+
+      function is_made_by_Cpp_alone (the_Class : in c_Type.view) return Boolean
+      is
+         the_Type : constant ada_Type.view := (if Self.c_type_Map_of_ada_type.contains (the_Class) then Self.c_type_Map_of_ada_type.Element (the_Class)
+                                                                                                    else null);
+      begin
+         return          the_Type /= null
+                and then the_Type.all in ada_Type.composite.a_record.item'Class
+                and then ada_Type.composite.a_record.view (the_Type).is_Opaque;
+      end is_made_by_Cpp_alone;
+
+   begin
+      for Each of Self.construction_Warnings
+      loop
+         if is_made_by_Cpp_alone (Each.the_Class)
+         then
+            dlog ("Not said of a class which C++ alone makes: " & to_String (Each.Message));
+         else
+            warn (not_Bound, to_String (Each.Message), File   => to_String (Each.File),
+                                                       Line   => Each.Line,
+                                                       Filter => to_String (Each.Filter));
+         end if;
+      end loop;
+
+      Self.construction_Warnings.clear;
+   end warn_of_what_is_not_constructed;
+
+
+
    function layout_Checks (Self : access ada_Language.item) return String
    --
    --  Gives, for the wrapper file, a check of the layout which each class is taken to have: its size, its alignment,
@@ -10555,6 +10594,7 @@ is
       end loop;
 
       make_the_unsized_Classes_opaque (Self);
+      warn_of_what_is_not_constructed (Self);
 
       for each_Module of Self.new_Modules
       loop
