@@ -38,9 +38,9 @@ Install
 - $ sudo ./install_ada_swig.sh
 
 The build is optimised, and keeps the checks of the language. For a build which also finds a variable that is read
-before it is set (at some 1.4 times the time of a run), build with `-XBuild_Mode=debug`:
+before it is set (at some 1.4 times the time of a run), build with `-XSwig4ada_Build_Mode=debug`:
 
-- $ cd ada-build && gprbuild -s -P swig_applet -aP ../swig4ada_support -Xrestrictions=xgc -XBuild_Mode=debug
+- $ cd ada-build && gprbuild -s -P swig_applet -aP ../swig4ada_support -Xrestrictions=xgc -XSwig4ada_Build_Mode=debug
 
 Installs to /usr/local.
 

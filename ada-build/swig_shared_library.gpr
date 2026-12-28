@@ -10,13 +10,16 @@ is
 
    type Build_Mode_Type is
       ("debug", "release", "fast", "small");
-   Build_Mode : Build_Mode_Type := external ("Build_Mode", "release");
+   Build_Mode : Build_Mode_Type := external ("Swig4ada_Build_Mode", "release");
 
    --  "release" (the default, since 2026-12-22) is optimised, and keeps every check of the language and of the stack:
    --  the module catches what a check raises (the evaluator refuses an expression by 'Constraint_Error'), and a fault of
    --  the tool is then an exception with its traceback, never wrong output. "debug" adds the validity checks and 'Initialize_Scalars',
    --  which find a variable that is read before it is given a value, and takes some times as long. "fast" and "small"
    --  suppress the checks ('-gnatp'), and are not for the tool.
+   --
+   --  The external has the name of the tool ahead of it (2026-12-28; it was "Build_Mode"): a value which is given with
+   --  '-X' is given to every project of a build, and others read a "Build_Mode" of their own.
 
 
    -- Declare various options.

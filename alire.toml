@@ -39,7 +39,7 @@ executables   = ["swig4ada"]
 disabled = true     # The projects of the tool read nothing of Alire's configuration.
 
 [gpr-externals]
-Build_Mode = ["debug", "release", "fast", "small"]     # "release" is the default; "fast" and "small" are not for the tool.
+Swig4ada_Build_Mode = ["debug", "release", "fast", "small"]     # "release" is the default; "fast" and "small" are not for the tool.
 
 [environment]
 PATH.prepend = "${CRATE_ROOT}/ada-build"     # For 'alr exec -- swig4ada ...', here and in a crate which depends on this one.
