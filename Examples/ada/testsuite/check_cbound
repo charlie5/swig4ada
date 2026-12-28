@@ -35,6 +35,7 @@ rsync -a --exclude .git "$CBound/" "$Copy/"
 
 export PATH=$Repository/ada-build:$PATH
 export SWIG_LIB=$Repository/Lib
+export SWIG4ADA=$Repository     # cBound's bindings are built with the support packages of this repository ('swig4ada_support').
 unset  SWIG4ADA_DEBUG
 
 Failures=0

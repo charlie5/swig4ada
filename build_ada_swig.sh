@@ -11,4 +11,5 @@
 # build the gnat swig executable
 #
 cd ada-build
-gprbuild -s -P swig_applet -Xrestrictions=xgc     # '-s': what was compiled with other switches is compiled again.
+gprbuild -s -P swig_applet -aP ../swig4ada_support -Xrestrictions=xgc     # '-s': what was compiled with other switches is compiled again.
+                                                                          # '-aP': cBound's 'gmp' names the project of the support packages.

@@ -498,6 +498,27 @@ is
 
 
 
+   procedure name_the_support_Project
+   --
+   --  Puts the folder of the project of the support packages, 'swig4ada_support' of this repository, ahead on the
+   --  project path of whatever the launcher runs. cBound's bindings name that project ('with "swig4ada_support";'),
+   --  and the unit tests are built with one of them ('gmp'): with this the suite needs no setting of the user's.
+   --
+   is
+      use ada.Environment_Variables;
+
+      the_Folder : constant String := ada.Directories.full_Name ("../../../swig4ada_support");
+   begin
+      if exists ("GPR_PROJECT_PATH")
+      then
+         set ("GPR_PROJECT_PATH", the_Folder & ":" & Value ("GPR_PROJECT_PATH"));
+      else
+         set ("GPR_PROJECT_PATH", the_Folder);
+      end if;
+   end name_the_support_Project;
+
+
+
    procedure for_each (Count  : in Natural;
                        Work   : not null access procedure (Index : in Positive);
                        Report : not null access procedure (Index : in Positive);
@@ -1691,6 +1712,8 @@ begin
       accept_the_Baseline;
       return;
    end if;
+
+   name_the_support_Project;
 
    --  The specs and wrappers of an earlier run are removed, so that one which is no longer generated is seen
    --  to be gone, and is neither compiled nor counted. A run of a part of the suite leaves them.
