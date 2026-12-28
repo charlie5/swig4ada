@@ -702,8 +702,8 @@ So is the later of two virtual functions of one class whose names differ so
 (<tt>virtual int pitch ();</tt> and <tt>virtual int Pitch ();</tt> are <tt>pitch</tt> and
 <tt>the_Pitch</tt>), and a function which overrides it has that name in each class below.
 Two virtual functions of one class which have the same name, and which Ada cannot tell
-apart (one is constant and the other is not, or they take a <tt>bool</tt> and an
-<tt>unsigned char</tt>), share it: the later is left out, with a warning, and its place among
+apart (one is constant and the other is not, or they take a <tt>wchar_t</tt> and a
+<tt>char16_t</tt>), share it: the later is left out, with a warning, and its place among
 the virtual functions is kept.
 A function of the class-wide type which has the name of a virtual function that its class
 inherits, but for its case, and the same parameters, is prefixed (<tt>the_Peek</tt>, beside
@@ -717,7 +717,7 @@ So is a virtual function which overrides nothing in C++, and which Ada would tak
 override of one that its class inherits: one whose name differs by its case
 (<tt>virtual int Pay ();</tt>, in a class whose base has <tt>virtual int pay ();</tt>, is
 <tt>the_Pay</tt>), one which is not constant where the other is, or one whose parameters are
-of types which are the same in Ada (<tt>bool</tt> and <tt>unsigned char</tt>).
+of types which the tool has as one (<tt>wchar_t</tt> and <tt>char16_t</tt>).
 It is a primitive of its own, and a class or a type of Ada which is derived from its class
 overrides it by that name.
 A virtual function <tt>void destruct ();</tt> is <tt>the_destruct</tt>, as a destructor has
@@ -787,6 +787,40 @@ A parameter which has no name in the header is called <tt>arg_1</tt>, or
 </p>
 
 <p>
+A <tt>bool</tt> of C or of C++ is <tt>swig.bool</tt>, a subtype of
+<tt>Interfaces.C.C_bool</tt>: a Boolean of the convention of C, of one byte.
+A condition takes it as it is (<tt>if is_open (file) then</tt>), and it is converted to and
+from a <tt>Boolean</tt> of Ada by the name of the type (<tt>Boolean (is_open (file))</tt>,
+<tt>swig.bool (Visible)</tt>).
+Its two values are <tt>Interfaces.C.True</tt> and <tt>Interfaces.C.False</tt>: a spec writes
+them so, and a program names them so, or sees them by <tt>use all type swig.bool;</tt>.
+Its operators (<tt>not</tt>, <tt>and</tt>, <tt>=</tt>) are seen by a <tt>use type</tt> clause.
+</p>
+
+<div class="targetlang"><pre>
+function  is_open (file : in files.File.Pointer) return swig.bool;
+procedure show    (window  : in windows.Window.Pointer;
+                   visible : in swig.bool := Interfaces.C.True);
+</pre></div>
+
+<div class="targetlang"><pre>
+use all type swig.bool;
+...
+if not is_open (the_File) then ...
+show (the_Window, visible =&gt; False);
+show (the_Window, visible =&gt; swig.bool (Wanted));     -- 'Wanted' is a Boolean of Ada.
+</pre></div>
+
+<p>
+(Until 2026-12-28 it was a number of one byte, which a program held against 0 and gave as 1:
+such a program does not compile until it is changed.)
+A byte which is neither 0 nor 1 is no value of the type. C and C++ give a <tt>bool</tt> no
+other, so one is met only in storage which was never set, or from a library with a
+<tt>bool</tt> of its own making; a condition takes it for true, and nothing else which is
+done with it is to be relied on.
+</p>
+
+<p>
 A function of a variable number of arguments (<tt>int log (const char* fmt, ...);</tt>) is
 bound with the arguments which are named, and with those which <tt>%varargs</tt> names.
 In C++ the wrapper calls it through a pointer of its own type, so that no other function
@@ -812,7 +846,8 @@ A default argument which the interface file gives a function of C, or one of C++
 <tt>%feature("compactdefaultargs")</tt>, is the default of the parameter in Ada, where it is a
 number, a character, a <tt>bool</tt>, a null pointer or a literal of an enumeration that can be
 worked out (<tt>Mode m = Fast</tt> gives <tt>m : in Mode := Mode'Enum_Val (5)</tt>, by the
-value of the literal), so that the caller may leave it out.
+value of the literal, and <tt>bool visible = true</tt> gives <tt>visible : in swig.bool :=
+Interfaces.C.True</tt>), so that the caller may leave it out.
 It is worked out as the value of a constant is (below), and converted to the type of the
 parameter as C converts it: <tt>unsigned char c = 300</tt> has a default of 44, and
 <tt>unsigned u = -1</tt> one of 4294967295.
@@ -1002,7 +1037,7 @@ C library declares so the kinds of a real number (<tt>FP_NAN</tt> of
 A constant which is declared with a type has its value converted to that type, as C
 converts it: an integer wraps at the width of the type (<tt>const int M = 0xFFFFFFFF;</tt>
 is -1, <tt>const unsigned long long ALL = -1;</tt> is 18446744073709551615, and
-<tt>const bool B = 5;</tt> is 1), and a real number which is made an integer is truncated
+<tt>const bool B = 5;</tt> is true, <tt>Interfaces.C.True</tt>), and a real number which is made an integer is truncated
 (<tt>const int T = 2.9;</tt> is 2).
 One whose value its type does not hold as C defines it (<tt>const float F = 1e39;</tt>) is
 left out with a warning.
@@ -1082,7 +1117,8 @@ A <tt>#define</tt> which casts to a wide character type is a constant of that ty
 <tt>#define MARK ((wchar_t) L'a')</tt> is <tt>interfaces.c.wchar_t'Val (97)</tt>, and
 <tt>#define EURO ((char16_t) u'\u20AC')</tt> is <tt>interfaces.c.char16_t'Val (8364)</tt>.
 One which casts to <tt>char8_t</tt> is a <tt>char</tt>, and <tt>#define ON ((bool)
-true)</tt> is a constant of <tt>bool</tt>, as each is through a typedef.
+true)</tt> is a constant of <tt>bool</tt>, <tt>Interfaces.C.True</tt>, as each is through a
+typedef.
 The three way comparison of C++20 is worked out where it is compared, as C++ allows
 (<tt>(4 &lt;=&gt; 2) &gt; 0</tt> is 1).
 A cast is applied as C applies it, in each of its forms: <tt>(unsigned) -1</tt>,
@@ -3578,7 +3614,7 @@ standard class:
 the_DB.Put (Writing'unchecked_Access, "cherry", "red", Outcome'unchecked_Access);     -- Status Put (const WriteOptions&amp;, const Slice&amp; key, const Slice&amp; value);
 the_DB.Get (Reading'unchecked_Access, "cherry", Found, Outcome'unchecked_Access);     -- 'Found' is an unbounded string, for 'std::string* value'.
 
-while Cursor.Valid /= 0
+while Cursor.Valid                                                  -- bool Valid () const;
 loop
    put_Line (Cursor.key &amp; " = " &amp; Cursor.value);                -- Slice key () const;
    Cursor.Next;
@@ -4606,9 +4642,12 @@ is another type of Ada; a call with a literal then says which it means
 (<tt>width_of (interfaces.C.long'(0))</tt>).
 Of two functions which Ada cannot tell apart (which differ only in a <tt>const</tt>, say),
 SWIG warns as it does for other languages, and the later one is left out.
-Two which C++ tells apart by a <tt>bool</tt> and an <tt>unsigned char</tt> are one profile
-in Ada, where a <tt>bool</tt> is a subtype of the unsigned character of C: the later is
-left out with warning 861, whether they are functions of a class or of none.
+Two which C++ tells apart by a <tt>wchar_t</tt> and a <tt>char16_t</tt> are one profile
+to the tool, which has both as one character type: the later is left out with warning
+861, whether they are functions of a class or of none.
+(Until 2026-12-28 a <tt>bool</tt> and an <tt>unsigned char</tt> were one type too; a
+<tt>bool</tt> is a Boolean since, and <tt>f (bool)</tt> and <tt>f (unsigned char)</tt> are
+both bound.)
 Default arguments give one function for each number of arguments.
 One whose call C++ would find ambiguous is left out, as the wrapper could not make it: with
 <tt>f (const A *a = 0)</tt> beside <tt>f (const B *b = 0)</tt> each is bound with its
