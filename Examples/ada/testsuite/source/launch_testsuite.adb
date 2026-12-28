@@ -1475,6 +1475,44 @@ is
 
 
 
+   procedure check_where_the_Library_is_found
+   --
+   --  The tool reads its library from the folder which the variable SWIG_LIB names, or else from where it stands
+   --  beside the tool itself: '../share/swig/<version>' from the folder of the executable, where an installation
+   --  puts it, or '../Lib', where the repository and the crate have it; and only then from the folder which is
+   --  compiled in, that of an installation under '/usr/local'. (Until 2026-12-28 it was the variable or the folder
+   --  which is compiled in, so a tool which Alire installed under its own prefix found no library, or that of
+   --  another installation.) This copies the tool under a prefix of its own with the library beside it, and alone
+   --  under another, and holds where each says that it seeks the library ('-swiglib'), with the tool of the tree
+   --  and with the variable set; and that a run of the first reads every file of the library from its own prefix,
+   --  by the dependencies which it lists.
+   --
+   is
+      Root : constant String := "../../../../..";     -- The repository, from the folder of the step.
+   begin
+      run_Step ("where the library is found",
+                  "mkdir -p unit-build/relocated && cd unit-build/relocated"
+                & " && rm -rf prefix alone *.ads *_wrap.* *.log example.i"
+                & " && mkdir -p prefix/bin prefix/share/swig alone/bin"
+                & " && Tool=" & Root & "/ada-build/swig4ada"
+                & " && Version=$($Tool -version | sed -n 's/^SWIG Version //p')"
+                & " && test -n ""$Version"""
+                & " && cp $Tool prefix/bin/ && cp $Tool alone/bin/ && cp -r " & Root & "/Lib prefix/share/swig/$Version"
+                & " && Here=$(pwd -P) && Tree=$(cd " & Root & " && pwd -P)"
+                & " && sought () { test ""$2"" = ""$3"" || { echo ""$1 seeks the library in '$2', and not in '$3'.""; false; }; }"
+                & " && sought 'A tool under a prefix of its own' ""$(env -u SWIG_LIB prefix/bin/swig4ada -swiglib)"" ""$Here/prefix/share/swig/$Version"""
+                & " && sought 'The tool of the tree'             ""$(env -u SWIG_LIB $Tool -swiglib)""                ""$Tree/Lib"""
+                & " && sought 'A tool with no library beside it' ""$(env -u SWIG_LIB alone/bin/swig4ada -swiglib)""  ""/usr/local/share/swig/$Version"""
+                & " && sought 'A tool which the variable tells'  ""$(SWIG_LIB=/named/by/the/variable prefix/bin/swig4ada -swiglib)"" /named/by/the/variable"
+                & " && printf '%%module relocated\n%%include <std_string.i>\n' > example.i"
+                & " && env -u SWIG_LIB prefix/bin/swig4ada -ada -c++ -M -outdir . -o ./example_wrap.cxx example.i > generate.log 2>&1"
+                & " && grep -q ""$Here/prefix/share/swig/$Version/ada/std_string.i"" example_wrap.d"
+                & " && if grep -q -e ""$Tree/Lib/"" -e /usr/local/share example_wrap.d;"
+                &    " then echo 'A tool under a prefix of its own reads a file of the library from elsewhere:'; cat example_wrap.d; false; fi");
+   end check_where_the_Library_is_found;
+
+
+
    procedure check_the_Terminators
    --
    --  The default terminator of the pointers of a record is the zero of the record: an aggregate which names each of
@@ -3331,6 +3369,7 @@ begin
       check_the_layout_Assertions;
       check_the_handle_Assertions;
       check_the_library_Assertions;
+      check_where_the_Library_is_found;
       check_the_Terminators;
       check_that_Arguments_can_differ;
       check_that_a_held_pure_Function_is_asked_for;
