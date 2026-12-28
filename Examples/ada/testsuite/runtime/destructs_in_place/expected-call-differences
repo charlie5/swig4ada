@@ -1,0 +1,10 @@
+# The classes of this case which './check_calls' finds to be bound otherwise than the compiler has them: their base is
+# one which the interface does not show, with a virtual destructor, which has C++ construct the class, where nothing
+# else of it says so (2026-12-28).
+#
+# Each is a class which C++ alone makes, which Ada has a pointer to, and is passed by none, so it is bound right. Of
+# 'Unmarked' the tool cannot know. 'Marked' and 'Marked_final' say it themselves, by 'override' and 'final': the tool
+# has 'destruct' of each ask the compiler by that word, and takes the class for a plain record still.
+example.marked
+example.marked_final
+example.unmarked

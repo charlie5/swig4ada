@@ -9,6 +9,12 @@ with
      destructs_in_place.Ring,
      destructs_in_place.Above_virtual,
      destructs_in_place.Above_plain,
+     destructs_in_place.Marked,
+     destructs_in_place.Marked_plain,
+     destructs_in_place.Marked_final,
+     destructs_in_place.Marked_destructor,
+     destructs_in_place.Below_marked,
+     destructs_in_place.Unmarked,
 
      interfaces.C,
 
@@ -24,6 +30,11 @@ procedure Tester
 --  which Ada declared it gave a place on the stack to 'operator delete'.) Beside them, classes whose destructor is
 --  virtual, of which 'destruct' frees, as it did, and classes with a base class which the interface file does not
 --  show, of which the tool does not see whether the destructor is virtual: the compiler says, in the wrapper.
+--
+--  So it does of a class under such a base which declares no function 'virtual' and says 'override' or 'final' of
+--  one, or of its destructor: C++ takes either word of a virtual function alone, so the class says of itself what
+--  the tool does not see. (Until 2026-12-28 'destruct' of such a class freed nothing, though its destructor be
+--  virtual.) One which overrides with no word is as it was.
 --
 --  The case replaces the global 'operator delete', which counts what it is given.
 --
@@ -221,6 +232,78 @@ begin
 
       check (Destructed = Before + 3 and Freed = At_first + 2,      "which 'delete' frees");
    end With_a_Base_which_is_not_shown;
+
+
+
+
+   Marked_by_a_Word :
+   declare
+      Before         : constant int                       := Destructed;
+      At_first       : constant int                       := Freed;
+
+      the_Marked     : constant Marked           .Pointer := make_marked;
+      the_Second     : constant Marked           .Pointer := make_marked;
+      the_Third      : constant Marked           .Pointer := make_marked;
+      the_Plain      : constant Marked_plain     .Pointer := make_marked_plain;
+      the_Final      : constant Marked_final     .Pointer := make_marked_final;
+      the_Destructor : constant Marked_destructor.Pointer := make_marked_destructor;
+      the_Below      : constant Below_marked     .Pointer := make_below_marked;
+      the_Base       : constant Marked           .Pointer := make_below_as_marked;     -- An object of 'Below_marked'.
+      the_Unmarked   : constant Unmarked         .Pointer := make_unmarked;
+      the_Other      : constant Unmarked         .Pointer := make_unmarked;
+   begin
+      check (         Marked      .rank  (the_Marked  .all) = 4
+             and then Marked_plain.rank  (the_Plain   .all) = 5
+             and then Marked_final.rank  (the_Final   .all) = 6
+             and then Below_marked.twice (the_Below   .all) = 8
+             and then Unmarked    .rank  (the_Unmarked.all) = 8,    "objects of classes which override a function of a base class that the interface file does not show are read");
+
+      Marked.destruct (the_Marked.all);
+
+      check (Destructed = Before + 1 and Freed = At_first + 1,      "'destruct' of a class which says 'override' of a function of that base frees the object, where its destructor is virtual by the base");
+
+      Marked_plain.destruct (the_Plain.all);
+
+      check (Destructed = Before + 2 and Freed = At_first + 1,      "and frees nothing where the destructor is not virtual: the compiler says which");
+
+      give_back (the_Plain);
+
+      Marked_final.destruct (the_Final.all);
+
+      check (Destructed = Before + 3 and Freed = At_first + 2,      "so with a class which says 'final' of the function");
+
+      Marked_destructor.destruct (the_Destructor.all);
+
+      check (Destructed = Before + 4 and Freed = At_first + 3,      "with one which says 'override' of its destructor alone");
+
+      Below_marked.destruct (the_Below.all);
+
+      check (Destructed = Before + 6 and Freed = At_first + 4,      "and with one which says nothing itself, below a class which does");
+
+      Marked.destruct (the_Base.all);
+
+      check (Destructed = Before + 8 and Freed = At_first + 5,      "'destruct' of an object of a class below, by its base, runs the destructor of the class which the object is of, and frees it once");
+
+      Marked.destruct_0 (the_Second.all);
+
+      check (Destructed = Before + 9 and Freed = At_first + 5,      "'destruct_0' of such a class destructs the object where it is, as it did");
+
+      give_back (the_Second);
+
+      Marked.delete (the_Third);
+
+      check (Destructed = Before + 10 and Freed = At_first + 6,     "and 'delete' frees one, as it did");
+
+      Unmarked.destruct (the_Unmarked.all);
+
+      check (Destructed = Before + 11 and Freed = At_first + 6,     "'destruct' of a class which overrides with no word frees nothing, as it never did: the tool cannot see that it overrides");
+
+      give_back (the_Unmarked);
+
+      Unmarked.delete (the_Other);
+
+      check (Destructed = Before + 12 and Freed = At_first + 7,     "which 'delete' frees");
+   end Marked_by_a_Word;
 
    finish;
 end Tester;

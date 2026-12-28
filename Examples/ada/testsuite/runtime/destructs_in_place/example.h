@@ -3,7 +3,8 @@
    class derived from such a class. 'destruct' of each destructs an object where it is and frees nothing, as
    'destruct_0' does, so it is right of an object which Ada declared; 'delete' frees one which C++ made. Beside them,
    classes whose destructor is virtual, of which 'destruct' frees, and classes with a base class which the interface
-   file does not show, of which the compiler says whether the destructor is virtual. */
+   file does not show, of which the compiler says whether the destructor is virtual: those which declare a function
+   'virtual', and those which only say 'override' or 'final' of one of that base. */
 
 #include <cstddef>
 #include <cstdlib>
@@ -148,6 +149,72 @@ public:
 };
 
 
+/* Classes which say of themselves that they have a virtual function by such a base: a function of each, or its
+   destructor, is marked 'override' or 'final', which C++ takes of a virtual function alone, and none is declared
+   'virtual'. The tool sees no virtual function in one, and until 2026-12-28 'destruct' of each freed nothing, though
+   its destructor be virtual. The compiler says whether it is, as of the classes above. */
+
+#ifndef SWIG
+struct Hidden_ranked
+{
+  int below = 10;
+
+  virtual ~Hidden_ranked ()   { count_of (destructors) += 1; }
+
+  virtual int rank () const   { return 0; }
+};
+
+struct Hidden_plainly_ranked
+{
+  int below = 11;
+
+  virtual int rank () const   { return 0; }
+};
+#endif
+
+class Marked : public Hidden_ranked                 // Its destructor is virtual, by its base.
+{
+public:
+  int rank () const override   { return 4; }
+};
+
+class Marked_plain : public Hidden_plainly_ranked   // Its destructor is not.
+{
+public:
+  int rank () const override   { return 5; }
+
+  ~Marked_plain ()   { count_of (destructors) += 1; }
+};
+
+class Marked_final : public Hidden_ranked           // 'final' says as much as 'override'.
+{
+public:
+  int rank () const final   { return 6; }
+};
+
+class Marked_destructor : public Hidden_ranked      // The destructor itself is marked, and nothing else.
+{
+public:
+  int kept = 7;
+
+  ~Marked_destructor () override   {}
+};
+
+class Below_marked : public Marked                  // It says nothing itself: the class which it is derived from does.
+{
+public:
+  Counted mark;
+
+  int twice () const   { return 2 * rank (); }
+};
+
+class Unmarked : public Hidden_ranked               // It overrides with no word, which the tool cannot see: 'destruct'
+{                                                   // of it frees nothing, as it never did.
+public:
+  int rank () const   { return 8; }
+};
+
+
 /* What C++ makes with 'new'. */
 
 inline Shape*       make_shape  ()   { return new Shape; }
@@ -161,6 +228,15 @@ inline Ring*        make_ring   ()   { return new Ring; }
 inline Above_virtual* make_above_virtual ()   { return new Above_virtual; }
 inline Above_plain*   make_above_plain   ()   { return new Above_plain; }
 
+inline Marked*            make_marked            ()   { return new Marked; }
+inline Marked_plain*      make_marked_plain      ()   { return new Marked_plain; }
+inline Marked_final*      make_marked_final      ()   { return new Marked_final; }
+inline Marked_destructor* make_marked_destructor ()   { return new Marked_destructor; }
+inline Below_marked*      make_below_marked      ()   { return new Below_marked; }
+inline Unmarked*          make_unmarked          ()   { return new Unmarked; }
+
+inline Marked*            make_below_as_marked   ()   { return new Below_marked; }     // An object of the class below, by a pointer to its base.
+
 
 /* The storage of an object which is destructed already is given back, with no destructor and nothing counted. */
 
@@ -169,3 +245,6 @@ inline void give_back (Solid*       p)   { std::free (p); }
 inline void give_back (Lodged*      p)   { std::free (p); }
 inline void give_back (Boxed<int>*  p)   { std::free (p); }
 inline void give_back (Above_plain* p)   { std::free (p); }
+inline void give_back (Marked*       p)   { std::free (p); }
+inline void give_back (Marked_plain* p)   { std::free (p); }
+inline void give_back (Unmarked*     p)   { std::free (p); }
