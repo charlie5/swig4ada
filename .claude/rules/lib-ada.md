@@ -9,7 +9,7 @@ paths:
 
 # Library files (`Lib/ada`) and the support packages
 
-- `SWIG_LIB` is compiled in as `/usr/local/share/swig/4.5.1`: a change under `Lib/ada` has no effect until re-installed, unless `SWIG_LIB` points at the repository's `Lib`.
+- The tool reads the library which stands beside its own executable (2026-12-28; `.claude/rules/swig-core-2.md`, its last entry): `ada-build/swig4ada` reads the repository's `Lib`, so a change under `Lib/ada` reaches it at once, and the installed tool reads the installed library, which has the change once it is re-installed. `SWIG_LIB` names another folder for either. (Until then the folder was the one which is compiled in, `/usr/local/share/swig/4.5.1`, for both, unless the variable named another.)
 - A `std_*.i` declares the data members of GNU libstdc++ ahead of the member functions, so that the Ada record has the layout of the C++ object, and declares members with the types themselves, not the typedefs of the class. How each library file is bound: `Doc/Ada/design/wrapper-and-library.md`.
 - The reserved words of Ada are in two lists, which are kept together: `Lib/ada/adakw.swg`, by which the core warns of a name (warning 314), and `is_reserved_Word` of `ada_Utility`, by which the module gives it the prefix `the_`. Each has the words of every version of the language which a binding may be compiled as, `some` of Ada 2012 and `parallel` of Ada 2022 among them (neither had those until 2026-12-11, and a declaration named `some` gave a spec which did not compile).
 - A typemap says what the module must know by an attribute (`byvalue="1"`, `moves="1"`, `out="..."` of a `ctype`), never by text which the module would have to look into.

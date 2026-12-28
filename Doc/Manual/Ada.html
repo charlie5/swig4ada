@@ -194,6 +194,28 @@ $ gnatpp -rnb *.ads
 </pre></div>
 
 <p>
+The tool reads the library of SWIG (<tt>swig.swg</tt>, and the folder <tt>ada</tt> with the
+typemaps of the module) from where it stands beside the tool itself, so the two are of one
+version wherever the tool is installed, and nothing need be set.
+It looks first in the folder which the environment variable <tt>SWIG_LIB</tt> names, if it
+is set; then in <tt>../share/swig/4.5.1</tt> from the folder of its executable, which is
+where an installation puts the library, under <tt>/usr/local</tt> or under another prefix;
+then in <tt>../Lib</tt>, which is where the library is in a copy of the sources; and last in
+<tt>/usr/local/share/swig/4.5.1</tt>.
+The option <tt>-swiglib</tt> says which folder it reads:
+</p>
+
+<div class="shell"><pre>
+$ swig4ada -swiglib
+/usr/local/share/swig/4.5.1
+</pre></div>
+
+<p>
+A standard SWIG reads the variable <tt>SWIG_LIB</tt> too, so where one is installed beside
+the tool the variable is best set for a command, and not for the shell.
+</p>
+
+<p>
 A header may be written for GCC: the keywords of GNU C and of C11 which SWIG does not
 know are read by the Ada module's build of it.
 <tt>__inline__</tt>, <tt>__restrict</tt>, <tt>__extension__</tt> and <tt>_Noreturn</tt> are

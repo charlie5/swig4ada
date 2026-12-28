@@ -53,10 +53,10 @@ crates of Alire yet, and are found as above.
 - $ alr install                               ~ Installs the tool to '~/.alire/bin' and the library of SWIG
                                                 to '~/.alire/share/swig/4.5.1' ('--prefix=<folder>' for another place).
 
-The tool finds its library in '/usr/local/share/swig/4.5.1', or in the folder which the variable SWIG_LIB names: under
-another prefix than '/usr/local', give it that folder ('SWIG_LIB=~/.alire/share/swig/4.5.1 swig4ada ...'). A standard
-SWIG reads the same variable, so set it for the command and not for the shell where one is installed too. Nothing else
-is shared with a standard SWIG: the tool is 'swig4ada', never 'swig', and the two libraries are one folder only where
+The tool finds its library beside its own executable: '../share/swig/4.5.1' from it where it is installed, under any
+prefix, and '../Lib' where it is run in this repository ('swig4ada -swiglib' says which folder it reads). The folder
+which the variable SWIG_LIB names comes ahead of both. A standard SWIG reads the same variable, so set it for the
+command and not for the shell where one is installed too. Nothing else is shared with a standard SWIG: the tool is 'swig4ada', never 'swig', and the two libraries are one folder only where
 both are of version 4.5.1 and are installed under one prefix. The support packages are a crate of their own,
 'swig4ada_support' (see 'Usage', below).
 
@@ -259,5 +259,5 @@ case generates, that its specs compile and that its wrapper compiles. It then bu
 under 'runtime', each of which binds a small C or C++ library and tests the binding from Ada. These are
 built with the address sanitizer of GCC.
 
-The launcher uses the installed library files, so install before running it, or set the 'SWIG_LIB'
-environment variable to the 'Lib' folder of this repository.
+The launcher runs the tool of this repository, which reads the 'Lib' folder of this repository (or the folder
+which the 'SWIG_LIB' environment variable names).

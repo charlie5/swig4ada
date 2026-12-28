@@ -25,11 +25,11 @@ no crate of Alire has yet:
    - the project 'gmp' of cBound (https://github.com/charlie5/cBound, the folder 'tier-1/gmp/library') on
      GPR_PROJECT_PATH. It names the project of the support packages, which is why the tool depends on their crate.
 
-The tool is 'swig4ada' and never 'swig', and it reads the library of SWIG as a SWIG of version 4.5.1 does
-which is installed under '/usr/local': from the folder which the variable SWIG_LIB names, or else from
-'/usr/local/share/swig/4.5.1'. 'alr install' installs the tool as '<prefix>/bin/swig4ada' and the library,
-the folder 'Lib' of the crate, as '<prefix>/share/swig/4.5.1'. The crate sets no SWIG_LIB, as a SWIG which is
-not this one reads that variable too.
+The tool is 'swig4ada' and never 'swig'. 'alr install' installs it as '<prefix>/bin/swig4ada' and the library
+of SWIG, the folder 'Lib' of the crate, as '<prefix>/share/swig/4.5.1'. The tool reads the library from where
+it stands beside its own executable, installed ('../share/swig/4.5.1') or in the crate ('../Lib'), so it finds
+it under any prefix; the folder which the variable SWIG_LIB names comes ahead of both. The crate sets no
+SWIG_LIB, as a SWIG which is not this one reads that variable too.
 """
 
 project-files = ["ada-build/swig_applet.gpr"]
