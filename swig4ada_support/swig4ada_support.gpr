@@ -1,0 +1,152 @@
+-- The support packages which a binding that the 'swig4ada' tool generates needs: 'swig', 'swig.Pointers',
+-- 'swig.Guards', 'swig.Exceptions', 'swig.std_Strings', 'swig.wide_Strings', 'swig.string_Views' and, where it
+-- is asked for, 'swig.cpp_Exceptions'.
+--
+-- The project of a binding names this one in its context ('with "swig4ada_support.gpr";'), or depends on the
+-- Alire crate 'swig4ada_support'. 'swig.Exceptions' and 'swig.std_Strings' import functions which a wrapper
+-- file defines, so a program which uses either is linked with such a wrapper. This is therefore no library
+-- project: a program which has no such wrapper is not linked with a relocatable library of the packages, and
+-- here only the packages which a program of Ada names are compiled for it and linked.
+--
+project swig4ada_Support
+is
+   -- Scenario Variables
+   --
+   -- Each is named after the project, as a program which uses a binding has externals of its own.
+   --
+
+   type build_Mode_type is ("debug", "fast", "profile", "small");
+
+   build_Mode : build_Mode_type := external ("Swig4ada_Support_Build_Mode", "debug");
+
+
+   type Choice is ("no", "yes");
+
+   cpp_Exceptions : Choice := external ("Swig4ada_Support_Cpp_Exceptions", "no");
+   --
+   -- Whether 'swig.cpp_Exceptions' is among the packages, which a binding that is generated with
+   -- '-cpp-exceptions' needs. It needs GNAT 15 or later: an earlier one has not the units of the
+   -- run-time which its body uses ('file "g-cpp.ads" not found'). The other packages need GNAT 12.
+
+
+   -- Each build mode keeps its own objects, so switching modes forces no recompiles.
+   --
+   object_Dir := "build/" & build_Mode;
+
+
+   -- Declare various options.
+   --
+
+   linker_Options   := ();
+
+   style_Options    := ("-gnaty3",     -- Check 3-space indentation.
+                        "-gnatyA",     -- Check that array attributes index one-dimensional arrays without an index.
+                        "-gnatyb",     -- Check no blanks at end of lines.
+                        "-gnatye",     -- Check that labels on end statements (ending subprograms), and on exit statements (exiting named loops), are present.
+                        "-gnatyf",     -- Check no ff/vtabs.
+                        "-gnatyh",     -- Check no htabs.
+                        "-gnatyi",     -- Check if-then layout.
+                        "-gnatyk",     -- Check keyword casings.
+                        "-gnatyl",     -- Check that layout follows the reference manual style.
+                        "-gnatyO",     -- Check that overriding subprograms are explicitly marked as such.
+                        "-gnatyx");    -- Check no extra parens.
+
+   compiler_Options :=   ("-gnat2022",
+                          "-gnatwa",
+                          "-fno-strict-aliasing")     -- The pointers of 'swig.Pointers' are converted by address, and the bodies lay arrays of Ada over
+                       & style_Options;               -- the characters of C++: objects of other types are aliased, which the optimiser must not rule out.
+
+   fast_Options     := ("-O3",
+                        "-gnatn",
+                        "-funroll-loops",
+                        "-ftracer");
+
+   small_Options    := ("-Os",
+                        "-ffunction-sections",     -- Give each subprogram and object its own section, so the
+                        "-fdata-sections");        -- linker can discard those which are unreferenced.
+
+
+   -- Modify options to cater for the build mode.
+   --
+
+   case build_Mode
+   is
+      when "debug" =>
+         compiler_Options := compiler_Options & "-gnata"
+                                              & "-gnatVa"
+                                              & "-fstack-check"
+                                              & "-gnateE"                -- Extra debug info in 'constraint_Error' messages.
+                                              & "-g"
+                                              & "-O0";
+
+      when "fast" =>
+         compiler_Options := compiler_Options & fast_Options;
+
+      when "profile" =>
+         compiler_Options := compiler_Options & fast_Options       -- As "fast", but keep debug info and frame
+                                              & "-g"               -- pointers so the profiler can see call chains.
+                                              & "-fno-omit-frame-pointer";
+
+      when "small" =>
+         compiler_Options := compiler_Options & small_Options;
+         linker_Options   := linker_Options   & "-Wl,--gc-sections";
+   end case;
+
+
+   -- 'swig.cpp_Exceptions' is left out unless it is asked for. A program which handles an exception of C++ in
+   -- Ada has one unwinder, the shared one of GCC, which the C++ library uses too.
+   --
+
+   excluded_Sources := ();
+
+   case cpp_Exceptions
+   is
+      when "no" =>
+         excluded_Sources := ("swig-cpp_exceptions.ads",
+                              "swig-cpp_exceptions.adb");
+      when "yes" =>
+         linker_Options   := linker_Options & "-shared-libgcc";
+   end case;
+
+
+   -- Define the project.
+   --
+
+   for Create_Missing_Dirs   use "True";
+
+   for Languages             use ("Ada");
+   for Source_Dirs           use ("source");
+   for Excluded_Source_Files use excluded_Sources;
+   for Object_Dir            use object_Dir;
+
+
+   -- Define the packages.
+   --
+
+   package Builder
+   is
+      for Default_Switches ("ada") use ("-j0");
+   end Builder;
+
+
+   package Compiler
+   is
+      for Default_Switches ("ada") use compiler_Options;
+
+      case build_Mode
+      is
+         when "debug" =>
+            for Local_Configuration_Pragmas use Project'Project_Dir & "debug.pra";   -- Initialize_Scalars. Local, since gprbuild honours the Builder's global
+         when others =>                                                              -- pragmas only in the main project; and an attribute rather than a '-gnatec'
+            null;                                                                    -- switch, which gprbuild cannot track and so recompiles every unit, every build.
+      end case;
+   end Compiler;
+
+
+   package Linker
+   is
+      for Linker_Options use linker_Options;   -- Reaches the link of every importing main.
+   end Linker;
+
+
+end swig4ada_Support;
