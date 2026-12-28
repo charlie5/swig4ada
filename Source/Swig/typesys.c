@@ -1739,7 +1739,7 @@ int SwigType_type(const SwigType *t) {
  * ----------------------------------------------------------------------------- */
 
 SwigType *SwigType_alttype(const SwigType *t, int local_tmap) {
-  Node *n;
+  Node *n = 0;     /* swig4ada: it is asked below. */
   SwigType *w = 0;
   int use_wrapper = 0;
   SwigType *td = 0;
@@ -1796,7 +1796,17 @@ SwigType *SwigType_alttype(const SwigType *t, int local_tmap) {
     Delete(td);
     td = SwigType_strip_qualifiers(shown);
     Delete(shown);
-    w = NewStringf("SwigValueWrapper<(%s)>", td);
+    /* swig4ada: a class whose own 'operator new' or 'operator delete' the wrapper may not use (it is deleted, not public, or
+       declared in forms of its own alone) is held by the holder of the Ada library, which makes its object in its place. The Ada
+       module flags such a class ahead of its walk, and its library has the fragment, which is asked for where the holder is named. */
+    if (n && GetFlag(n, "ada:held_in_place")) {
+      String *holder = NewString("SwigAdaValueWrapper");
+      Swig_fragment_emit(holder);
+      Delete(holder);
+      w = NewStringf("SwigAdaValueWrapper<(%s)>", td);
+    } else {
+      w = NewStringf("SwigValueWrapper<(%s)>", td);
+    }
   }
   Delete(td);
   return w;

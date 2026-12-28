@@ -1339,6 +1339,45 @@ is
 
 
 
+   procedure note_what_is_held_in_its_Place
+   --
+   --  Flags each class whose own 'operator new' or 'operator delete' the wrapper may not use
+   --  ('may_not_use_its_own_Operators' of the module body), for the core, which then holds an argument or a result of
+   --  the class by value in the holder of the library that makes its object in its place, where it would hold it in
+   --  its value wrapper. It is done ahead of the walk, as a function may take or return a class which is defined
+   --  after it.
+   --
+   is
+      procedure walk (Parent : in Node_Pointer)
+      is
+         the_Child : Node_Pointer := first_Child (Parent);
+      begin
+         while the_Child /= null
+         loop
+            if         Attribute (the_Child, "nodeType") = "class"
+              and then may_not_use_its_own_Operators (the_Child)
+            then
+               set_Attribute (the_Child, the_held_in_place_Mark, "1");
+            end if;
+
+            if Attribute (the_Child, "nodeType") /= "template"
+            then
+               walk (the_Child);
+            end if;
+
+            the_Child := next_Sibling (the_Child);
+         end loop;
+      end walk;
+
+   begin
+      if Self.in_cpp_Mode
+      then
+         walk (the_Node);
+      end if;
+   end note_what_is_held_in_its_Place;
+
+
+
    procedure keep_the_shape_of_ignored_Bases
    --
    --  A class which the interface file ignores ('%ignore Base;') is not handed on by the core. Where a class which is
@@ -1656,6 +1695,7 @@ begin
    note_the_wide_Enumerations;
    note_the_deleted_Destructors;
    note_the_deleted_default_Constructors;
+   note_what_is_held_in_its_Place;
    note_what_overrides_in_an_ignored_Base;
    keep_the_shape_of_ignored_Bases;
    keep_the_shape_of_hidden_nested_Classes;

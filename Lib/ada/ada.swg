@@ -1687,6 +1687,69 @@ static void swig_ada_delete_asked (T *object)
 %}
 
 /* -----------------------------------------------------------------------------
+ * How an argument or a result is held by value, of a class whose own 'operator new' or 'operator delete' the wrapper
+ * may not use (a fragment, as above). The core holds one in its 'SwigValueWrapper' (see 'swig.swg'), which makes the
+ * object by 'new' and frees it by 'delete': C++ refuses those of a class whose operator is deleted, or declared in
+ * forms of its own alone, as that of a class which is made only in a pool is, and one which is declared and never
+ * defined, as that of a class which is made only on the stack is, does not link. This holder does what the core's
+ * does, and makes its object in its own storage, where it destructs it: no operator of the class is named, and
+ * nothing is allocated. The storage is aligned as the class is, at any standard. The core names the holder in the
+ * place of its own for a class which the Ada module has flagged ('SwigType_alttype' of 'Source/Swig/typesys.c'), and
+ * asks for this fragment there.
+ *
+ * It is assigned a second time by way of an object of its own, as what it is given may be what it holds. Before C++11
+ * storage cannot be aligned as a type is, so the object is made and freed by the global operators, which no class
+ * closes.
+ * ----------------------------------------------------------------------------- */
+
+%fragment ("SwigAdaValueWrapper", "header") %{
+#ifdef __cplusplus
+#include <new>
+/* 'SwigValueWrapper' for a class whose own 'new' or 'delete' may not be used: the object is made in its place. */
+#if __cplusplus >= 201103L
+template<typename T> class SwigAdaValueWrapper {
+  alignas (T) unsigned char storage [sizeof (T)];
+  T *ptr;
+  void drop () { T *old = ptr; ptr = 0; if (old) old->~T (); }
+  SwigAdaValueWrapper& operator=(const SwigAdaValueWrapper<T>& rhs);
+  SwigAdaValueWrapper(const SwigAdaValueWrapper<T>& rhs);
+public:
+  SwigAdaValueWrapper() : ptr (0) { }
+  ~SwigAdaValueWrapper() { drop (); }
+  SwigAdaValueWrapper& operator=(const T& t) {
+    if (ptr) { T kept (t); drop (); ptr = ::new ((void *) storage) T (std::move (kept)); }
+    else     { ptr = ::new ((void *) storage) T (t); }
+    return *this;
+  }
+  SwigAdaValueWrapper& operator=(T&& t) {
+    if (ptr) { T kept (std::move (t)); drop (); ptr = ::new ((void *) storage) T (std::move (kept)); }
+    else     { ptr = ::new ((void *) storage) T (std::move (t)); }
+    return *this;
+  }
+  operator T&&() const { return std::move (*ptr); }
+  T *operator&() const { return ptr; }
+};
+#else
+template<typename T> class SwigAdaValueWrapper {
+  struct SwigSmartPointer {
+    T *ptr;
+    SwigSmartPointer(T *p) : ptr(p) { }
+    ~SwigSmartPointer() { ::delete ptr; }
+    SwigSmartPointer& operator=(SwigSmartPointer& rhs) { T* oldptr = ptr; ptr = 0; ::delete oldptr; ptr = rhs.ptr; rhs.ptr = 0; return *this; }
+  } pointer;
+  SwigAdaValueWrapper& operator=(const SwigAdaValueWrapper<T>& rhs);
+  SwigAdaValueWrapper(const SwigAdaValueWrapper<T>& rhs);
+public:
+  SwigAdaValueWrapper() : pointer(0) { }
+  SwigAdaValueWrapper& operator=(const T& t) { SwigSmartPointer tmp(::new T(t)); pointer = tmp; return *this; }
+  operator T&() const { return *pointer.ptr; }
+  T *operator&() const { return pointer.ptr; }
+};
+#endif
+#endif
+%}
+
+/* -----------------------------------------------------------------------------
  * How Ada throws an object of a class, where the exceptions of C++ reach Ada ('-cpp-exceptions', which alone has this
  * fragment; the Ada module asks for it where it writes a use of the function).
  * ----------------------------------------------------------------------------- */

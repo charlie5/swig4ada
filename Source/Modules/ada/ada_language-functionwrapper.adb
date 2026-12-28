@@ -297,9 +297,26 @@ begin
             if         returns_a_Class
               and then Self.in_cpp_Mode
             then   -- The class may have no default constructor or no assignment, so the result is held as the swig runtime holds such a value.
-               Wrapper_add_local_2 (the_function_Wrapper,  String_or_char_Pointer (-"jresult"),
-                                                           new_String ("SwigValueWrapper< " & to_String (c_return_Type) & " >"),
-                                                           new_String ("jresult"));
+               declare
+                  --  A class whose own 'operator new' or 'operator delete' the wrapper may not use is held by the
+                  --  holder of the library, which makes its object in its place, as the core holds one
+                  --  ('SwigType_alttype'). The fragment is asked for here, so that a wrapper which has no use of it is
+                  --  as it was. (Until 2026-12-28 the core's value wrapper held it, which did not compile for a class
+                  --  of which C++ refuses a 'new' or a 'delete'.)
+                  --
+                  in_its_Place : constant Boolean := is_held_in_its_Place (SwigType_Pointer (swig_Type));
+               begin
+                  if in_its_Place
+                  then
+                     Swig_fragment_emit (to_Doh ("SwigAdaValueWrapper"));
+                  end if;
+
+                  Wrapper_add_local_2 (the_function_Wrapper,  String_or_char_Pointer (-"jresult"),
+                                                              new_String (  (if in_its_Place then "SwigAdaValueWrapper< "
+                                                                                             else "SwigValueWrapper< ")
+                                                                          & to_String (c_return_Type) & " >"),
+                                                              new_String ("jresult"));
+               end;
             elsif not is_void_return
             then
                --  A class which C returns by value is held in an object which the wrapper function then gives its

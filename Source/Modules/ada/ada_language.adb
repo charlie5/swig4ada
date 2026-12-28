@@ -325,6 +325,24 @@ is
    --  Whether the compiler alone knows what 'delete' of an object of a class finds, as C++ seeks the operator in a
    --  base class which the interface does not show (see its body).
 
+   subtype an_Allocation is a_Deletion;
+
+   function Allocation_of (the_Class : in Node_Pointer;   Depth : in Positive := 1) return an_Allocation;
+   --
+   --  What 'new' of a class finds, as C++ seeks it: no 'operator new' of the class or of its bases (the global one
+   --  allocates), one which is public, one which is not, or none which it may call, so that C++ refuses the 'new'
+   --  (see its body).
+
+   --  The flag by which 'top' tells the core, on the node of a class, that the wrapper may not use the 'operator
+   --  new' or the 'operator delete' of the class ('may_not_use_its_own_Operators'), ahead of the walk: the core then
+   --  holds an argument or a result of the class by value in the holder of the library which makes its object in its
+   --  place ('SwigType_alttype' of 'Source/Swig/typesys.c', which reads the flag; 'SwigAdaValueWrapper' of 'ada.swg').
+   --
+   the_held_in_place_Mark : constant String := "ada:held_in_place";
+
+   function may_not_use_its_own_Operators (the_Class : in Node_Pointer)     return Boolean;
+   function is_held_in_its_Place          (the_Type  : in SwigType_Pointer) return Boolean;
+
    function default_Constructor_is_deleted (the_Class : in Node_Pointer;   Depth : in Positive := 1) return Boolean;
    --
    --  Whether C++ deletes the default constructor which it gives a class that declares no constructor, or that leaves
@@ -8943,14 +8961,79 @@ is
 
 
 
+   function is_sought_in_an_unshown_Base (the_Operator : in String;   of_Class : in Node_Pointer;
+                                                                      Depth    : in Positive := 1) return Boolean
+   --
+   --  Whether C++ seeks an operator of a class ('operator delete', 'operator new') in a base class which the interface
+   --  does not show. It seeks the operator in the class, and where the class declares none, in each of its bases, and
+   --  so on: a class which declares it hides whatever its bases have. So a base which is not shown is asked wherever
+   --  no class between it and the class declares the operator. A base is sought by its name, as 'Deletion_of' seeks
+   --  it, and is not shown where 'class_Node_of' finds no class for that name.
+   --
+   is
+      use type C.int;
+      use type DOH_Pointer;
+
+
+      function declares_the_Operator return Boolean
+      is
+         the_Child : Node_Pointer := first_Child (of_Class);
+      begin
+         while the_Child /= null
+         loop
+            if Attribute (the_Child, "name") = the_Operator
+            then
+               return True;
+            end if;
+
+            the_Child := next_Sibling (the_Child);
+         end loop;
+
+         return False;
+      end declares_the_Operator;
+
+   begin
+      if        Depth > 32
+        or else declares_the_Operator     -- Which hides that of its bases.
+      then
+         return False;
+      end if;
+
+      for Each of the_base_Lists
+      loop
+         declare
+            the_Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (of_Class, to_String (Each)));
+         begin
+            if the_Bases /= null
+            then
+               for i in 0 .. DohLen (the_Bases) - 1
+               loop
+                  declare
+                     the_Base : constant Node_Pointer := class_Node_of (SwigType_Pointer (DohGetitem (the_Bases, i)),
+                                                                        Symtab_Pointer (get_Attribute (of_Class, "sym:symtab")));
+                  begin
+                     if        the_Base = null
+                       or else is_sought_in_an_unshown_Base (the_Operator, the_Base, Depth + 1)
+                     then
+                        return True;
+                     end if;
+                  end;
+               end loop;
+            end if;
+         end;
+      end loop;
+
+      return False;
+   end is_sought_in_an_unshown_Base;
+
+
+
    function deletion_is_not_Known (the_Class : in Node_Pointer) return Boolean
    --
    --  Whether the compiler alone knows what 'delete' of an object of the class finds: C++ seeks the 'operator delete'
-   --  in a base class which the interface does not show. It seeks the operator in the class, and where the class
-   --  declares none, in each of its bases, and so on: a class which declares it hides whatever its bases have. So a
-   --  base which is not shown is asked wherever no class between it and the class declares the operator, and may
-   --  then declare it deleted, or in forms of its own alone, or beside that of another base, which C++ takes for
-   --  neither: in each case C++ refuses the 'delete'.
+   --  in a base class which the interface does not show ('is_sought_in_an_unshown_Base'), which may then declare it
+   --  deleted, or in forms of its own alone, or beside that of another base, which C++ takes for neither: in each case
+   --  C++ refuses the 'delete'.
    --
    --  It is asked of a class of which 'Deletion_of' finds no operator, or an open one. Where that finds the 'delete'
    --  refused or closed by a base which is shown, nothing which another base declares opens it.
@@ -8963,69 +9046,159 @@ is
    --  (Until 2026-12-28 the 'delete' was written as it is of any other class, and the wrapper did not compile where
    --  such a base keeps the class from being deleted.)
    --
+   is (         Deletion_of (the_Class) in None | Open
+       and then is_sought_in_an_unshown_Base ("operator delete", the_Class));
+
+
+
+   function Allocation_of (the_Class : in Node_Pointer;   Depth : in Positive := 1) return an_Allocation
+   --
+   --  What 'new' of an object of the class finds, as C++ seeks it: the 'operator new' of the class, or else that of a
+   --  base class, which is then no more open than the base is inherited. A base is sought by its name, as the core
+   --  leaves out one which is an instance that no '%template' names: its template then tells of it.
+   --
+   --  A class which declares the operator hides that of its bases and the global one, whatever its forms, and 'new'
+   --  calls the one which takes the size alone. A form which takes more (that which places an object, or takes a
+   --  pool) is called by the 'new' of that form alone. So where the form which is called is deleted, or the class
+   --  declares none which is called, C++ refuses the 'new': 'Refused'. Where that form is not public, 'Closed'.
+   --
+   --  (Until 2026-12-28 this was 'found_in' of 'is_made_by_New' of the constructor handler, which told a refused
+   --  'new' from one which is not public by nothing, as it had no need to.)
+   --
    is
       use type C.int;
       use type DOH_Pointer;
 
 
-      function declares_the_Operator (the_Class : in Node_Pointer) return Boolean
+      function takes_the_Size_alone (the_Operator : in Node_Pointer) return Boolean
       is
-         the_Child : Node_Pointer := first_Child (the_Class);
+         the_First : constant Node_Pointer := Node_Pointer (get_Attribute (the_Operator, "parms"));
+         the_Next  : constant Node_Pointer := (if the_First = null then null else next_Sibling (the_First));
       begin
-         while the_Child /= null
-         loop
-            if Attribute (the_Child, "name") = "operator delete"
-            then
-               return True;
-            end if;
-
-            the_Child := next_Sibling (the_Child);
-         end loop;
-
-         return False;
-      end declares_the_Operator;
+         return          the_First /= null
+                and then (        the_Next = null
+                          or else Attribute (the_Next, "value") /= "");
+      end takes_the_Size_alone;
 
 
-      function is_sought_in_an_unshown_Base (of_Class : in Node_Pointer;   Depth : in Positive) return Boolean
-      is
-      begin
-         if        Depth > 32
-           or else declares_the_Operator (of_Class)     -- Which hides that of its bases.
+      function State_of (the_Operator : in Node_Pointer) return an_Allocation
+      is (if    Attribute (the_Operator, "value")  = "delete"                 then Refused
+          elsif Attribute (the_Operator, "access") in "private" | "protected" then Closed
+          else                                                                     Open);
+
+
+      the_Child : Node_Pointer  := first_Child (the_Class);
+      is_Named  : Boolean       := False;     -- The class declares the operator, in any form.
+      Called    : an_Allocation := None;      -- The most open of its forms which 'new' calls.
+      Result    : an_Allocation := None;
+   begin
+      while the_Child /= null
+      loop
+         if Attribute (the_Child, "name") = "operator new"
          then
-            return False;
+            is_Named := True;
+
+            if takes_the_Size_alone (the_Child)
+            then
+               Called := (if Called = None then State_of (the_Child)
+                                           else an_Allocation'Min (Called, State_of (the_Child)));
+            end if;
          end if;
 
-         for Each of the_base_Lists
-         loop
-            declare
-               the_Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (of_Class, to_String (Each)));
-            begin
-               if the_Bases /= null
-               then
-                  for i in 0 .. DohLen (the_Bases) - 1
-                  loop
-                     declare
-                        the_Base : constant Node_Pointer := class_Node_of (SwigType_Pointer (DohGetitem (the_Bases, i)),
-                                                                           Symtab_Pointer (get_Attribute (of_Class, "sym:symtab")));
-                     begin
-                        if        the_Base = null
-                          or else is_sought_in_an_unshown_Base (the_Base, Depth + 1)
-                        then
-                           return True;
-                        end if;
-                     end;
-                  end loop;
-               end if;
-            end;
-         end loop;
+         the_Child := next_Sibling (the_Child);
+      end loop;
 
-         return False;
-      end is_sought_in_an_unshown_Base;
+      if is_Named     -- That of the class hides those of its bases.
+      then
+         return (if Called = None then Refused else Called);
+      end if;
 
+      if Depth > 32
+      then
+         return None;
+      end if;
+
+      for Each of the_base_Lists
+      loop
+         declare
+            the_Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, to_String (Each)));
+         begin
+            if the_Bases /= null
+            then
+               for i in 0 .. DohLen (the_Bases) - 1
+               loop
+                  declare
+                     the_Base : constant Node_Pointer := class_Node_of (SwigType_Pointer (DohGetitem (the_Bases, i)),
+                                                                        Symtab_Pointer (get_Attribute (the_Class, "sym:symtab")));
+                  begin
+                     case (if the_Base = null then None else Allocation_of (the_Base, Depth + 1))
+                     is
+                        when None    =>   null;
+                        when Closed  =>   return Closed;
+                        when Refused =>   return Refused;
+                        when Open    =>
+                           if Each /= "baselist"     -- A member of a base which is not inherited publicly is not public.
+                           then
+                              return Closed;
+                           end if;
+
+                           Result := Open;
+                     end case;
+                  end;
+               end loop;
+            end if;
+         end;
+      end loop;
+
+      return Result;
+   end Allocation_of;
+
+
+
+   function may_not_use_its_own_Operators (the_Class : in Node_Pointer) return Boolean
+   --
+   --  Whether a wrapper may not make an object of the class by 'new' and free it by 'delete', for the 'operator new'
+   --  or the 'operator delete' which the class declares or inherits: C++ refuses the one or the other ('Refused'),
+   --  the operator is not public, and may be declared and never defined, as that of a class which is made only on
+   --  the stack is ('Closed'), or C++ seeks it in a base class which the interface does not show, so that the
+   --  compiler alone knows.
+   --
+   --  The core holds an argument or a result of a class by value in its value wrapper, where it does not see that the
+   --  class is made with no argument and assigned; and that holder makes its object by 'new' and frees it by
+   --  'delete', which do not compile, or do not link, for such a class. So the class is flagged ahead of the walk
+   --  ('note_what_is_held_in_its_Place' of 'top'), and is held by the holder of the library, which makes its object
+   --  in its own storage ('SwigAdaValueWrapper'): no operator of the class is named there, so nothing need be known
+   --  of them. A class of which the tool sees that both are open, or that it has neither, is held as it was.
+   --
+   --  (Until 2026-12-28 the wrapper of a function which takes or returns such a class by value did not compile:
+   --  'known-faults-2.md' had it, of the 'delete' alone.)
+   --
+   is (        Deletion_of   (the_Class) in Closed | Refused
+       or else Allocation_of (the_Class) in Closed | Refused
+       or else is_sought_in_an_unshown_Base ("operator delete", the_Class)
+       or else is_sought_in_an_unshown_Base ("operator new",    the_Class));
+
+
+
+   function is_held_in_its_Place (the_Type : in SwigType_Pointer) return Boolean
+   --
+   --  Whether an object of a type, held by value in the wrapper, is held by the holder of the library and not by the
+   --  core's value wrapper: its class is one which is flagged. The class is sought as the core seeks it where it
+   --  chooses the holder ('SwigType_alttype'), so that what the module declares so is what the core does.
+   --
+   is
+      use type SwigType_Pointer;
+
+      Resolved : constant SwigType_Pointer := (if the_Type = null then null
+                                                                  else SwigType_typedef_resolve_all (the_Type));
+      Plain    : constant SwigType_Pointer := (if Resolved = null then null
+                                                                  else SwigType_Pointer (doh_Copy (doh_Item (SwigType_strip_qualifiers (Resolved)))));
+      Found    : constant Node_Pointer     := (if Plain = null then null
+                                                               else Swig_symbol_clookup (DOHs.const_String_or_char_ptr.Item (Plain), null));
    begin
-      return          Deletion_of (the_Class) in None | Open
-             and then is_sought_in_an_unshown_Base (the_Class, Depth => 1);
-   end deletion_is_not_Known;
+      return          Found /= null
+             and then Attribute (Found, the_held_in_place_Mark) not in "" | "0";
+   end is_held_in_its_Place;
 
 
 
