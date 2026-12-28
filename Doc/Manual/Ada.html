@@ -4519,6 +4519,9 @@ define it, or declares it pure again): no type of Ada could define that function
 Warning 861 says so of the class, and the compiler refuses a type which is derived from it in
 Ada (<tt>CPP constructor required for parent type "Item"</tt>). It says that where it
 compiles the type; a check of the spec alone (<tt>-gnatc</tt>) does not.
+Of a class which C++ alone makes, as its layout is not known, the warning is not given:
+warning 862 has said of it that no function of the binding makes an object of it, and the
+compiler refuses a type which is derived from it all the same.
 Derive the type from a class of C++ which defines the function, of the library or of a
 header of your own; a class below which defines it is constructed as any other is.
 </p>
