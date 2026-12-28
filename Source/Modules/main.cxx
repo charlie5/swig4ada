@@ -16,6 +16,12 @@
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#else
+#include <stdlib.h>  // swig4ada: for realpath ('library_beside_the_tool').
+#include <unistd.h>  // swig4ada: for readlink.
+#if defined(__APPLE__)
+#include <mach-o/dyld.h>  // swig4ada: for _NSGetExecutablePath.
+#endif
 #endif
 
 #include "swigmod.h"
@@ -227,6 +233,59 @@ extern "C" int Swig_file_is_of_library(const_String_or_char_ptr file) {
   }
   return 0;
 }
+
+/* swig4ada: the library where it stands beside the tool itself, or 0 where it does not, or where that is the folder
+   which is compiled in ('SWIG_LIB'), which is then named as it always was. The folder which is compiled in is that
+   of an installation under '/usr/local', so a tool which was installed elsewhere ('alr install', under the prefix
+   of Alire), or which a crate that depends on the tool's crate runs where Alire built it, found no library, or
+   that of another installation, unless the variable SWIG_LIB named one. Two places are looked in, from the folder
+   of the executable: '../share/swig/<version>', where an installation puts the library, and '../Lib', where the
+   repository and the crate have it beside 'ada-build' (upstream looks in 'Lib' beside the executable on Windows).
+   A folder is taken only where it holds 'swig.swg'. Where the platform does not say where the executable is, the
+   folder which is compiled in is used, as it was. */
+#if !defined(_WIN32)
+static String *library_beside_the_tool() {
+  char tool[PATH_MAX];
+#if defined(__linux__)
+  ssize_t length = readlink("/proc/self/exe", tool, sizeof(tool) - 1);
+  if (length <= 0)
+    return 0;
+  tool[length] = '\0';
+#elif defined(__APPLE__)
+  char named[PATH_MAX];
+  uint32_t size = sizeof(named);
+  if (_NSGetExecutablePath(named, &size) != 0 || !realpath(named, tool))
+    return 0;
+#else
+  return 0;
+#endif
+  char *slash = strrchr(tool, '/');
+  if (!slash)
+    return 0;
+  *slash = '\0';
+
+  static const char *const places[2] = { "/../share/swig/" PACKAGE_VERSION, "/../Lib" };
+  char compiled_in[PATH_MAX];
+  bool has_compiled_in = realpath(SWIG_LIB, compiled_in) != 0;
+
+  for (int i = 0; i < 2; i++) {
+    String *marker = NewStringf("%s%s/swig.swg", tool, places[i]);
+    FILE *found = fopen(Char(marker), "r");
+    Delete(marker);
+    if (found) {
+      fclose(found);
+      String *folder = NewStringf("%s%s", tool, places[i]);
+      char resolved[PATH_MAX];
+      bool is_resolved = realpath(Char(folder), resolved) != 0;
+      Delete(folder);
+      if (!is_resolved || (has_compiled_in && strcmp(resolved, compiled_in) == 0))
+        return 0;
+      return NewString(resolved);
+    }
+  }
+  return 0;
+}
+#endif
 
 /* -----------------------------------------------------------------------------
  * check_extension()
@@ -932,7 +991,9 @@ int SWIG_main(int argc, char *argv[], const TargetLanguageModule *tlm) {
     if (Len(SWIG_LIB_WIN_UNIX) > 0)
       SwigLibWinUnix = NewString(SWIG_LIB_WIN_UNIX);  // Unix installation path using a drive letter (for msys/mingw)
 #else
-    SwigLib = NewString(SWIG_LIB);
+    SwigLib = library_beside_the_tool();  // swig4ada: ahead of the folder which is compiled in.
+    if (!SwigLib)
+      SwigLib = NewString(SWIG_LIB);
 #endif
   } else {
     SwigLib = NewString(c);
