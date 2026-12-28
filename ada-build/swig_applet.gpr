@@ -20,6 +20,12 @@ is
    for Object_Dir use "build";
    for Exec_Dir   use ".";
 
+   -- The main program is C++, and with no root named gprbuild binds and links every unit of Ada of every project
+   -- which this one names, used or not. The module is the root: what it does not use is left out, so the project
+   -- of the 'swig' packages may hold those which cannot be linked without a wrapper ('swig.std_Strings').
+   --
+   for Roots ("swigmain.cxx") use ("ada_language");
+
 
    package Builder
    is
