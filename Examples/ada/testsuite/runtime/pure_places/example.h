@@ -285,6 +285,24 @@ class Joined : public Left, public Right
 {
 };
 
+/* A class of the shape of 'Sided' whose layout is not known, as it holds what the tool is not shown. C++ alone makes
+   an object of it, so it has no construction function whatever its functions are, and the warning of 'side' is not
+   given beside that of its layout: it would tell of nothing which is lost by what it names ('FreestandingActivity'
+   of grpc, which holds a mutex). The class below defines the function, and 'new_Item' makes an object of it. */
+class Sided_unseen : public Lead, public Side
+{
+public:
+  Span<int> held { nullptr };
+
+  int lead ()   const override   { return 88; }
+};
+
+class Whole_unseen : public Sided_unseen
+{
+public:
+  int side ()   const override   { return 89; }
+};
+
 inline int led_by   (const Lead        *lead)    { return lead ->lead  (); }
 inline int sided_by (const Side        *side)    { return side ->side  (); }
 inline int aside_by (const Side        *side)    { return side ->aside (); }

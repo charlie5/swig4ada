@@ -13,6 +13,9 @@ with
      pure_places.Sided,
      pure_places.Whole_sided,
      pure_places.Led,
+     pure_places.Lead,
+     pure_places.Sided_unseen,
+     pure_places.Whole_unseen,
 
      Places,
 
@@ -170,6 +173,24 @@ begin
       Whole_sided.destruct_0 (Whole_sided.Item (the_Whole));
       Led        .destruct_0 (Led        .Item (the_Leader));
    end of_a_second_Base;
+
+
+   --  A class of that shape whose layout is not known is one which C++ alone makes, with no construction function
+   --  for that already, so the tool says nothing of its pure function ('expected-warnings' has no such line of
+   --  'Sided_unseen'), and the compiler refuses a type of Ada below it all the same ('underivable'). The class below
+   --  it, which defines the function, is made by C++, and is called by each of its bases.
+   --
+   of_a_second_Base_which_Cpp_alone_makes :
+   declare
+      the_Whole : constant Whole_unseen.Pointer := Whole_unseen.new_Item;
+   begin
+      check (sided_by (Sided_unseen.as_Side (the_Whole)) = 89,     "C++ calls, by the table of a second base, the definition of a class which C++ alone makes");
+      check (aside_by (Sided_unseen.as_Side (the_Whole)) = 90,     "and the function of that base which is not pure");
+      check (led_by (Lead.Pointer (the_Whole)) = 88,               "and, by the first table, the function of the class above");
+      check (Whole_unseen.side (the_Whole) = 89,                   "Ada calls the definition");
+
+      Whole_unseen.delete (the_Whole);
+   end of_a_second_Base_which_Cpp_alone_makes;
 
    finish;
 end Tester;
