@@ -10,6 +10,8 @@ with
      ada_Type.composite.an_array,
 
      ada.Strings.unbounded,
+     ada.Strings.fixed,
+     ada.Calendar,
 
      Checks;
 
@@ -1209,6 +1211,77 @@ begin
       check (needs_Layout (the_Flexed) and takes_no_Room (the_Flexed, 2),             "and is given its place where the others are");
       check (holds_Elements_of_no_Size (the_Flexes, 2) and is_Unsized (the_Flexes),   "and one with an array of them is none which Ada lays out as its class is");
    end structures_of_no_size;
+
+   long_chains_of_classes :     -- struct E0 {};  struct E1 : E0 {};  ...  struct E14 : E13 {};
+   declare                      -- struct D0 { int i; char c; };  struct D1 : D0 { char c1; };  ...  struct D28 : D27 { char c28; };
+      --
+      --  The engine asks for the layout of a base more than once while it works out that of the class, and until
+      --  2026-12-28 worked it out afresh each time: four times as long for each empty class more, and twice as long for
+      --  any other, so that these two chains took minutes, where they now take no time which is counted.
+      --
+      use ada.Calendar,
+          ada.Strings,
+          ada.Strings.fixed;
+
+      Begun       : constant Time := Clock;
+
+      empty_Depth : constant := 14;
+      full_Depth  : constant := 28;
+
+      the_Empties : array (0 .. empty_Depth) of Records.view;
+      the_Fulls   : array (0 .. full_Depth)  of Records.view;
+      the_Places  : component_Places (1 .. 2);
+
+
+      function Named (Prefix : in String;   Number : in Natural) return String
+      is (Prefix & trim (Number'Image, Left));
+
+   begin
+      for Each in the_Empties'Range
+      loop
+         the_Empties (Each) := new_Record (Named ("E", Each));
+         the_Empties (Each).layout_Name_is (+Named ("E", Each));     -- By which one with no member is told from one which is never defined.
+
+         if Each > 0
+         then
+            add (the_Empties (Each), "Base", the_Empties (Each - 1).all'Access, is_a_Base => True);
+            the_Empties (Each).is_not_layout_Pod;
+         end if;
+      end loop;
+
+      the_Fulls (0) := new_Record ("D0");
+      add (the_Fulls (0), "i", Int);
+      add (the_Fulls (0), "c", Char);
+
+      for Each in 1 .. full_Depth
+      loop
+         the_Fulls (Each) := new_Record (Named ("D", Each));
+         add (the_Fulls (Each), "Base",            the_Fulls (Each - 1).all'Access, is_a_Base => True);
+         add (the_Fulls (Each), Named ("c", Each), Char);
+         the_Fulls (Each).is_not_layout_Pod;
+      end loop;
+
+      check (laid_Out (the_Empties (empty_Depth), the_Places (1 .. 1), Size, Alignment, data_Size),   "the last of a chain of fifteen empty classes is laid out");
+      check (Size = 8 and Alignment = 8,                                      "it is of one byte, as each of them is");
+      check (not is_Unsized (the_Empties (empty_Depth)),                      "and is a record of the size of its class");
+
+      check (laid_Out (the_Fulls (1), the_Places, Size, Alignment, data_Size),                        "a class which is derived from a plain structure is laid out");
+      check (the_Places (1).Size = 64 and the_Places (2).First = 64 and Size = 96,                    "its member is after the whole of the structure");
+
+      check (laid_Out (the_Fulls (2), the_Places, Size, Alignment, data_Size),                        "a class which is derived from that one is laid out");
+      check (the_Places (1).Size = 72 and the_Places (2).First = 72 and Size = 96,                    "its member is in the tail of its base");
+
+      check (laid_Out (the_Fulls (5), the_Places, Size, Alignment, data_Size),                        "the fifth of the chain is laid out");
+      check (the_Places (2).First = 96 and Size = 128,                                                "its member is where the tail has ended, and the class is larger");
+
+      check (laid_Out (the_Fulls (full_Depth), the_Places, Size, Alignment, data_Size),               "the last of a chain of twenty nine classes is laid out");
+      check (    the_Places (1).First = 0 and the_Places (1).Size = (7 + full_Depth) * 8
+             and the_Places (2).First = (7 + full_Depth) * 8 and the_Places (2).Size = 8,             "its member follows those of every class before it");
+      check (Size = 36 * 8 and Alignment = 32 and data_Size = 36 * 8,                                 "and it has the size and the alignment which G++ gives it");
+      check (needs_Layout (the_Fulls (full_Depth)) and not is_Unsized (the_Fulls (full_Depth)),       "it needs a clause, and is a record of the size of its class");
+
+      check (Clock - Begun < 30.0,                                            "and the chains are laid out in no time which grows as a power of their length");
+   end long_chains_of_classes;
 
    finish;
 end layout_Test;
