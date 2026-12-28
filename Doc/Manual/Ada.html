@@ -3908,9 +3908,14 @@ For a class whose destructor is not virtual the two are the same, and neither fr
 whether or not the class has other virtual functions: an object of it which C++
 allocated is freed by <tt>delete</tt> (below).
 Where a base class is one which the interface file does not show, the tool does not see
-whether the destructor is virtual by it: the wrapper asks the compiler, where the
-destructor is one which the class defines in itself or leaves to the compiler, and one
-which the library defines is taken as the interface file shows it.
+whether the destructor is virtual by it. Where the class itself declares a function
+<tt>virtual</tt>, the wrapper asks the compiler, if the destructor is one which the class
+defines in itself or leaves to the compiler, and one which the library defines is taken
+as the interface file shows it. Where the class declares none so (each of its virtual
+functions is one by that base alone, as a function which is marked <tt>override</tt> and
+not <tt>virtual</tt> is), the tool takes it for a class with no virtual function, and
+<tt>destruct</tt> of it frees nothing, though its destructor be virtual: <tt>delete</tt>
+frees an object of it.
 Nor does either free an object of a class which C++ refuses to delete (below).
 </ul>
 
