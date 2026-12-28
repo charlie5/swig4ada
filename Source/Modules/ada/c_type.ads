@@ -444,6 +444,14 @@ is
    -- True for a class which has a base class that SWIG was never shown, or is derived from one which has. Where
    -- such a base has virtual functions, the places of those of the class in the vtable are not known.
    --
+   procedure says_that_it_Overrides              (Self : access Item);
+   function  says_that_it_Overrides              (Self : access Item) return Boolean;
+   --
+   --  True for a class of which a member function, or the destructor, is marked 'override' or 'final', or which is
+   --  derived from such a class. C++ takes either word of a virtual function alone, so the class has a virtual
+   --  function, by a base class, whether or not the interface shows that base: the class says of itself what the
+   --  tool may not see.
+   --
    function  kind_is_a_Guess                     (Self : access Item) return String;
    --
    --  Whether C++ constructs a class decides how it is passed and returned (see 'is_constructed_by_Cpp'). For a
@@ -780,6 +788,7 @@ private
                cpp_Name                                  : unbounded_String;
                has_lost_Layout                           : Boolean := False;
                has_an_unknown_Base                       : Boolean := False;
+               says_that_it_Overrides                    : Boolean := False;
                unknown_Bases                             : name_Vector;
                refused_Members                           : name_Vector;     -- Those which would hold an object of the class itself.
                virtual_Bases                             : c_Type.Vector;

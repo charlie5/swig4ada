@@ -1908,6 +1908,31 @@ is
 
 
 
+   procedure says_that_it_Overrides (Self : access Item)
+   is
+   begin
+      if Self.my.c_type_Kind = c_Class
+      then
+         Self.my.says_that_it_Overrides := True;
+      end if;
+   end says_that_it_Overrides;
+
+
+
+   function says_that_it_Overrides (Self : access Item) return Boolean
+   is
+   begin
+      if Self.my.c_type_Kind /= c_Class
+      then
+         return False;
+      end if;
+
+      return        Self.my.says_that_it_Overrides
+            or else (for some Each of Self.base_Classes => Each.says_that_it_Overrides);
+   end says_that_it_Overrides;
+
+
+
    function kind_is_a_Guess (Self : access Item) return String
    is
    begin

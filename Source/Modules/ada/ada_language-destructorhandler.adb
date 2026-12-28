@@ -78,6 +78,28 @@ is
        else                                                Never);
 
 
+   function is_asked_by_its_Word return Boolean
+   --
+   --  Whether 'destruct' of a class in which the tool sees no virtual function asks the compiler all the same whether
+   --  the destructor is virtual, and frees where it is (2026-12-28, by the user's decision, "destruct should ask the
+   --  compiler for override-marked classes"). Such a class says itself that it has a virtual function: a member of
+   --  it, or of a class which it is derived from, is marked 'override' or 'final', which C++ takes of a virtual
+   --  function alone. The function is one by a base class which the interface does not show, and the destructor
+   --  may be virtual by that base too, which the tool does not see: 'class Above : public Hidden { bool matches ()
+   --  const override; };', as each class is which a macro of Clang's matchers makes.
+   --
+   --  It is asked only of a class which C++ lets be deleted, for all that the tool sees, and of which the interface
+   --  file does not say what deletes it: 'destruct' of any other destructs the object where it is, as it did.
+   --
+   --  (Until then 'destruct' of such a class freed nothing, though its destructor be virtual, as that of a class
+   --  with no such word still does: 'class Above : public Hidden { bool matches () const; };'.)
+   --
+   is (         Self.current_c_Class.says_that_it_Overrides
+       and then Self.current_c_Class.has_an_unknown_Base
+       and then Deletion_of (Self.getCurrentClass) in None | Open
+       and then not is_deleted_as_the_Interface_says);
+
+
    function the_freeing_Function return String
    --
    --  The function of C++ by which the storage of an object of the class is freed, once it is destructed, as the
@@ -260,16 +282,48 @@ begin
                    or check_Attribute (the_Node, "access", "private"))
    then
       declare
-         the_Class : constant String := as_a_Type (Self, +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (Self.getCurrentClass, "name")))));
+         the_Class : constant String  := as_a_Type (Self, +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (Self.getCurrentClass, "name")))));
+         the_Name  : constant String  := +DOH_Pointer (get_Attribute (Self.getCurrentClass, "name"));
+         is_Asked  : constant Boolean := is_asked_by_its_Word;
       begin
-         destruct_Symbol := wrapper_Symbol (Self, "ada_destruct_" & String'(+DOH_Pointer (get_Attribute (Self.getCurrentClass, "name"))));
-         delete_Symbol   := destruct_Symbol;     -- There is no deleting variant.
+         destruct_Symbol := wrapper_Symbol (Self, "ada_destruct_" & the_Name);
+         delete_Symbol   := (if is_Asked then wrapper_Symbol (Self, "ada_delete_" & the_Name)
+                                         else destruct_Symbol);     -- There is no deleting variant.
 
          print_to (DOH_Pointer (Self.f_Ada),   "extern ""C"" void " & to_String (destruct_Symbol) & " (" & the_Class & " * self)" & NL
                                              & "{"                                                                              & NL
                                              & "  typedef " & the_Class & " swig_ada_class;"                                    & NL
                                              & "  self->~swig_ada_class ();"                                                    & NL
                                              & "}"                                                                              & NL & NL);
+
+         --  Where the class says that it has a virtual function by a base which is not shown, the compiler says whether
+         --  its destructor is virtual, and where it is, the object is deleted as C++ deletes it: by the destructor of
+         --  the class which the object is of, which frees it. No type of Ada is derived from such a class, which C++
+         --  alone makes, so the call is a virtual one. Where C++ seeks the 'operator delete' in a base which is not
+         --  shown, it is asked whether it lets the object be deleted too, as the core's function which deletes is.
+         --
+         if is_Asked
+         then
+            declare
+               is_not_Known : constant Boolean := deletion_is_not_Known (Self.getCurrentClass);
+               the_Deletion : constant String  := (if is_not_Known then "swig_ada_delete_asked (self);"
+                                                                   else "delete self;");
+            begin
+               Swig_fragment_emit (to_Doh ("SwigAdaFree"));     -- Asked for here, so that a wrapper which has no use of it is as it was.
+
+               if is_not_Known
+               then
+                  Swig_fragment_emit (to_Doh ("SwigAdaDeleteAsked"));
+               end if;
+
+               print_to (DOH_Pointer (Self.f_Ada),   "extern ""C"" void " & to_String (delete_Symbol) & " (" & the_Class & " * self)"   & NL
+                                                   & "{"                                                                              & NL
+                                                   & "  typedef " & the_Class & " swig_ada_class;"                                    & NL
+                                                   & "  if (swig_ada_destructor_is_virtual (swig_ada_class)) " & the_Deletion         & NL
+                                                   & "  else self->~swig_ada_class ();"                                               & NL
+                                                   & "}"                                                                              & NL & NL);
+            end;
+         end if;
       end;
 
    --  The symbol of a virtual destructor cannot be made from the name of a template instance, which need not be

@@ -320,7 +320,7 @@ is
 
    procedure note_its_virtual_Members
    --
-   --  Whether the class has a virtual function.
+   --  Whether the class has a virtual function, and whether it says of itself that it has one by a base class.
    --
    is
    begin
@@ -335,6 +335,25 @@ is
             if is_declared_Virtual (the_Child)
             then
                new_c_Class.has_virtual_Members;
+               exit;
+            end if;
+
+            the_Child := next_Sibling (the_Child);
+         end loop;
+      end;
+
+      --  And whether a member of it is marked 'override' or 'final', which C++ takes of a virtual function alone:
+      --  where the base class whose function it is, is one which the interface does not show, that word is all
+      --  which tells the tool of it (2026-12-28).
+      --
+      declare
+         the_Child : Node_Pointer := first_Child (the_Node);
+      begin
+         while the_Child /= null
+         loop
+            if says_that_it_Overrides (the_Child)
+            then
+               new_c_Class.says_that_it_Overrides;
                exit;
             end if;
 

@@ -296,6 +296,17 @@ is
    --  C++20), so it is not compared with the one word. (Until 2026-11-23 it was, and a class whose one virtual
    --  function was such a destructor was bound as a record with no tag, smaller than its class.)
 
+   function says_that_it_Overrides (the_Member : in Node_Pointer) return Boolean
+   is (         Attribute (the_Member, "nodeType") in "cdecl" | "destructor"
+       and then Attribute (the_Member, "feature:extend") = ""
+       and then (        Attribute (the_Member, "ada:override") /= ""
+                 or else Attribute (the_Member, "final")        /= ""));
+   --
+   --  True for a member function, or a destructor, which is marked 'override' or 'final' (the parser notes the first
+   --  on the node, 'swig4ada_number_member', and upstream the second). C++ takes either of a virtual function alone,
+   --  so the function is one by a base class, declared 'virtual' or not, and whether or not the interface shows that
+   --  base. (Where it does, the core has said so already, 'is_declared_Virtual'.)
+
    function virtual_in_a_Base (the_Function : in Node_Pointer;   the_Class : in Node_Pointer) return Node_Pointer;
    --
    --  The virtual function of the name and the parameters of the given one which a base class of the class, or one

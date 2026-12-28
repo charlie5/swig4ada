@@ -713,7 +713,20 @@ static int swig4ada_next_member(void) {
   return currentOuterClass ? GetInt(currentOuterClass, "ada:members") : 0;
 }
 
+/* swig4ada: a member function, or a destructor, which is marked 'override' says so on its node ("ada:override"), as one which is
+   marked 'final' does by upstream's "final". C++ takes either of a virtual function alone, so a class with such a member has a
+   virtual function by a base class, which a language module does not see where the interface does not show that base. Upstream
+   drops the word. It is noted where it is read ('virt_specifier_seq'), and taken by the member which is numbered next, which is
+   the one whose declaration it is of, as each member is numbered where it is made, read or left out. */
+static int swig4ada_override_read = 0;
+
 static void swig4ada_number_member(Node *member) {
+  if (swig4ada_override_read) {
+    Node *n;
+    for (n = member; n; n = nextSibling(n))
+      SetFlag(n, "ada:override");
+    swig4ada_override_read = 0;
+  }
   if (currentOuterClass) {
     int number = swig4ada_next_member();
     Node *n;
@@ -13205,15 +13218,18 @@ opt_virtual    : VIRTUAL { virtual_base_seen = 1; this_base_virtual = 1; }
 
 virt_specifier_seq : OVERRIDE {
                    $$ = 0;
+		   swig4ada_override_read = 1;     /* swig4ada: 'swig4ada_number_member' gives it to the node. */
 	       }
 	       | FINAL {
                    $$ = NewString("1");
 	       }
 	       | FINAL OVERRIDE {
                    $$ = NewString("1");
+		   swig4ada_override_read = 1;     /* swig4ada */
 	       }
 	       | OVERRIDE FINAL {
                    $$ = NewString("1");
+		   swig4ada_override_read = 1;     /* swig4ada */
 	       }
                ;
 
