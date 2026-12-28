@@ -11,6 +11,11 @@ procedure bind_constructors_of_abstract_Class (Self : access Item;   the_Class :
 --  vtable of the object by that of its own type). A constructor of the abstract class is bound to a function
 --  which constructs an object of the concrete class in the storage it is given.
 --
+--  Ada replaces one table of the object, the first. A class one of whose pure functions C++ calls by another, that
+--  of a base class which is not the parent of its Ada type, is given no concrete class ('Base_whose_Table_has'):
+--  its definition of that function would be called, and no type of Ada could define it. Nor is a class whose
+--  destructor is pure, or one of whose pure functions is final.
+--
 is
    use type C.int;
    use type DOH_Pointer;
@@ -92,6 +97,172 @@ is
 
       return Result;
    end all_Abstracts;
+
+   function c_Class_of (the_Node : in Node_Pointer) return c_Type.view
+   --
+   --  The class of the model which a class of the parse tree is, sought as the class handler seeks a base class
+   --  ('add_its_base_Classes'): by its full name, and then by the name which it is bound by. Null where it is none.
+   --
+   is
+      use type c_Type.a_c_type_Kind;
+
+      its_Name : constant unbounded_String := +Attribute (the_Node, "name");
+      Bound    : constant unbounded_String := +Attribute (the_Node, "sym:name");
+   begin
+      if         Self.swig_type_Map_of_c_type.contains (its_Name)
+        and then Self.swig_type_Map_of_c_type.Element  (its_Name).c_type_Kind = c_Type.c_Class
+      then
+         return Self.swig_type_Map_of_c_type.Element (its_Name);
+
+      elsif Self.name_Map_of_c_type.contains (Bound)
+      then
+         return Self.name_Map_of_c_type.Element (Bound);
+      end if;
+
+      return null;
+   end c_Class_of;
+
+   function Node_of (the_Model : in c_Type.view;   at_or_below : in Node_Pointer) return Node_Pointer
+   --
+   --  The class of the parse tree which a class of the model is, sought among a class and its base classes, to any
+   --  depth. Null where it is none of them.
+   --
+   is
+      Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (at_or_below, "allbases"));
+      Found :          Node_Pointer;
+   begin
+      if c_Class_of (at_or_below) = the_Model
+      then
+         return at_or_below;
+      end if;
+
+      if Bases /= null
+      then
+         for Each in 0 .. DohLen (Bases) - 1
+         loop
+            Found := Node_of (the_Model, at_or_below => Node_Pointer (DohGetitem (Bases, Each)));
+
+            if Found /= null
+            then
+               return Found;
+            end if;
+         end loop;
+      end if;
+
+      return null;
+   end Node_of;
+
+   function Base_whose_Table_has (the_Function : in Node_Pointer) return Node_Pointer
+   --
+   --  The base class by whose table of virtual functions C++ calls a function of the class, where that is a table
+   --  which no type of Ada replaces, or null.
+   --
+   --  A type which is derived in Ada from the class has its own table in the place of one table of the object: the
+   --  one at its start, which the class shares with its primary base, the parent of its Ada type, and with the
+   --  primary base of that, and so on ('ada_Parent'). Each other base class of the object which has virtual functions
+   --  has a table of its own, which C++ fills for the class that it constructs, the concrete class of the wrapper,
+   --  and which holds each function that the base, or its own primary base in turn, declares. Where such a function is
+   --  pure, that table holds the definition of the concrete class, which ends the program: a type of Ada overrides a
+   --  function in the first table alone, and so defines no function which is called by another. (Until 2026-12-28
+   --  the concrete class was made all the same: a type was derived in Ada from 'class E : public C, public AA' of
+   --  upstream's 'pure_virtual', where 'AA::method2' is pure, with nothing left for it to define, and C++'s call of
+   --  'method2' of an object of it ended the program.)
+   --
+   --  A base class which is inherited virtually is one part of the object however many classes name it, so one which
+   --  the first table is shared with is of that table wherever it is met.
+   --
+   is
+      the_Shared : c_Type.Vector;     -- The classes which the first table is shared with, and which are inherited virtually.
+
+      procedure note_the_Shared
+      is
+         Each : c_Type.view := Self.current_c_Class;
+      begin
+         while Each /= null
+         loop
+            declare
+               the_Parent : constant c_Type.view := Each.ada_Parent;
+            begin
+               if         the_Parent /= null
+                 and then the_Parent  = Each.shared_Base
+               then
+                  the_Shared.append (the_Parent);
+               end if;
+
+               Each := the_Parent;
+            end;
+         end loop;
+      end note_the_Shared;
+
+      function is_in_the_Table_of (the_Base : in Node_Pointer) return Boolean
+      --
+      --  Whether C++ calls the function by the table of a base class: the base declares it, or its own primary base
+      --  does, or the primary base of that. A primary base which is inherited virtually ends that: C++ calls a
+      --  function of such a base by the table of the base itself, and leaves its place in the table of a class
+      --  which has lost it as its primary base empty (measured with G++ 16 on 2026-12-28: 'struct Joined : Left,
+      --  Right', each of them of 'virtual Root', whose 'root' is called by one table from each of the four classes).
+      --
+      is
+         its_Model  : constant c_Type.view  := c_Class_of (the_Base);
+         its_Parent : constant c_Type.view  := (if        its_Model = null
+                                                  or else its_Model.ada_Parent = its_Model.shared_Base then null
+                                                                                                       else its_Model.ada_Parent);
+         the_Parent : constant Node_Pointer := (if its_Parent = null then null
+                                                                     else Node_of (its_Parent, at_or_below => the_Base));
+      begin
+         return         virtual_in_the_Class (the_Function, the_Base) /= null
+                or else (         the_Parent /= null
+                         and then the_Parent /= the_Base
+                         and then is_in_the_Table_of (the_Parent));
+      end is_in_the_Table_of;
+
+      function Found_below (the_Class : in Node_Pointer;   shares_the_first_Table : in Boolean) return Node_Pointer
+      is
+         its_Model : constant c_Type.view := c_Class_of (the_Class);
+         Bases     : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, "allbases"));
+         Found     :          Node_Pointer;
+      begin
+         if        its_Model = null
+           or else Bases     = null
+         then
+            return null;
+         end if;
+
+         for Each in 0 .. DohLen (Bases) - 1
+         loop
+            declare
+               the_Base    : constant Node_Pointer := Node_Pointer (DohGetitem (Bases, Each));
+               its_Base    : constant c_Type.view  := c_Class_of (the_Base);
+               is_Virtual  : constant Boolean      :=          its_Base /= null
+                                                      and then its_Model.is_a_virtual_Base (its_Base);
+               shares_Next : constant Boolean      :=          its_Base /= null
+                                                      and then (if is_Virtual then the_Shared.contains (its_Base)
+                                                                              else          shares_the_first_Table
+                                                                                   and then its_Base = its_Model.ada_Parent);
+            begin
+               if         not shares_Next
+                 and then is_in_the_Table_of (the_Base)
+               then
+                  return the_Base;
+               end if;
+
+               Found := Found_below (the_Base, shares_the_first_Table => shares_Next);
+
+               if Found /= null
+               then
+                  return Found;
+               end if;
+            end;
+         end loop;
+
+         return null;
+      end Found_below;
+
+   begin
+      note_the_Shared;
+
+      return Found_below (the_Class, shares_the_first_Table => True);
+   end Base_whose_Table_has;
 
    function is_declared_Alone (the_Type : in Node_Pointer;   in_Scope : in Symtab_Pointer) return Boolean
    --
@@ -403,6 +574,27 @@ begin
                                       & Qualifier & Reference & Promise & " { abort (); }" & NL);
             end if;
          end;
+      end;
+   end loop;
+
+   --  A pure function which C++ calls by a table that no type of Ada replaces can be defined by no such type, so the
+   --  class is given no concrete class, and no construction function: the compiler then refuses a type which is
+   --  derived from it in Ada ('CPP constructor required for parent type'), as it does below a class whose destructor
+   --  is pure.
+   --
+   for the_Function of all_Abstracts (the_Class)
+   loop
+      declare
+         the_Base : constant Node_Pointer := Base_whose_Table_has (the_Function);
+      begin
+         if the_Base /= null
+         then
+            warn (not_Bound,   "Unable to bind the constructors of class '" & Attribute (the_Class, "name")
+                             & "', as its pure virtual function '" & plain_Name (the_Function)
+                             & "' is called by the table of virtual functions of its base class '" & Attribute (the_Base, "name")
+                             & "', which no type of Ada replaces: no type which is derived from the class in Ada can define it.");
+            return;
+         end if;
       end;
    end loop;
 
