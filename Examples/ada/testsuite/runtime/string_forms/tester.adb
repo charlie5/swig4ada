@@ -122,16 +122,16 @@ begin
       Ann      : aliased Person.Item := Person.construct (Name);
       Ann_view : constant Named.Pointer := Ann'unchecked_Access;
    begin
-      check (Ann.title = "ann",                                         "a pure virtual function has a form, which reaches the override");
-      check (String'(Value (Ann.title)) = "ann",                        "the override itself returns the pointer");
-      check (Ann.speak ("hi") = "ann says hi",                          "a virtual function");
-      check (Ann.describe ("is ") = "is ann",                           "a function which is not virtual");
-      check (Named.kind = "named",                                      "a function of the class with no object");
-      check (Ann.take ("yes") /= 0 and Ann.take ("no") = 0,             "a virtual function which returns no string");
-      check (Named.Take (who => Ann_view, word => "yes") /= 0,          "a function of its name which takes the object as a pointer");
-      check (Ann.echoed ("ab", 3) = "ababab",                           "a virtual function which is declared after those with a form");
-      check (Ann.loudness = 2,                                          "as is one with none: each keeps its place");
-      check (Ann.motto ("ada") = "ann on ada",                          "a virtual function which the derived class adds");
+      check (Ann.title = "ann",                                              "a pure virtual function has a form, which reaches the override");
+      check (String'(Value (Ann.title)) = "ann",                             "the override itself returns the pointer");
+      check (Ann.speak ("hi") = "ann says hi",                               "a virtual function");
+      check (Ann.describe ("is ") = "is ann",                                "a function which is not virtual");
+      check (Named.kind = "named",                                           "a function of the class with no object");
+      check (Boolean (Ann.take ("yes")) and not Boolean (Ann.take ("no")),   "a virtual function which returns no string");
+      check (Boolean (Named.Take (who => Ann_view, word => "yes")),          "a function of its name which takes the object as a pointer");
+      check (Ann.echoed ("ab", 3) = "ababab",                                "a virtual function which is declared after those with a form");
+      check (Ann.loudness = 2,                                               "as is one with none: each keeps its place");
+      check (Ann.motto ("ada") = "ann on ada",                               "a virtual function which the derived class adds");
 
       check (Ann.copy_title = "ann",                                    "a member function whose result the caller owns");
       check (live_names = 0,                                            "which its form frees");

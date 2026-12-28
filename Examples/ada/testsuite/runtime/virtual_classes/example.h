@@ -1296,17 +1296,18 @@ inline int   scaled_of (Reading* r)   { return r->scaled (); }
 
 /* Virtual functions which C++ has beside one of a base class, and which Ada would take for an override of that one: one
    whose name is another by its case alone, one which is constant where the other is not, and one whose parameter is of a
-   type which Ada has as the same. Each has a place of its own among those of its class, and a name of its own in Ada, by
-   which a class below overrides it. (Until 2026-12-20 each was declared by its name: it had the place of the other, and
-   each virtual function after it was called one place early.) */
+   type which the tool has as the same. Each has a place of its own among those of its class, and a name of its own in Ada,
+   by which a class below overrides it. (Until 2026-12-20 each was declared by its name: it had the place of the other, and
+   each virtual function after it was called one place early. Until 2026-12-28 the two types were 'bool' and 'unsigned
+   char', which were one in Ada: 'swig.bool' is a Boolean since, and such a pair is 'Flagged', below.) */
 
 struct Paid                     { virtual ~Paid () {}   virtual int pay () { return 1; }   virtual int rate () const { return 2; }
-                                  virtual int owed (bool b) { return b ? 3 : 4; } };
+                                  virtual int owed (wchar_t b) { return b ? 3 : 4; } };
 struct Waged     : Paid         { virtual int Pay () { return 10; }                 /* Another case, */
                                   virtual int rate () { return 20; }                /* not constant, */
-                                  virtual int owed (unsigned char n) { return 30 + n; }     /* and a type which is 'swig.bool' in Ada. */
+                                  virtual int owed (char16_t n) { return 30 + n; }          /* and a type which the tool has as 'wchar_t'. */
                                   virtual int wage () { return 40; } };
-struct Salaried  : Waged        { int Pay () { return 11; }   int rate () { return 21; }   int owed (bool b) { return b ? 5 : 6; }
+struct Salaried  : Waged        { int Pay () { return 11; }   int rate () { return 21; }   int owed (wchar_t b) { return b ? 5 : 6; }
                                   virtual int salary () { return 50; } };
 struct Due       : Paid         { virtual int Pay () = 0;   virtual int due () { return 60 + Pay (); } };          /* One which is pure, */
 struct Met       : Due          { int Pay () { return 5; }   virtual int met () { return 70; } };                  /* and what defines it. */
@@ -1320,6 +1321,18 @@ inline int               paid_pay          (Paid* p)                      { retu
 inline int               waged_Pay         (Waged* w)                     { return w->Pay (); }
 inline int               waged_wage        (Waged* w)                     { return w->wage (); }
 inline int               wrecked_by        (Wrecked* w)                   { w->destruct ();   return w->wreck (); }
+
+
+/* A virtual function which takes a 'bool' beside one of its name which takes an 'unsigned char': Ada tells the two apart, as
+   'swig.bool' is a Boolean. Each is a primitive of the one name, at its own place, and a class below overrides either.
+   (Until 2026-12-28 'swig.bool' was a number of the type of an 'unsigned char': the later of the two was left out, with a
+   warning, and a place holder held its place.) */
+
+struct Flagged                  { virtual ~Flagged () {}   virtual int mark (bool b) { return b ? 1 : 2; }   virtual int mark (unsigned char n) { return 10 + n; }
+                                  virtual int marked () { return 3; } };
+struct Reflagged : Flagged      { int mark (unsigned char n) { return 20 + n; }   virtual int remarked () { return 4; } };
+
+inline int               flagged_marks     (Flagged* f)                   { return 1000 * f->mark (true) + 100 * f->mark (false) + f->mark ((unsigned char) 5); }
 
 
 /* A virtual function which follows, in its own class, another of its name but for the case: it is a primitive of a name and a

@@ -116,20 +116,20 @@ begin
    declare
       the_Pair : aliased Pair.Item := (first => 3, second => 4);
    begin
-      check (read (the_Pair'unchecked_Access, pick (1)) = 4,      "a pointer to a member variable, from C++ and given back");
-      check (read (the_Pair'unchecked_Access, pick (0)) = 3,      "and another");
-      check (call_on (the_Pair'unchecked_Access, summer) = 7,     "a pointer to a constant member function");
+      check (read (the_Pair'unchecked_Access, pick (True)) = 4,    "a pointer to a member variable, from C++ and given back");
+      check (read (the_Pair'unchecked_Access, pick (False)) = 3,   "and another");
+      check (call_on (the_Pair'unchecked_Access, summer) = 7,      "a pointer to a constant member function");
 
       declare
          the_Reader : aliased Reader.Item;
       begin
-         check (Reader.apply (the_Reader'unchecked_Access, the_Pair'unchecked_Access, pick (1)) = 40,   "given to a virtual function, which is called through the wrapper");
+         check (Reader.apply (the_Reader'unchecked_Access, the_Pair'unchecked_Access, pick (True)) = 40,   "given to a virtual function, which is called through the wrapper");
          Reader.destruct_0 (the_Reader);
       end;
 
       declare
-         the_View : constant Pair_view.Item := Pair_view.construct (pick (1), summer);
-         the_Next : constant Pair_view.Item := Pair_view.construct (pick (0), summer, pick (1));
+         the_View : constant Pair_view.Item := Pair_view.construct (pick (True), summer);
+         the_Next : constant Pair_view.Item := Pair_view.construct (pick (False), summer, pick (True));
       begin
          check (    Pair_view.picked (the_View, the_Pair'unchecked_Access) = 4
                 and Pair_view.picked (the_Next, the_Pair'unchecked_Access) = 3,   "given to a constructor, which keeps it");
@@ -308,9 +308,9 @@ begin
 
       check (run (the_Operation, fast, 7) = not_done and the_Operation.times = 207,
                                                                         "a function of Ada of the profile is called by C++");
-      check (    is_hurried (the_Operation, low, done) /= 0
-             and is_hurried (the_Operation, big, done)  = 0,            "as is one which takes an enumeration of eight bytes and returns one of a byte");
-      check (widens (the_Operation, slow) /= 0 and widens (the_Operation, fast) = 0,
+      check (        Boolean (is_hurried (the_Operation, low, done))
+             and not Boolean (is_hurried (the_Operation, big, done)),   "as is one which takes an enumeration of eight bytes and returns one of a byte");
+      check (Boolean (widens (the_Operation, slow)) and not Boolean (widens (the_Operation, fast)),
                                                                         "and one which returns an enumeration of eight bytes");
    end Functions_which_name_the_Enumerations_of_their_Class;
 
@@ -327,7 +327,7 @@ begin
       the_Made    : constant callbacks.Tristate.Item := construct (maker (the_State), 4);
    begin
       check (the_State.state = 2,                                       "a class is made of a pointer to a function which takes the class by value");
-      check (the_is (the_State, the_Keyword, 2) /= 0 and the_is (the_State, the_Keyword, 3) = 0,
+      check (Boolean (the_is (the_State, the_Keyword, 2)) and not Boolean (the_is (the_State, the_Keyword, 3)),
                                                                         "which C++ calls where Ada hands it back");
       check (the_Made.state = 5,                                        "so it is with one which returns the class by value");
       check (tristate_of (maker (the_State)) = 7 and tristate_of = -1,  "and the default of a parameter of one is the null address");

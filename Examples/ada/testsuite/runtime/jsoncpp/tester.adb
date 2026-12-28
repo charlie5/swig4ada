@@ -59,7 +59,7 @@ begin
       Added  :         Value.Pointer;
    begin
       check (Value.Item'Size / 8 = size_of_value,                "a value has the size of its class, its private members of nested classes among them");
-      check (Value.isInt (Answer) /= 0,                          "a value made from an integer");
+      check (Boolean (Value.isInt (Answer)),                     "a value made from an integer");
       check (Value.asInt (Answer) = 42,                          "gives it back");
       check (Value.asDouble (Pi) = 3.25,                         "and one made from a real number");
 
@@ -69,7 +69,7 @@ begin
       Added := Value.append (List, Answer'unchecked_Access);
       Added := Value.append (List, Word'unchecked_Access);
       check (Value.size (List) = 2,                              "values are appended to an array");
-      check (Value.isString (Added.all) /= 0,                    "which gives its own copy of each");
+      check (Boolean (Value.isString (Added.all)),               "which gives its own copy of each");
 
       free (Name);
       Value.destruct (List);
@@ -93,17 +93,18 @@ begin
       Styled     : aliased StreamWriterBuilder.Item;
       Fast       : aliased FastWriter.Item;
    begin
-      check (CharReader.parse (the_Reader,
-                               to_chars_ptr (Document (Document'First)'Address),
-                               to_chars_ptr (Document (Document'Last)'Address + 1),
-                               Root'unchecked_Access,
-                               Errors'unchecked_Access) /= 0,    "a document is parsed, by a reader which a builder makes, into a value which Ada declared");
-      check (Value.isObject (Root) /= 0,                         "an object");
+      check (Boolean (CharReader.parse (the_Reader,
+                                        to_chars_ptr (Document (Document'First)'Address),
+                                        to_chars_ptr (Document (Document'Last)'Address + 1),
+                                        Root'unchecked_Access,
+                                        Errors'unchecked_Access)),
+                                                                 "a document is parsed, by a reader which a builder makes, into a value which Ada declared");
+      check (Boolean (Value.isObject (Root)),                    "an object");
       check (Value.size (Root) = 3,                              "of three members");
-      check (Value.isMember (Root, List_Key) /= 0,               "one of which is found by its name");
+      check (Boolean (Value.isMember (Root, List_Key)),          "one of which is found by its name");
 
       Value.get (Root, List_Key, Missing'unchecked_Access, Member'unchecked_Access);
-      check (Value.isArray (Member) /= 0,                        "and given by value");
+      check (Boolean (Value.isArray (Member)),                   "and given by value");
       check (Value.size (Member) = 3,                            "with its elements");
 
       Value.get (Root, Name_Key, Missing'unchecked_Access, Member'unchecked_Access);
@@ -161,18 +162,19 @@ begin
    begin
       check (Reader.Item'Size / 8 = size_of_reader,              "a reader has the size of its class, its stack and its errors among its members");
 
-      check (Reader.parse (the_Reader,
-                           to_chars_ptr (Good (Good'First)'Address),
-                           to_chars_ptr (Good (Good'Last)'Address + 1),
-                           Root'unchecked_Access) /= 0,          "a document is parsed by a reader which Ada declared");
+      check (Boolean (Reader.parse (the_Reader,
+                                    to_chars_ptr (Good (Good'First)'Address),
+                                    to_chars_ptr (Good (Good'Last)'Address + 1),
+                                    Root'unchecked_Access)),     "a document is parsed by a reader which Ada declared");
       check (Value.size (Root) = 3,                              "into an array of three elements");
-      check (Reader.good (the_Reader) /= 0,                      "with no error");
+      check (Boolean (Reader.good (the_Reader)),                 "with no error");
 
-      check (Reader.parse (the_Reader,
-                           to_chars_ptr (Bad (Bad'First)'Address),
-                           to_chars_ptr (Bad (Bad'Last)'Address + 1),
-                           Root'unchecked_Access) = 0,           "a document which is not well formed is refused");
-      check (Reader.good (the_Reader) = 0,                       "and the reader has an error");
+      check (not Boolean (Reader.parse (the_Reader,
+                                        to_chars_ptr (Bad (Bad'First)'Address),
+                                        to_chars_ptr (Bad (Bad'Last)'Address + 1),
+                                        Root'unchecked_Access)),
+                                                                 "a document which is not well formed is refused");
+      check (not Boolean (Reader.good (the_Reader)),             "and the reader has an error");
 
       Reader.getStructuredErrors (the_Reader, Errors'unchecked_Access);
       check (ReaderErrors.size (Errors) >= 1,                    "which it gives in a vector, returned by value");

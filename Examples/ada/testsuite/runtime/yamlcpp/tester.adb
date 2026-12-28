@@ -64,10 +64,10 @@ begin
    begin
       Load (Text, Document'unchecked_Access);
       check (not swig.Exceptions.is_Pending,         "a document is loaded from text, into a node which Ada declares");
-      check (Node.IsMap (Document) /= 0,             "a map");
+      check (Boolean (Node.IsMap (Document)),        "a map");
       check (Node.size (Document) = 2,               "of two members");
       check (Node.the_Type (Document) = Map,         "whose type is told by an enumeration of a namespace");
-      check (Node.IsDefined (Document) /= 0,         "and which is defined");
+      check (Boolean (Node.IsDefined (Document)),    "and which is defined");
 
       Dump (Document'unchecked_Access, Written'unchecked_Access);
       check (ada.Strings.fixed.Index (to_Ada (Written), "name: ada") /= 0,
@@ -141,7 +141,7 @@ begin
          Node.the_begin (Again, First'unchecked_Access);
          Node.a_end     (Again, Last 'unchecked_Access);
 
-         while const_value_iterator.differs_from (First, Last'unchecked_Access) /= 0
+         while const_value_iterator.differs_from (First, Last'unchecked_Access)
          loop
             declare
                Element : aliased iterator_value.Item;
@@ -161,7 +161,7 @@ begin
          end loop;
 
          check (Count = 4 and Sum = 1 + 2 + 3 + 4,   "a sequence is walked by its iterators, which Ada declares");
-         check (const_value_iterator.same_as (First, Last'unchecked_Access) /= 0,
+         check (Boolean (const_value_iterator.same_as (First, Last'unchecked_Access)),
                 "until the first is the same as the last");
 
          const_value_iterator.destruct_0 (Last);
@@ -170,7 +170,7 @@ begin
          Node.the_begin (Document, Key 'unchecked_Access);
          Node.a_end     (Document, Done'unchecked_Access);
 
-         while const_value_iterator.differs_from (Key, Done'unchecked_Access) /= 0
+         while const_value_iterator.differs_from (Key, Done'unchecked_Access)
          loop
             declare
                Element : aliased iterator_value.Item;
@@ -208,7 +208,7 @@ begin
          Node.mutable_begin (Again, First'unchecked_Access);
          Node.mutable_end   (Again, Last 'unchecked_Access);
 
-         while value_iterator.differs_from (First, Last'unchecked_Access) /= 0
+         while value_iterator.differs_from (First, Last'unchecked_Access)
          loop
             declare
                Element : aliased iterator_value.Item;
@@ -226,7 +226,7 @@ begin
 
          check (Count = 4 and Same = First'unchecked_Access,
                 "a sequence is walked by the iterators which are not 'const', which give themselves back");
-         check (value_iterator.same_as (First, Last'unchecked_Access) /= 0,
+         check (Boolean (value_iterator.same_as (First, Last'unchecked_Access)),
                 "until the first is the same as the last");
 
          Node.child (Document, List_Key'unchecked_Access, List'unchecked_Access);
@@ -312,7 +312,7 @@ begin
 
       Seven      : aliased interfaces.C.int := 7;
       Back       : aliased interfaces.C.int := 0;
-      Truth      : aliased swig.bool        := 0;
+      Truth      : aliased swig.bool        := interfaces.C.False;
       Its_Text   : aliased std_String;
       Numbers    : aliased Ints  .Item;
       the_Counts : aliased Counts.Item;
@@ -327,32 +327,32 @@ begin
 
       int_conversion.encode (Seven'unchecked_Access, Encoded'unchecked_Access);
       check (Node.as_int (Encoded) = 7,                                       "a number is encoded as a node, by an instance of 'convert'");
-      check (int_conversion.decode (Encoded'unchecked_Access, Back'unchecked_Access) /= 0 and Back = 7,
+      check (Boolean (int_conversion.decode (Encoded'unchecked_Access, Back'unchecked_Access)) and Back = 7,
              "and decoded from it");
-      check (int_conversion.decode (Name'unchecked_Access, Back'unchecked_Access) = 0,
+      check (not Boolean (int_conversion.decode (Name'unchecked_Access, Back'unchecked_Access)),
              "a node which is no number is refused");
 
-      check (bool_conversion.decode (Flag'unchecked_Access, Truth'unchecked_Access) /= 0 and Truth /= 0,
+      check (Boolean (bool_conversion.decode (Flag'unchecked_Access, Truth'unchecked_Access)) and Boolean (Truth),
              "a boolean is decoded, by a function of the library");
-      check (string_conversion.decode (Name'unchecked_Access, Its_Text'unchecked_Access) /= 0 and to_Ada (Its_Text) = "ada",
+      check (Boolean (string_conversion.decode (Name'unchecked_Access, Its_Text'unchecked_Access)) and to_Ada (Its_Text) = "ada",
              "and a string");
 
-      check (ints_conversion.decode (List'unchecked_Access, Numbers'unchecked_Access) /= 0,
+      check (Boolean (ints_conversion.decode (List'unchecked_Access, Numbers'unchecked_Access)),
              "a sequence is decoded into a vector, by an instance of a partial specialisation");
       check (Ints.size (Numbers) = 3 and Ints.get (Numbers, 2).all = 3,     "which has its elements");
 
       Ints.add (Numbers, Seven'unchecked_Access);
       ints_conversion.encode (Numbers'unchecked_Access, Sequence'unchecked_Access);
-      check (Node.IsSequence (Sequence) /= 0 and Node.size (Sequence) = 4,  "a vector is encoded as a sequence");
+      check (Boolean (Node.IsSequence (Sequence)) and Node.size (Sequence) = 4,  "a vector is encoded as a sequence");
 
-      check (counts_conversion.decode (Counted'unchecked_Access, the_Counts'unchecked_Access) /= 0,
+      check (Boolean (counts_conversion.decode (Counted'unchecked_Access, the_Counts'unchecked_Access)),
              "a map is decoded into a map, by an instance of a partial specialisation");
       check (Counts.size (the_Counts) = 2 and Counts.get (the_Counts, B_Key'unchecked_Access).all = 2,
              "which has its elements");
-      check (counts_conversion.decode (List'unchecked_Access, the_Counts'unchecked_Access) = 0,
+      check (not Boolean (counts_conversion.decode (List'unchecked_Access, the_Counts'unchecked_Access)),
              "a sequence is not decoded into a map");
 
-      check (list_conversion.decode (List'unchecked_Access, the_List'unchecked_Access) /= 0,
+      check (Boolean (list_conversion.decode (List'unchecked_Access, the_List'unchecked_Access)),
              "a sequence is decoded into a list, by a partial specialisation which names the allocator of the list");
       check (yamlcpp.IntList.size (the_List) = 3 and yamlcpp.IntList.back (the_List).all = 3,
              "which has its elements");
@@ -383,7 +383,7 @@ begin
    begin
       LoadAll (Text, Documents'unchecked_Access);
       check (Nodes.size (Documents) = 2,             "each document of a stream is loaded, into a vector of nodes");
-      check (Node.IsMap (Nodes.get (Documents, 1).all) /= 0,   "which are nodes");
+      check (Boolean (Node.IsMap (Nodes.get (Documents, 1).all)),   "which are nodes");
 
       Nodes.destruct_0 (Documents);
       free (Text);
@@ -397,7 +397,7 @@ begin
    begin
       check (Same = the_Emitter'unchecked_Access,    "an emitter writes a scalar, and gives itself back");
       check (Value (Emitter.c_str (the_Emitter)) = "hello",   "as its text");
-      check (Emitter.good (the_Emitter) /= 0,        "and is good");
+      check (Boolean (Emitter.good (the_Emitter)),   "and is good");
 
       destruct (Word);
       Emitter.destruct_0 (the_Emitter);

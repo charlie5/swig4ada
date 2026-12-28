@@ -207,8 +207,8 @@ begin
       --  functions, and must write the parameters so too. (Until 2026-11-28 an override of a function of an imported
       --  class chose its own view, which was another, and neither spec of these two classes compiled.)
       --
-      check (the_Rider.take (a_Parcel'Access) = 0 and the_Rider.carried = 20,   "a class overrides a function of an imported class which takes a pointer to another of that module");
-      check (give (the_Crate'unchecked_Access, the_Rider'unchecked_Access) /= 0 and the_Rider.trips = 2,   "C++ dispatches to both overrides");
+      check (not Boolean (the_Rider.take (a_Parcel'Access)) and the_Rider.carried = 20,   "a class overrides a function of an imported class which takes a pointer to another of that module");
+      check (Boolean (give (the_Crate'unchecked_Access, the_Rider'unchecked_Access)) and the_Rider.trips = 2,   "C++ dispatches to both overrides");
       check (the_Rider.carried = 70,                           "each of which has done its work");
 
       a_Courier.carried := 4;
@@ -235,17 +235,17 @@ begin
       --  member variables and the virtual functions of an imported class, and the spec of one of the two did not
       --  compile, whichever way an override chose.)
       --
-      check (the_Turnstile.admit (a_Guard'unchecked_Access) = 0,     "a class overrides a function of an imported class which names the pointer type of another");
+      check (not Boolean (the_Turnstile.admit (a_Guard'unchecked_Access)),   "a class overrides a function of an imported class which names the pointer type of another");
       check (the_Turnstile.passes = 10 and a_Guard.checked = 1,     "and has done its work, with that of the function which it called");
 
-      check (a_Gate.admit (the_Sentry'unchecked_Access) = 0,         "and another overrides one which takes an access to the class of the first");
+      check (not Boolean (a_Gate.admit (the_Sentry'unchecked_Access)),   "and another overrides one which takes an access to the class of the first");
       check (the_Sentry.checked = 100 and a_Gate.passes = 1,        "which a function of the imported module calls");
 
-      check (pass (the_Turnstile'unchecked_Access, the_Sentry'unchecked_Access) = 0,   "C++ dispatches to both");
-      check (the_Turnstile.passes = 20 and the_Sentry.checked = 200,                   "each of which has done its work");
+      check (not Boolean (pass (the_Turnstile'unchecked_Access, the_Sentry'unchecked_Access)),   "C++ dispatches to both");
+      check (the_Turnstile.passes = 20 and the_Sentry.checked = 200,                             "each of which has done its work");
 
       Gate.set_mode (a_Gate, Guard.Strict);
-      check (a_Guard.check (a_Gate'Access) = 0 and a_Guard.checked = 2,   "the function which is not virtual, and decides the view, is called too");
+      check (not Boolean (a_Guard.check (a_Gate'Access)) and a_Guard.checked = 2,   "the function which is not virtual, and decides the view, is called too");
 
       Guard    .destruct_0 (a_Guard);
       Gate     .destruct_0 (a_Gate);

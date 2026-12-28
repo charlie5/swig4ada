@@ -15,7 +15,7 @@ is
       the_Name : constant String := Value (xml_node.name (node.all));
    begin
       append (Self.Names, the_Name & Integer'Image (Integer (Self.depth)) & " ");
-      return 1;     -- Carry on with the walk.
+      return interfaces.C.True;   -- Carry on with the walk.
    end for_each;
 
 

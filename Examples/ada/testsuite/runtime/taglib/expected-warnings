@@ -157,7 +157,6 @@ tlist.h: Warning 861: Unable to bind the function 'insert' of class 'VariantMapL
 tlist.h: Warning 861: Unable to bind the function 'find' of class 'VariantMapList', as one of its types is not known.
 tlist.h: Warning 861: Unable to bind the function 'cfind' of class 'VariantMapList', as one of its types is not known.
 tlist.h: Warning 861: Unable to bind the function 'erase' of class 'VariantMapList', as one of its types is not known.
-mp4item.h: Warning 861: Unable to bind the function 'construct' of class 'MP4_Item', as Ada cannot tell it from another of its name.
 tlist.h: Warning 861: Unable to bind the function 'construct' of class 'FrameList', as one of its types is not known.
 tlist.h: Warning 861: Unable to bind the function 'begin' of class 'FrameList', as one of its types is not known.
 tlist.h: Warning 861: Unable to bind the function 'cbegin' of class 'FrameList', as one of its types is not known.

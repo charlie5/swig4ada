@@ -30,7 +30,7 @@ begin
 
    check (f = 42 and f (7) = 7,                                         "a default argument whose value is a three way comparison");
 
-   check (ALIEN = 1,                                                    "a '#define' whose value compares a three way comparison");
+   check (Boolean (ALIEN),                                              "a '#define' whose value compares a three way comparison");
    check (SPACE = 1,                                                    "a constant variable");
    check (COMET = 1,                                                    "and a '%constant'");
 

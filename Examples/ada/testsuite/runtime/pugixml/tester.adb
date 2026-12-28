@@ -75,13 +75,13 @@ begin
       check (xml_attribute.as_int (xml_node.attribute (First, +Year'Access)) = 1999,   "an attribute, returned by value, gives its number");
       check (+xml_node.child_value (First, +Title'Access) = "Ada",                     "the text of a child");
       check (+xml_text.get (xml_node.text (xml_node.child (Second, +Title'Access))) = "Rust",   "a text handle, of the class which the node class names and which names it");
-      check (xml_node.empty (Third) /= 0,                  "the node after the last is the empty handle");
+      check (Boolean (xml_node.empty (Third)),             "the node after the last is the empty handle");
       check (+xml_node.name (xml_node.parent (Second)) = "library",   "a node gives its parent");
 
       declare
          Children : constant xml_node_range.Item := xml_node.children (Root);
       begin
-         check (xml_node_range.empty (Children) = 0,                                     "a node gives the range of its children, by value");
+         check (not Boolean (xml_node_range.empty (Children)),                           "a node gives the range of its children, by value");
          check (+xml_node.name (xml_node_iterator.dereference (xml_node_range.the_begin (Children)).all) = "book",
                 "whose first iterator reaches the first of them");
       end;
@@ -103,18 +103,18 @@ begin
       Number :          Natural            := 0;
       Each   :          xml_node.Item      := xml_node.first_child (Root);
    begin
-      check (xml_attribute.set_value (Count, int'(320)) /= 0,          "an attribute is added to a node which is added, and set by the overload of an integer");
+      check (Boolean (xml_attribute.set_value (Count, int'(320))),     "an attribute is added to a node which is added, and set by the overload of an integer");
       check (xml_attribute.as_int (xml_node.attribute (Added, +Pages'Access)) = 320,   "and is read back from the document");
-      check (xml_attribute.set_value (Count, double'(1.5)) /= 0 and xml_attribute.as_double (Count) = 1.5,   "the overload of a real number");
+      check (Boolean (xml_attribute.set_value (Count, double'(1.5))) and xml_attribute.as_double (Count) = 1.5,   "the overload of a real number");
 
-      while xml_node.empty (Each) = 0
+      while not Boolean (xml_node.empty (Each))
       loop
          Number := Number + 1;
          Each   := xml_node.next_sibling (Each);
       end loop;
 
       check (Number = 3,                                               "the children of a node are walked by their handles");
-      check (xml_node.remove_child (Root, Added'unrestricted_Access) /= 0,   "and one is removed");
+      check (Boolean (xml_node.remove_child (Root, Added'unrestricted_Access)),   "and one is removed");
    end changing;
 
    a_walker_declared_in_Ada :
@@ -123,7 +123,7 @@ begin
       the_Walker : aliased Collectors.Walker;     -- Its abstract parent is constructed by C++.
       Root       : constant xml_node.Item := xml_document.document_element (the_Document);
    begin
-      check (xml_node.traverse (Root, the_Walker'Access) /= 0,         "a tree is walked by a walker which is declared in Ada");
+      check (Boolean (xml_node.traverse (Root, the_Walker'Access)),    "a tree is walked by a walker which is declared in Ada");
       check (to_String (the_Walker.Names) = "book 0 title 1  2 book 0 title 1  2 ",   "whose function pugixml calls with each node, and its depth: " & to_String (the_Walker.Names));
 
       the_Walker.Names := null_unbounded_String;     -- GNAT does not finalise the components of a type which is derived from one of C++.

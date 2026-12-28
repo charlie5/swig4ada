@@ -47,17 +47,17 @@ is
 begin
    defines_as_C_works_them_out :
    begin
-      check (Whole (UNSIGNED_DIVISION)     = integer_of_UNSIGNED_DIVISION,      "'-1 / 2u' is a division of unsigned numbers");
-      check (Whole (UNSIGNED_DIVISION)     = 2147483647,                        "which is half of all ones");
-      check (WRAPPED_SUM                   = integer_of_WRAPPED_SUM,            "'0xFFFFFFFF + 1' wraps at the width of an unsigned");
-      check (Whole (HALF_OF_A_DIFFERENCE)  = integer_of_HALF_OF_A_DIFFERENCE,   "'(1u - 2) / 2' is unsigned throughout");
-      check (Whole (ALL_ONES_IS_MINUS_ONE) = integer_of_ALL_ONES_IS_MINUS_ONE,  "'-1 == 0xFFFFFFFF' compares them as unsigned");
-      check (CAST_WITHIN                   = integer_of_CAST_WITHIN,            "a cast to 'double' within an integer makes its division real");
-      check (CAST_WITHIN                   = 7,                                 "which is 7, and not 6");
-      check (SUM_OF_SHORTS                 = integer_of_SUM_OF_SHORTS,          "two shorts are added as ints");
-      check (SUM_OF_SHORTS                 = 60000,                             "which a short does not hold");
-      check (TWICE_AN_UNSIGNED             = integer_of_TWICE_AN_UNSIGNED,      "'2 * (unsigned) -1' is unsigned, and beyond an int");
-      check (Whole (GUARDED)               = integer_of_GUARDED,                "the right of '&&' is not worked out where the left is zero");
+      check (Whole (UNSIGNED_DIVISION)     = integer_of_UNSIGNED_DIVISION,              "'-1 / 2u' is a division of unsigned numbers");
+      check (Whole (UNSIGNED_DIVISION)     = 2147483647,                                "which is half of all ones");
+      check (WRAPPED_SUM                   = integer_of_WRAPPED_SUM,                    "'0xFFFFFFFF + 1' wraps at the width of an unsigned");
+      check (Whole (HALF_OF_A_DIFFERENCE)  = integer_of_HALF_OF_A_DIFFERENCE,           "'(1u - 2) / 2' is unsigned throughout");
+      check (swig.bool'Pos (ALL_ONES_IS_MINUS_ONE) = integer_of_ALL_ONES_IS_MINUS_ONE,  "'-1 == 0xFFFFFFFF' compares them as unsigned");
+      check (CAST_WITHIN                   = integer_of_CAST_WITHIN,                    "a cast to 'double' within an integer makes its division real");
+      check (CAST_WITHIN                   = 7,                                         "which is 7, and not 6");
+      check (SUM_OF_SHORTS                 = integer_of_SUM_OF_SHORTS,                  "two shorts are added as ints");
+      check (SUM_OF_SHORTS                 = 60000,                                     "which a short does not hold");
+      check (TWICE_AN_UNSIGNED             = integer_of_TWICE_AN_UNSIGNED,              "'2 * (unsigned) -1' is unsigned, and beyond an int");
+      check (swig.bool'Pos (GUARDED)               = integer_of_GUARDED,                "the right of '&&' is not worked out where the left is zero");
 
       check (A_THIRD            = real_of_A_THIRD,                              "'(double) 1 / 3' is a real third");
       check (OCTAL_BY_A_REAL    = real_of_OCTAL_BY_A_REAL,                      "an octal number is octal within a real expression");
@@ -73,17 +73,17 @@ begin
 
    constants_of_their_declared_Type :
    begin
-      check (all_ones_as_an_int               = integer_of_all_ones_as_an_int,   "'const int = 0xFFFFFFFF' is converted to an int");
-      check (all_ones_as_an_int               = -1,                              "which is -1");
-      check (the_top_bit                      = integer_of_the_top_bit,          "'1 << 31' is the least int");
-      check (all_ones_widened                 = value_of_all_ones_widened,       "'const unsigned long = ~0u' is all ones of an unsigned");
-      check (Whole (minus_one_unsigned)       = integer_of_minus_one_unsigned,   "'const long = -1u' is that number too");
-      check (all_ones_of_64                   = value_of_all_ones_of_64,         "'const unsigned long long = -1' is all ones of 64 bits");
-      check (Whole (all_ones_as_a_short)      = integer_of_all_ones_as_a_short,  "'const short = 0xFFFF' is -1");
-      check (Whole (three_hundred)            = integer_of_three_hundred,        "'const unsigned char = 300' wraps to 44");
-      check (Whole (five_is_true)             = integer_of_five_is_true,         "'const bool = 5' is true, which is 1");
-      check (truncated                        = integer_of_truncated,            "'const int = 2.9' is truncated");
-      check (chosen                           = integer_of_chosen,               "a conditional is worked out");
+      check (all_ones_as_an_int               = integer_of_all_ones_as_an_int,     "'const int = 0xFFFFFFFF' is converted to an int");
+      check (all_ones_as_an_int               = -1,                                "which is -1");
+      check (the_top_bit                      = integer_of_the_top_bit,            "'1 << 31' is the least int");
+      check (all_ones_widened                 = value_of_all_ones_widened,         "'const unsigned long = ~0u' is all ones of an unsigned");
+      check (Whole (minus_one_unsigned)       = integer_of_minus_one_unsigned,     "'const long = -1u' is that number too");
+      check (all_ones_of_64                   = value_of_all_ones_of_64,           "'const unsigned long long = -1' is all ones of 64 bits");
+      check (Whole (all_ones_as_a_short)      = integer_of_all_ones_as_a_short,    "'const short = 0xFFFF' is -1");
+      check (Whole (three_hundred)            = integer_of_three_hundred,          "'const unsigned char = 300' wraps to 44");
+      check (swig.bool'Pos (five_is_true)             = integer_of_five_is_true,   "'const bool = 5' is true, which is 1");
+      check (truncated                        = integer_of_truncated,              "'const int = 2.9' is truncated");
+      check (chosen                           = integer_of_chosen,                 "a conditional is worked out");
 
       check (double (three_tenths)            = real_of_three_tenths,            "'const float = 0.1 * 3' is worked out in double, and rounded");
       check (double (three_tenths_of_float)   = real_of_three_tenths_of_float,   "and of a float which is known, in float");
@@ -327,13 +327,13 @@ begin
       check (Whole (char32_t'Pos (a_point_letter)) = integer_of_a_point_letter and char32_t'Pos (a_point_letter) = 16#1_F600#,
                                                                                  "and one of 'char32_t', beyond sixteen bits");
 
-      check (Whole (a_flag) = integer_of_a_flag and a_flag = 1,                  "a constant of a typedef of 'bool' which is true");
-      check (Whole (no_flag) = integer_of_no_flag and no_flag = 0,               "and one which is false");
+      check (swig.bool'Pos (a_flag) = integer_of_a_flag and Boolean (a_flag),          "a constant of a typedef of 'bool' which is true");
+      check (swig.bool'Pos (no_flag) = integer_of_no_flag and not Boolean (no_flag),   "and one which is false");
 
       check (Whole (char'Pos (Lettering.held))     = position_of_held and Lettering.held = 'h',
                                                                                  "a static constant member of a typedef of 'char' has its value");
       check (Whole (wchar_t'Pos (Lettering.broad)) = integer_of_broad,           "as has one of a typedef of 'wchar_t'");
-      check (Whole (Lettering.set)                 = integer_of_set,             "and one of a typedef of 'bool'");
+      check (swig.bool'Pos (Lettering.set)                 = integer_of_set,     "and one of a typedef of 'bool'");
 
       check (Whole (char'Pos (A_CAST_LETTER))  = position_of_A_CAST_LETTER and A_CAST_LETTER = 'd',
                                                                                  "a '#define' of a character which is cast to a typedef of 'char' is a constant of it");
@@ -403,20 +403,20 @@ begin
       check (A_REAL_OF_A_D = real_of_a_d and A_REAL_OF_A_D = 100.0,                  "and one which is the value of a 'double'");
 
       check (Whole (wchar_t'Pos  (A_CAST_WIDE))        = integer_of_A_CAST_WIDE and A_CAST_WIDE = wchar_t'Val (97),
-                                                                                     "'#define ((wchar_t) L'a')' is a constant of 'wchar_t'");
+                                                                                                     "'#define ((wchar_t) L'a')' is a constant of 'wchar_t'");
       check (Whole (wchar_t'Pos  (A_CAST_WIDE_LETTER)) = integer_of_A_CAST_WIDE_LETTER,
-                                                                                     "one which is cast to a typedef of 'wchar_t' is of the typedef");
+                                                                                                     "one which is cast to a typedef of 'wchar_t' is of the typedef");
       check (Whole (char16_t'Pos (A_CAST_UNIT))        = integer_of_A_CAST_UNIT and char16_t'Pos (A_CAST_UNIT) = 16#20AC#,
-                                                                                     "one of 'char16_t', of a universal character name");
+                                                                                                     "one of 'char16_t', of a universal character name");
       check (Whole (wchar_t'Pos  (A_CAST_ACCENT))      = integer_of_A_CAST_ACCENT and wchar_t'Pos (A_CAST_ACCENT) = 16#E9#,
-                                                                                     "one of a character which the source holds as two bytes of UTF-8");
+                                                                                                     "one of a character which the source holds as two bytes of UTF-8");
       check (Whole (char32_t'Pos (A_CAST_POINT))       = integer_of_A_CAST_POINT and char32_t'Pos (A_CAST_POINT) = 16#1_F600#,
-                                                                                     "one of 'char32_t', beyond sixteen bits");
+                                                                                                     "one of 'char32_t', beyond sixteen bits");
       check (Whole (wchar_t'Pos  (A_CAST_OF_A_CHAR))   = integer_of_A_CAST_OF_A_CHAR,  "a 'char' which is cast to 'wchar_t'");
-      check (Whole (A_CAST_TRUTH) = integer_of_A_CAST_TRUTH and A_CAST_TRUTH = 1,    "'#define ((bool) true)' is a constant which is true");
-      check (Whole (A_CAST_FLAG)  = integer_of_A_CAST_FLAG  and A_CAST_FLAG  = 0,    "and one which is cast to a typedef of 'bool' is of it");
-      check (A_WIDE_AS_AN_INT = integer_of_A_WIDE_AS_AN_INT,                         "a wide character which is cast to 'int' is a number");
-      check (A_WIDE_SUM       = integer_of_A_WIDE_SUM and A_WIDE_SUM = 234,          "and so is a sum of one which a universal character name gives");
+      check (swig.bool'Pos (A_CAST_TRUTH) = integer_of_A_CAST_TRUTH and Boolean (A_CAST_TRUTH),      "'#define ((bool) true)' is a constant which is true");
+      check (swig.bool'Pos (A_CAST_FLAG)  = integer_of_A_CAST_FLAG  and not Boolean (A_CAST_FLAG),   "and one which is cast to a typedef of 'bool' is of it");
+      check (A_WIDE_AS_AN_INT = integer_of_A_WIDE_AS_AN_INT,                                         "a wide character which is cast to 'int' is a number");
+      check (A_WIDE_SUM       = integer_of_A_WIDE_SUM and A_WIDE_SUM = 234,                          "and so is a sum of one which a universal character name gives");
 
       check (         (for all Each in wide_marks'Range => Whole (wchar_t'Pos (wide_marks (Each))) = wide_mark_at (int (Each)))
              and then wide_marks'Length = 3,                                         "an array of 'wchar_t' with a value has its elements");
@@ -694,7 +694,7 @@ begin
       check (         SIZED_BELOW_ZERO  = integer_of_SIZED_BELOW_ZERO
              and then SIZED_BELOW_ZERO  = -96,                                       "so that less than it is below zero");
       check (SIZED_ABOVE_ZERO = unsigned_of_SIZED_ABOVE_ZERO,                        "where a size which is not cast has no sign, and wraps");
-      check (Whole (SIZED_IS_WIDE) = integer_of_SIZED_IS_WIDE,                       "a size is compared");
+      check (swig.bool'Pos (SIZED_IS_WIDE) = integer_of_SIZED_IS_WIDE,               "a size is compared");
       check (SIZED_CHOSEN          = integer_of_SIZED_CHOSEN,                        "and chosen by");
       check (Whole (SIZED_TYPEDEF) = integer_of_SIZED_TYPEDEF,                       "the size of a typedef is that of its type of Ada");
       check (Whole (SIZED_FOUR)    = integer_of_SIZED_FOUR,                          "and that of an array is the size of its elements");
@@ -914,7 +914,7 @@ begin
                                                                             "an array of four thousand numbers");
       check ((for all Each in long_marks'Range => char32_t'Pos (long_marks (Each)) = long_mark_at (int (Each))) and long_marks'Length = 2048,
                                                                             "one of two thousand wide characters");
-      check (is_long_text (long_text) /= 0 and interfaces.C.Strings.Strlen (long_text) = 5 * 512 * 15,
+      check (Boolean (is_long_text (long_text)) and interfaces.C.Strings.Strlen (long_text) = 5 * 512 * 15,
                                                                             "and a text of thirty-eight thousand characters");
    end Values_longer_than_a_Line_may_be;
 

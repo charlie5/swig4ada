@@ -158,7 +158,7 @@ begin
          for the_Wefts'Address use Warp.wefts (the_Warp);
          pragma Import (C, the_Wefts);
       begin
-         check (the_Wefts.n = 4 and Binding.is_the_warp (Weft.warps (the_Weft)) /= 0 and Weft.warps (the_Weft).all.n = 3,
+         check (the_Wefts.n = 4 and Boolean (Binding.is_the_warp (Weft.warps (the_Weft))) and Weft.warps (the_Weft).all.n = 3,
                                                            "two classes each of which gives a pointer to a typedef of a pointer to the other");
       end;
    end Rings_through_a_Typedef_of_a_Pointer;

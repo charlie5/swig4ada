@@ -64,13 +64,13 @@ begin
       RawCompress (Input, Length, packed_Bytes, packed_Length'unchecked_Access);
 
       check (packed_Length in 1 .. Length - 1 and packed_Length <= MaxCompressedLength (Length),
-                                                                    "a buffer of Ada is compressed into another, and its length is set through a pointer");
-      check (IsValidCompressedBuffer (packed_Bytes, packed_Length) /= 0
-             and IsValidCompressedBuffer (Input, Length) = 0,       "what is compressed is told from what is not");
-      check (GetUncompressedLength (packed_Bytes, packed_Length, Found'unchecked_Access) /= 0 and Found = Length,
-                                                                    "the length of the text is read from what is compressed");
-      check (RawUncompress (packed_Bytes, packed_Length, unpacked_Bytes) /= 0 and unpacked_Text = the_Text,
-                                                                    "and it is expanded to the text");
+                                                                          "a buffer of Ada is compressed into another, and its length is set through a pointer");
+      check (        Boolean (IsValidCompressedBuffer (packed_Bytes, packed_Length))
+             and not Boolean (IsValidCompressedBuffer (Input, Length)),   "what is compressed is told from what is not");
+      check (Boolean (GetUncompressedLength (packed_Bytes, packed_Length, Found'unchecked_Access)) and Found = Length,
+                                                                          "the length of the text is read from what is compressed");
+      check (Boolean (RawUncompress (packed_Bytes, packed_Length, unpacked_Bytes)) and unpacked_Text = the_Text,
+                                                                          "and it is expanded to the text");
    end raw_Buffers;
 
    --  Options are a class with one member and two constructors, which is passed by value; its levels are static
@@ -91,7 +91,7 @@ begin
       clear;
       RawCompress (Input, Length, packed_Bytes, higher_Length'unchecked_Access, Higher);
       check (higher_Length in 1 .. Length - 1
-             and then RawUncompress (packed_Bytes, higher_Length, unpacked_Bytes) /= 0
+             and then Boolean (RawUncompress (packed_Bytes, higher_Length, unpacked_Bytes))
              and then unpacked_Text = the_Text,                     "a text is compressed with options which are passed by value");
    end with_Options;
 
@@ -105,7 +105,7 @@ begin
       check (Compress (Input, Length, Compressed'unchecked_Access) = swig.std_Strings.Length (Compressed)
              and swig.std_Strings.Length (Compressed) = packed_Length,
                                                                     "a text is compressed into a string of the library, to the same length");
-      check (Uncompress (c_str (Compressed), swig.std_Strings.Length (Compressed), Uncompressed'unchecked_Access) /= 0
+      check (Boolean (Uncompress (c_str (Compressed), swig.std_Strings.Length (Compressed), Uncompressed'unchecked_Access))
              and to_Ada (Uncompressed) = the_Text,                  "and expanded into another");
       destruct (Uncompressed);
       destruct (Compressed);
@@ -152,7 +152,7 @@ begin
       check (Written = packed_Length and ByteArraySource.Available (the_Source'Access) = 0,
                                                                     "a source is compressed into a sink, and is used up");
       clear;
-      check (RawUncompress (packed_Bytes, Written, unpacked_Bytes) /= 0 and unpacked_Text = the_Text,
+      check (Boolean (RawUncompress (packed_Bytes, Written, unpacked_Bytes)) and unpacked_Text = the_Text,
                                                                     "and what the sink was given is the text, compressed");
 
       ByteArraySource       .destruct_0 (the_Source);
@@ -171,11 +171,11 @@ begin
    begin
       --  Reading the length takes it from the source, so the source which is expanded is another.
       --
-      check (GetUncompressedLength (Another'unchecked_Access, Found'unchecked_Access) /= 0 and size_t (Found) = Length,
+      check (Boolean (GetUncompressedLength (Another'unchecked_Access, Found'unchecked_Access)) and size_t (Found) = Length,
                                                                     "the length of the text is read from a source");
       check (ByteArraySource.Available (Another'Access) < packed_Length,
                                                                     "which it is taken from");
-      check (Uncompress (the_Source'unchecked_Access, the_Sink'unchecked_Access) /= 0,
+      check (Boolean (Uncompress (the_Source'unchecked_Access, the_Sink'unchecked_Access)),
                                                                     "a source is expanded into a sink which Ada declares");
       check (the_Sink.Calls > 0 and the_Sink.Count = the_Text'Length,
                                                                     "which C++ appends to through its vtable");

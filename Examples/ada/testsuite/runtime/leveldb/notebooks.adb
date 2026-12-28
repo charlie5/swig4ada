@@ -183,7 +183,7 @@ is
    is
       pragma Unreferenced (Self, property, value);
    begin
-      return 0;
+      return interfaces.C.False;
    end GetProperty;
 
 

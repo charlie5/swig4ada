@@ -54,6 +54,8 @@ with
      virtual_classes.Rounded,
      virtual_classes.Wrecked,
      virtual_classes.Salvaged,
+     virtual_classes.Flagged,
+     virtual_classes.Reflagged,
      virtual_classes.Glance,
      virtual_classes.Gaze,
      virtual_classes.Loud,
@@ -70,6 +72,7 @@ with
      virtual_classes.Smoky,
      virtual_classes.Unnamed_one,
      Wages,
+     Flags,
      Tunings,
      Lamps,
      virtual_classes.Drawing,
@@ -1155,25 +1158,25 @@ begin
       the_Salvaged : aliased Salvaged.Item := Salvaged.construct;
       the_Wages    : aliased Wages   .Item := (Waged.construct with null record);
    begin
-      check (         Waged.Item'Class (the_Waged).the_Pay          = 10
-             and then Waged.Item'Class (the_Waged).pay              = 1,
+      check (         Waged.Item'Class (the_Waged).the_Pay                                  = 10
+             and then Waged.Item'Class (the_Waged).pay                                      = 1,
                                                              "a virtual function whose name is that of an inherited one but for its case has a place of its own");
-      check (         Waged.Item'Class (the_Waged).the_rate         = 20
-             and then Waged.Item'Class (the_Waged).rate             = 2,
+      check (         Waged.Item'Class (the_Waged).the_rate                                 = 20
+             and then Waged.Item'Class (the_Waged).rate                                     = 2,
                                                              "so has one which is not constant, where the inherited one is");
-      check (         Waged.Item'Class (the_Waged).the_owed (5)     = 35
-             and then Waged.Item'Class (the_Waged).owed (1)         = 3,
-                                                             "and one whose parameter is of a type which Ada has as the same");
-      check (Waged.Item'Class (the_Waged).wage                      = 40,
+      check (         Waged.Item'Class (the_Waged).the_owed (interfaces.C.char16_t'Val (5)) = 35
+             and then Waged.Item'Class (the_Waged).owed (interfaces.C.wchar_t'Val (1))      = 3,
+                                                             "and one whose parameter is of a type which the tool has as the same");
+      check (Waged.Item'Class (the_Waged).wage                                              = 40,
                                                              "and the function after them is called at its own place");
-      check (         Salaried.Item'Class (the_Salaried).the_Pay      = 11
-             and then Salaried.Item'Class (the_Salaried).pay          = 1
-             and then Salaried.Item'Class (the_Salaried).the_rate     = 21
-             and then Salaried.Item'Class (the_Salaried).rate         = 2
-             and then Salaried.Item'Class (the_Salaried).owed (1)     = 5
-             and then Salaried.Item'Class (the_Salaried).the_owed (5) = 35
-             and then Salaried.Item'Class (the_Salaried).wage         = 40
-             and then Salaried.Item'Class (the_Salaried).salary       = 50,
+      check (         Salaried.Item'Class (the_Salaried).the_Pay                                  = 11
+             and then Salaried.Item'Class (the_Salaried).pay                                      = 1
+             and then Salaried.Item'Class (the_Salaried).the_rate                                 = 21
+             and then Salaried.Item'Class (the_Salaried).rate                                     = 2
+             and then Salaried.Item'Class (the_Salaried).owed (interfaces.C.wchar_t'Val (1))      = 5
+             and then Salaried.Item'Class (the_Salaried).the_owed (interfaces.C.char16_t'Val (5)) = 35
+             and then Salaried.Item'Class (the_Salaried).wage                                     = 40
+             and then Salaried.Item'Class (the_Salaried).salary                                   = 50,
                                                              "a class below overrides each of them, and no other");
       check (         Met.Item'Class (the_Met).the_Pay              = 5
              and then Met.Item'Class (the_Met).pay                  = 1
@@ -1200,6 +1203,30 @@ begin
                                                              "C++ calls each of the two which a type of Ada overrides");
       Waged.destruct_0 (Waged.Item (the_Wages));
    end Functions_which_Ada_would_take_for_an_Override;
+
+   Functions_which_a_Truth_tells_apart :     -- 'mark (bool)' beside 'mark (unsigned char)', of one class.
+   declare
+      Five          : constant interfaces.C.unsigned_char := 5;
+      the_Flagged   : aliased Flagged  .Item := Flagged  .construct;
+      the_Reflagged : aliased Reflagged.Item := Reflagged.construct;
+      the_Flags     : aliased Flags    .Item := (Flagged.construct with null record);
+   begin
+      check (         Flagged.Item'Class (the_Flagged).mark (interfaces.C.True)      = 1
+             and then Flagged.Item'Class (the_Flagged).mark (interfaces.C.False)     = 2
+             and then Flagged.Item'Class (the_Flagged).mark (Five)                   = 15
+             and then Flagged.Item'Class (the_Flagged).marked                        = 3,
+                                                             "a virtual function which takes a 'bool' is bound beside one of its name which takes an 'unsigned char'");
+      check (         Reflagged.Item'Class (the_Reflagged).mark (interfaces.C.True)  = 1
+             and then Reflagged.Item'Class (the_Reflagged).mark (Five)               = 25
+             and then Reflagged.Item'Class (the_Reflagged).marked                    = 3
+             and then Reflagged.Item'Class (the_Reflagged).remarked                  = 4,
+                                                             "a class below overrides one of the two, and the function after them is called at its own place");
+      check (         flagged_marks (the_Flagged'unchecked_Access)                   = 1215
+             and then flagged_marks (the_Reflagged'unchecked_Access)                 = 1225
+             and then flagged_marks (the_Flags'unchecked_Access)                     = 7845,
+                                                             "and C++ calls each of the two which a type of Ada overrides");
+      Flagged.destruct_0 (Flagged.Item (the_Flags));
+   end Functions_which_a_Truth_tells_apart;
 
    Functions_whose_Name_is_anothers_but_for_its_Case :     -- Of one class.
    declare

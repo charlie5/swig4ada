@@ -258,7 +258,7 @@ begin
 
       check (Raised = 4,                                                       "a longer string raises for it");
 
-      check (afters_are_kept (the_Pupil'unchecked_Access) /= 0,                "the character which follows each array that may be filled is as it was");
+      check (Boolean (afters_are_kept (the_Pupil'unchecked_Access)),           "the character which follows each array that may be filled is as it was");
       check (Pupil.number (the_Pupil'Access) = 5,                              "and so is the member which follows them all");
 
       Pupil.destruct_0 (the_Pupil);
@@ -453,7 +453,7 @@ begin
          end;
 
          check (Raised = 2,                                                    "and a longer string raises for it");
-         check (thing_afters_are_kept (the_Held) /= 0,                         "the character which follows each array is as it was");
+         check (Boolean (thing_afters_are_kept (the_Held)),                    "the character which follows each array is as it was");
 
          Handle.set_label      (the_Handle, Long);
          Handle.set_wide_label (the_Handle, wide_Long);
@@ -544,7 +544,7 @@ begin
 
          check (Raised,                                                        "a longer string raises");
          check (grade_of (its_Pupil) = "t2..",                                 "and sets nothing");
-         check (afters_are_kept (its_Pupil) /= 0,                              "the character which follows each array is as it was");
+         check (Boolean (afters_are_kept (its_Pupil)),                         "the character which follows each array is as it was");
 
          Tutor.destruct_0 (the_Tutor);
       end;

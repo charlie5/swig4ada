@@ -7,7 +7,7 @@ is
    begin
       Self.Calls := Self.Calls + 1;
       Self.Last  := percentage;
-      return 1;     -- Carry on with the import.
+      return interfaces.C.True;   -- Carry on with the import.
    end Update;
 
 

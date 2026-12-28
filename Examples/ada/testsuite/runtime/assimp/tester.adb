@@ -73,7 +73,7 @@ begin
       All_Kinds    : constant unsigned       := 15;     -- Every severity.
       the_Scene    : aiScene.Pointer;
    begin
-      check (Logger.attachStream (Logging, the_Log'unchecked_Access, All_Kinds) /= 0,
+      check (Boolean (Logger.attachStream (Logging, the_Log'unchecked_Access, All_Kinds)),
              "a log stream which is derived in Ada is attached to the logger");
       Importer.SetProgressHandler (the_Importer, the_Progress'unchecked_Access);
 
@@ -117,7 +117,7 @@ begin
              "and the importer says why: " & String'(Strings.Value (Importer.GetErrorString (the_Importer))));
 
       Importer.SetProgressHandler (the_Importer, null);     -- The importer gives it back, and does not delete it.
-      check (Logger.detachStream (Logging, the_Log'unchecked_Access, All_Kinds) /= 0,
+      check (Boolean (Logger.detachStream (Logging, the_Log'unchecked_Access, All_Kinds)),
              "and the log stream is detached, so that the logger does not delete it");
       DefaultLogger.kill;
 

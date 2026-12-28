@@ -229,7 +229,7 @@ begin
       check (anonymous_enum_3'enum_Rep (PICKED_BY_IT) = 10,                              "a '>' chooses");
       check (SHIFTED = BOTH_OF_THEM,                                                     "and compares a number which is shifted");
 
-      check (LESS_AS_AN_INT = 1   and MORE_AS_A_BOOL = 0   and OF_THREE = 30,            "a comparison is the value of a constant");
+      check (LESS_AS_AN_INT = 1   and not Boolean (MORE_AS_A_BOOL)   and OF_THREE = 30,   "a comparison is the value of a constant");
 
       check (Ranged_2.anonymous_enum_4'enum_Rep (Ranged_2.within) = 1,                   "one of a parameter of a template, which its argument gives");
       check (Ranged_2.Item'Size = 4 * 8,                                                 "and one which is the bound of an array");
@@ -250,7 +250,7 @@ begin
       Third : Counts   .Pointer := Counts   .new_Item;
       Value : Forwards_int.Item;
    begin
-      check (YES = 1   and NO = 0,                                                       "the constants of an '&&' in the arguments of a template");
+      check (Boolean (YES)   and not Boolean (NO),                                       "the constants of an '&&' in the arguments of a template");
       check (Both_hold.which (Both .all) = 1,                                            "which a '!' follows");
       check (One_holds.which (One  .all) = 2,                                            "or a bracket");
       check (Counts   .which (Third.all) = 3,                                            "or a comparison");

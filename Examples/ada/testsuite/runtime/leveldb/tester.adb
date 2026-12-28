@@ -75,7 +75,7 @@ is
    begin
       Cursor.SeekToFirst;
 
-      while Cursor.Valid /= 0
+      while Cursor.Valid
       loop
          ada.Strings.unbounded.append (Keys, +Cursor.key & " ");
          Cursor.Next;
@@ -99,11 +99,11 @@ begin
       Prefix : aliased Slice.Item := Slice.construct (Hel);
       Part   : aliased Slice.Item := Slice.construct (Hello, 2);
    begin
-      check (Slice.size (a) = 5 and Slice.empty (a) = 0,              "a slice is made from a string of C");
-      check (+a = "hello",                                            "and gives its characters as a string of C++");
-      check (Slice.size (Part) = 2 and +Part = "he",                  "one is made from a part of a string");
-      check (Slice.compare (a, b'unchecked_Access) < 0,               "slices are compared");
-      check (Slice.starts_with (a, Prefix'unchecked_Access) /= 0,     "and one begins with another");
+      check (Slice.size (a) = 5 and not Boolean (Slice.empty (a)),       "a slice is made from a string of C");
+      check (+a = "hello",                                               "and gives its characters as a string of C++");
+      check (Slice.size (Part) = 2 and +Part = "he",                     "one is made from a part of a string");
+      check (Slice.compare (a, b'unchecked_Access) < 0,                  "slices are compared");
+      check (Boolean (Slice.starts_with (a, Prefix'unchecked_Access)),   "and one begins with another");
 
       Slice.remove_prefix (a, 3);
       check (+a = "lo",                                               "a function changes the slice which it is called on");
@@ -121,11 +121,11 @@ begin
       Good   : aliased Status.Item;
       Bad    : aliased Status.Item;
    begin
-      check (Status.ok (Good) /= 0,                                   "a status which Ada declares is constructed, and is that of success");
+      check (Boolean (Status.ok (Good)),                              "a status which Ada declares is constructed, and is that of success");
 
       Status.NotFound (Detail'unchecked_Access, Empty'unchecked_Access, Bad'unchecked_Access);
-      check (Status.ok (Bad) = 0 and Status.IsNotFound (Bad) /= 0,    "a function returns a status, which replaces an object of the caller");
-      check (Text_of (Bad) = "NotFound: no such key",                 "and which holds its message");
+      check (not Boolean (Status.ok (Bad)) and Boolean (Status.IsNotFound (Bad)),   "a function returns a status, which replaces an object of the caller");
+      check (Text_of (Bad) = "NotFound: no such key",                               "and which holds its message");
 
       Status.destruct (Bad);
       Status.destruct (Good);
@@ -163,20 +163,20 @@ begin
          the_DB.Get (Reading'unchecked_Access, k'unchecked_Access, Found'unchecked_Access, Outcome'unchecked_Access);
          free (the_Key);
 
-         return (if Status.ok (Outcome) /= 0 then to_Ada (Found) else "<" & Text_of (Outcome) & ">");
+         return (if Status.ok (Outcome) then to_Ada (Found) else "<" & Text_of (Outcome) & ">");
       end get;
 
    begin
-      check (the_Options.create_if_missing = 0 and the_Options.max_open_files = 1000,   "the options have the values which their constructor gives them");
-      check (Writing.sync = 0 and Reading.fill_cache /= 0,            "as have those for writing and reading");
+      check (not Boolean (the_Options.create_if_missing) and the_Options.max_open_files = 1000,   "the options have the values which their constructor gives them");
+      check (not Boolean (Writing.sync) and Boolean (Reading.fill_cache),   "as have those for writing and reading");
 
-      the_Options.create_if_missing := 1;
+      the_Options.create_if_missing := True;
 
       DB.Open (the_Options'unchecked_Access, Folder'unchecked_Access, the_DB'unchecked_Access, Outcome'unchecked_Access);
-      check (Status.ok (Outcome) /= 0 and the_DB /= null,             "a database is opened: " & Text_of (Outcome));
+      check (Boolean (Status.ok (Outcome)) and the_DB /= null,        "a database is opened: " & Text_of (Outcome));
 
       put ("cherry", "red");
-      check (Status.ok (Outcome) /= 0,                                "a pure virtual function of the database is called, through the object which C++ made");
+      check (Boolean (Status.ok (Outcome)),                           "a pure virtual function of the database is called, through the object which C++ made");
       put ("apple",  "green");
       put ("banana", "yellow");
 
@@ -197,7 +197,7 @@ begin
          WriteBatch.Put    (the_Batch, k2'unchecked_Access, v2'unchecked_Access);
 
          the_DB.Write (Writing'unchecked_Access, the_Batch'unchecked_Access, Outcome'unchecked_Access);
-         check (Status.ok (Outcome) /= 0,                             "a batch of changes is written");
+         check (Boolean (Status.ok (Outcome)),                        "a batch of changes is written");
          check (get ("apple") = "<NotFound: >" and get ("elderberry") = "black",   "each of which is made");
 
          WriteBatch.destruct (the_Batch);
@@ -211,7 +211,7 @@ begin
       DB.destruct (the_DB.all);     -- Closes the database, which was made by C++ with 'new'.
 
       DestroyDB (Folder'unchecked_Access, the_Options'unchecked_Access, Outcome'unchecked_Access);
-      check (Status.ok (Outcome) /= 0,                                "the database is removed");
+      check (Boolean (Status.ok (Outcome)),                           "the database is removed");
 
       destruct (Found);
       Status.destruct (Outcome);
@@ -225,11 +225,11 @@ begin
       the_DB      : aliased DB.Pointer;
       Outcome     : aliased Status.Item;
    begin
-      the_Options.create_if_missing := 1;
+      the_Options.create_if_missing := True;
       the_Options.comparator        := Comparator.Item (the_Order)'unchecked_Access;
 
       DB.Open (the_Options'unchecked_Access, Folder'unchecked_Access, the_DB'unchecked_Access, Outcome'unchecked_Access);
-      check (Status.ok (Outcome) /= 0 and the_DB /= null,             "a database is opened with a comparator which is declared in Ada: " & Text_of (Outcome));
+      check (Boolean (Status.ok (Outcome)) and the_DB /= null,        "a database is opened with a comparator which is declared in Ada: " & Text_of (Outcome));
 
       for Each of String'("bdac")
       loop

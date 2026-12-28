@@ -1826,7 +1826,7 @@ begin
       check (    eu_size_of (1) = 8
              and Eu_holds.s (the_Holds).all = 300
              and Eu_holds.n (the_Holds).all = 70_000
-             and eu_is_second (the_Holds) /= 0,
+             and Boolean (eu_is_second (the_Holds)),
                                                                    "a class with a member of an enumeration whose underlying type is not known is made by C++, and its other members are reached");
       Eu_holds.n (the_Holds).all := 5;
       check (eu_holds_sum (the_Holds) = Character'Pos ('c') + 1 + 300 + 5,
@@ -2246,7 +2246,7 @@ begin
       check (    Aligned_page.Item'Object_Size / 8 = Integer (aligned_size_of (8))
              and Aligned_page.Item'Alignment       = Integer (aligned_alignment_of (8))
              and aligned_alignment_of (8) = 4096
-             and aligned_page_placed (the_Page'unchecked_Access) /= 0 and aligned_page_placed (a_Page.all'unchecked_Access) /= 0,
+             and Boolean (aligned_page_placed (the_Page'unchecked_Access)) and Boolean (aligned_page_placed (a_Page.all'unchecked_Access)),
                                                                      "a member which is aligned to a page is so in an object which Ada declares, or allocates");
       check (aligned_size_of (6) = 64 and aligned_size_of (7) = 64,
                                                                      "a class with virtual functions and such a member is made by C++, and so is one derived from it");

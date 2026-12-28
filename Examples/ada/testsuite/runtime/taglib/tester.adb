@@ -77,8 +77,8 @@ begin
    begin
       free (Hello_Text);     -- The string of TagLib has a copy.
 
-      check (Text.length (Hello) = 5 and +Hello = "Hello",                 "a string is made from a string of C, and has its characters");
-      check (Text.isEmpty (Empty) /= 0 and Text.isEmpty (Hello) = 0,       "a string which Ada declares is constructed, and is empty");
+      check (Text.length (Hello) = 5 and +Hello = "Hello",                            "a string is made from a string of C, and has its characters");
+      check (Boolean (Text.isEmpty (Empty)) and not Boolean (Text.isEmpty (Hello)),   "a string which Ada declares is constructed, and is empty");
 
       Text.upper (Hello, Upper'unchecked_Access);
       check (+Upper = "HELLO" and +Hello = "Hello",                        "a function returns a string, which replaces an object of the caller");
@@ -133,9 +133,9 @@ begin
       the_File   : aliased  taglib.FileRef.Item    := taglib.FileRef.construct (Name);
       Properties : constant taglib.AudioProperties.Pointer := taglib.FileRef.audioProperties (the_File);
    begin
-      check (taglib.FileRef.isNull (the_File) = 0,                         "it is opened by a handle which Ada declares");
+      check (not Boolean (taglib.FileRef.isNull (the_File)),               "it is opened by a handle which Ada declares");
       check (taglib.FileRef.file (the_File) /= null
-             and then taglib.FileRef.file (the_File).isValid /= 0,         "which holds a file that C++ made, of a class which TagLib chose");
+             and then Boolean (taglib.FileRef.file (the_File).isValid),    "which holds a file that C++ made, of a class which TagLib chose");
       check (Properties /= null,                                           "and which has its audio properties");
       check (Properties.sampleRate = 44_100 and Properties.channels = 2,   "which are read through the vtable: the rate and the channels");
       check (Properties.lengthInMilliseconds = 1_000,                      "and the length");
@@ -161,21 +161,21 @@ begin
       free (Artist_Text);
       free (Key_Text);
 
-      check (the_Tag /= null and then the_Tag.isEmpty /= 0,                "a file has a tag, which is empty");
+      check (the_Tag /= null and then Boolean (the_Tag.isEmpty),           "a file has a tag, which is empty");
 
       the_Tag.setTitle  (Title 'unchecked_Access);     -- Pure virtual functions, called through the vtable.
       the_Tag.setArtist (Artist'unchecked_Access);
       the_Tag.setYear   (2026);
       the_Tag.setTrack  (7);
-      check (the_Tag.isEmpty = 0 and the_Tag.year = 2026,                  "pure virtual functions of the tag are called on the object which C++ made");
+      check (not Boolean (the_Tag.isEmpty) and the_Tag.year = 2026,        "pure virtual functions of the tag are called on the object which C++ made");
 
       taglib.FileRef.properties (the_File, Properties'unchecked_Access);
-      check (taglib.PropertyMap.contains (Properties, Key'unchecked_Access) /= 0,
+      check (Boolean (taglib.PropertyMap.contains (Properties, Key'unchecked_Access)),
                                                                            "its properties are returned as a map, which has the artist");
       check (taglib.SimplePropertyMap.size (taglib.PropertyMap.as_SimplePropertyMap (Properties).all) = 4,
                                                                            "and the title, the year and the track");
 
-      check (taglib.FileRef.save (the_File) /= 0,                          "the file is saved");
+      check (Boolean (taglib.FileRef.save (the_File)),                     "the file is saved");
 
       taglib.PropertyMap.destruct (Properties);
       Text.destruct (Key);
@@ -196,7 +196,7 @@ begin
    begin
       check (Previous = the_Resolver'unchecked_Access,                     "a resolver which is declared in Ada is given to TagLib");
       check (the_Resolver.Calls = 1,                                       "which calls it when a file is opened");
-      check (taglib.FileRef.isNull (the_File) = 0,                         "and opens the file itself, as the resolver made none");
+      check (not Boolean (taglib.FileRef.isNull (the_File)),               "and opens the file itself, as the resolver made none");
 
       the_Tag.title  (Title 'unchecked_Access);     -- Virtual functions which return a string, called through their wrappers.
       the_Tag.artist (Artist'unchecked_Access);
@@ -225,9 +225,9 @@ begin
       --  tags are of 'TagLib::RIFF::Info::Tag' and 'TagLib::ID3v2::Tag', which are 'Info_Tag' and 'ID3v2_Tag', beside
       --  the 'Tag' of 'TagLib::Tag'. (Until 2026-12-06 the core's error ended the run on the second class of a name.)
       --
-      check (         taglib.File    .isValid     (the_File'Access) /= 0
-             and then taglib.WAV_File.hasID3v2Tag (the_File'Access) /= 0
-             and then taglib.WAV_File.hasInfoTag  (the_File'Access) /= 0,  "the file is opened as the class of its format, which is named after its namespace, and has the two tags which were saved");
+      check (         Boolean (taglib.File    .isValid     (the_File'Access))
+             and then Boolean (taglib.WAV_File.hasID3v2Tag (the_File'Access))
+             and then Boolean (taglib.WAV_File.hasInfoTag  (the_File'Access)),  "the file is opened as the class of its format, which is named after its namespace, and has the two tags which were saved");
 
       --  The offsets of a file are numbers: 'using offset_t = off_t;', of a type of POSIX which the interface file
       --  shows the tool by '%include <sys_types.i>'. (Until 2026-12-18 it did not, and the tool made a class which is
@@ -277,10 +277,10 @@ begin
       taglib.XiphComment.title    (the_Comment, Title'unchecked_Access);
 
       check (         taglib.XiphComment.fieldCount (the_Comment'Access) = 1
-             and then taglib.XiphComment.contains   (the_Comment'Access, Key'unchecked_Access) /= 0
+             and then Boolean (taglib.XiphComment.contains   (the_Comment'Access, Key'unchecked_Access))
              and then +Title = "Stille",                                   "a tag of another format is declared in Ada, and given a field");
 
-      check (         taglib.MP4_Item.isValid (the_Item) /= 0
+      check (         Boolean (taglib.MP4_Item.isValid (the_Item))
              and then taglib.MP4_Item.toInt   (the_Item)  = 7,             "an item of a third is made of a number, of a class which a fourth has by the same name");
 
       taglib.Binding.genre (0, Genre'unchecked_Access);

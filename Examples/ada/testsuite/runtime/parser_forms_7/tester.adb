@@ -49,6 +49,7 @@ is
    package C renames interfaces.C;
 
    use type swig.bool,
+            C.unsigned_char,
             C.int,
             C.unsigned,
             C.unsigned_short,

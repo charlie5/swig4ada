@@ -20,7 +20,7 @@ is
          Self.Attributes := Self.Attributes + 1;
       end if;
 
-      return 1;     -- Carry on with the walk.
+      return interfaces.C.True;   -- Carry on with the walk.
    end VisitEnter;
 
 
@@ -30,7 +30,7 @@ is
    is
    begin
       append (Self.Texts, interfaces.C.Strings.Value (XMLNode.Value (arg_1)) & " ");
-      return 1;
+      return interfaces.C.True;
    end Visit;
 
 end Visitors;

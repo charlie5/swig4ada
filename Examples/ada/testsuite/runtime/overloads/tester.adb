@@ -97,19 +97,22 @@ begin
       check (Lexicon.size (the_Lexicon) = 5 and Lexicon_size (4) = 40, "and one which is declared ahead of the class");
    end a_function_which_is_named_as_that_of_a_Class;
 
-   --  'kind_of' has four forms in C++, of which Ada cannot tell that of 'unsigned char' from that of 'bool': the
-   --  later of the two is left out, and each other answers for itself. (Until 2026-12-18 the spec did not compile.)
+   --  'kind_of' has four forms in C++, which Ada tells apart, and each answers for itself. (Until 2026-12-28 'swig.bool'
+   --  was a number of the type of an 'unsigned char', and the later of those two forms was left out, with a warning;
+   --  until 2026-12-18 the spec did not compile.)
    --
-   forms_which_Ada_cannot_tell_apart :
+   forms_which_a_Truth_tells_apart :
    declare
-      Yes : constant swig.bool                := swig.bool'Val (1);
-      Low : constant interfaces.C.signed_char := -1;
+      Yes : constant swig.bool                  := interfaces.C.True;
+      One : constant interfaces.C.unsigned_char := 1;
+      Low : constant interfaces.C.signed_char   := -1;
    begin
-      check (kind_of (Yes, Yes) = 1,                                   "the first of two forms which Ada cannot tell apart is bound");
+      check (kind_of (Yes, Yes) = 1,                                   "the form of a function which takes a 'bool' is bound");
+      check (kind_of (One, One) = 2,                                   "and the one which takes an 'unsigned char' beside it");
       check (kind_of (interfaces.C.char'('a'), interfaces.C.char'('b')) = 3,
-                                                                       "and a form which Ada tells from it is bound beside it");
-      check (kind_of (Low, Low) = 4,                                   "as is another");
-   end forms_which_Ada_cannot_tell_apart;
+                                                                       "as is that of a 'char'");
+      check (kind_of (Low, Low) = 4,                                   "and that of a 'signed char'");
+   end forms_which_a_Truth_tells_apart;
 
    --  'width_of' has a form for each length of an integer, and 'sized_as' one for a sized integer of 64 bits beside
    --  that of a 'long long'. Each is another type of Ada, and each form is bound. (Until 2026-12-18 the form of a

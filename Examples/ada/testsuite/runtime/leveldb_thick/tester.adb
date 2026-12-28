@@ -53,7 +53,7 @@ is
    begin
       Cursor.SeekToFirst;
 
-      while Cursor.Valid /= 0
+      while Cursor.Valid
       loop
          append (Keys, String'(Cursor.key) & " ");
          Cursor.Next;
@@ -91,7 +91,7 @@ begin
                                                                     "a nul among the characters of a slice is one of them");
       check (Slices.compare (a, "help") < 0 and Slices.compare (a, "hello") = 0 and Slices.compare (a, "hell") > 0,
                                                                     "a slice is compared with a string of Ada, which is given as a slice");
-      check (Slices.starts_with (a, "hel") /= 0 and Slices.starts_with (a, "help") = 0 and Slices.starts_with (a, "") /= 0,
+      check (Boolean (Slices.starts_with (a, "hel")) and not Boolean (Slices.starts_with (a, "help")) and Boolean (Slices.starts_with (a, "")),
                                                                     "and asked whether it begins with one, the string of no characters among them");
       check (Slices.compare (Whole, "ab" & Nul & "cd") = 0 and Slices.compare (Whole, "ab") > 0,
                                                                     "a string with a nul is given whole, as a slice of all its characters");
@@ -104,15 +104,15 @@ begin
       Good : aliased Status.Item;
       Bad  : aliased Status.Item;
    begin
-      check (Status.ok (Good) /= 0 and Status.ToString (Good) = "OK",
+      check (Boolean (Status.ok (Good)) and Status.ToString (Good) = "OK",
                                                                     "a status which Ada declares is that of success, and says so in a string of Ada");
 
       Status.NotFound (msg => "no such key",   Result => Bad'unchecked_Access);
-      check (Status.IsNotFound (Bad) /= 0 and Status.ToString (Bad) = "NotFound: no such key",
+      check (Boolean (Status.IsNotFound (Bad)) and Status.ToString (Bad) = "NotFound: no such key",
                                                                     "a status is made of a message which is a string of Ada");
 
       Status.Corruption ("a bad block", "in the seventh table", Bad'unchecked_Access);
-      check (Status.IsCorruption (Bad) /= 0 and Status.ToString (Bad) = "Corruption: a bad block: in the seventh table",
+      check (Boolean (Status.IsCorruption (Bad)) and Status.ToString (Bad) = "Corruption: a bad block: in the seventh table",
                                                                     "and of two");
       Status.destruct (Bad);
       Status.destruct (Good);
@@ -138,7 +138,7 @@ begin
       begin
          the_DB.Get (Reading'unchecked_Access, Key, Found, Outcome'unchecked_Access);
 
-         return (if Status.ok (Outcome) /= 0 then to_String (Found)
+         return (if Status.ok (Outcome) then to_String (Found)
                                              else "<" & Status.ToString (Outcome) & "> " & to_String (Found));
       end get;
 
@@ -147,13 +147,13 @@ begin
       long_Value : constant String := [1 .. 200_000 => 'v'];
 
    begin
-      the_Options.create_if_missing := 1;
+      the_Options.create_if_missing := True;
 
       DB.Open (the_Options'unchecked_Access, Folder, the_DB'unchecked_Access, Outcome'unchecked_Access);
-      check (Status.ok (Outcome) /= 0 and the_DB /= null,           "a database is opened by its name, a string of Ada: " & Status.ToString (Outcome));
+      check (Boolean (Status.ok (Outcome)) and the_DB /= null,      "a database is opened by its name, a string of Ada: " & Status.ToString (Outcome));
 
       put ("cherry", "red");
-      check (Status.ok (Outcome) /= 0,                              "a key and its value are written, each a string of Ada which is given as a slice");
+      check (Boolean (Status.ok (Outcome)),                         "a key and its value are written, each a string of Ada which is given as a slice");
       put ("apple",  "green");
       put ("banana", "yellow");
 
@@ -181,14 +181,14 @@ begin
          WriteBatch.Put    (the_Batch, "elderberry", "black");
 
          the_DB.Write (Writing'unchecked_Access, the_Batch'unchecked_Access, Outcome'unchecked_Access);
-         check (Status.ok (Outcome) /= 0,                           "a batch of changes is written");
+         check (Boolean (Status.ok (Outcome)),                      "a batch of changes is written");
          check (get ("apple") = "<NotFound: > what the string held" and get ("elderberry") = "black",
                                                                     "each of which is made");
          WriteBatch.destruct (the_Batch);
       end a_write_Batch;
 
       the_DB.Delete (Writing'unchecked_Access, "empty", Outcome'unchecked_Access);
-      check (Status.ok (Outcome) /= 0 and get ("empty") = "<NotFound: > what the string held",
+      check (Boolean (Status.ok (Outcome)) and get ("empty") = "<NotFound: > what the string held",
                                                                     "a key is deleted");
 
       --  An iterator returns each key and each value as a slice, by value.
@@ -199,13 +199,13 @@ begin
          Cursor : constant Iterator.Pointer := the_DB.NewIterator (Reading'unchecked_Access);
       begin
          Cursor.Seek ("c");
-         check (Cursor.Valid /= 0 and then (Cursor.key = "cherry" and Cursor.value = "red"),
+         check (Boolean (Cursor.Valid) and then (Cursor.key = "cherry" and Cursor.value = "red"),
                                                                     "it is moved to the first key from a string of Ada, and gives the value there");
          Cursor.Seek ("bin");
-         check (Cursor.Valid /= 0 and then (Cursor.key = a_Key and Cursor.value = a_Value),
+         check (Boolean (Cursor.Valid) and then (Cursor.key = a_Key and Cursor.value = a_Value),
                                                                     "and a value with nuls, whole");
          Cursor.Seek ("zebra");
-         check (Cursor.Valid = 0,                                   "and beyond the last");
+         check (not Boolean (Cursor.Valid),                         "and beyond the last");
 
          Iterator.destruct (Cursor.all);
       end;
@@ -215,16 +215,16 @@ begin
       declare
          Said : unbounded_String;
       begin
-         check (the_DB.GetProperty ("leveldb.stats", Said) /= 0 and Length (Said) > 0,
+         check (Boolean (the_DB.GetProperty ("leveldb.stats", Said)) and Length (Said) > 0,
                                                                     "a property is asked for by its name, and read into an unbounded string");
-         check (the_DB.GetProperty ("leveldb.nothing", Said) = 0 and Length (Said) = 0,
+         check (not Boolean (the_DB.GetProperty ("leveldb.nothing", Said)) and Length (Said) = 0,
                                                                     "one which there is none of gives the string as LevelDB leaves it, which empties it first");
       end;
 
       DB.destruct (the_DB.all);     -- Closes the database, which was made by C++ with 'new'.
 
       DestroyDB (Folder, the_Options'unchecked_Access, Outcome'unchecked_Access);
-      check (Status.ok (Outcome) /= 0,                              "the database is removed, by its name");
+      check (Boolean (Status.ok (Outcome)),                         "the database is removed, by its name");
 
       Status.destruct (Outcome);
    end a_database;
@@ -268,11 +268,11 @@ begin
       Comparator.FindShortSuccessor (the_Order, Key);
       check (Key = "abc",                                           "and an unbounded string which the override leaves as it was");
 
-      the_Options.create_if_missing := 1;
+      the_Options.create_if_missing := True;
       the_Options.comparator        := Comparator.Item (the_Order)'unchecked_Access;
 
       DB.Open (the_Options'unchecked_Access, Folder, the_DB'unchecked_Access, Outcome'unchecked_Access);
-      check (Status.ok (Outcome) /= 0 and the_DB /= null,           "a database is opened with a comparator which is declared in Ada: " & Status.ToString (Outcome));
+      check (Boolean (Status.ok (Outcome)) and the_DB /= null,      "a database is opened with a comparator which is declared in Ada: " & Status.ToString (Outcome));
 
       for Each of String'("bdac")
       loop

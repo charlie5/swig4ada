@@ -137,7 +137,7 @@ begin
       use ada.Strings.unbounded;
       the_Visitor : aliased Visitors.Counter;
    begin
-      check (XMLDocument.the_Accept (the_Document'Access, the_Visitor'unchecked_Access) /= 0,
+      check (Boolean (XMLDocument.the_Accept (the_Document'Access, the_Visitor'unchecked_Access)),
              "the document is walked by a visitor which is declared in Ada");
       check (the_Visitor.Elements = 6,                                "which is called back for each element, through the vtable");
       check (the_Visitor.Attributes = 4,                              "with its first attribute, where it has one");

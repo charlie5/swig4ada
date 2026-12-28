@@ -65,12 +65,12 @@ begin
 
       check (Count = size_t (Length (Packed)) and Length (Packed) in 1 .. the_Text'Length - 1,
                                                                     "a string of Ada is compressed into an unbounded string, whose length the function returns");
-      check (IsValidCompressedBuffer (to_String (Packed),  Count) /= 0
-             and IsValidCompressedBuffer (the_Text, the_Text'Length) = 0,
+      check (        Boolean (IsValidCompressedBuffer (to_String (Packed),  Count))
+             and not Boolean (IsValidCompressedBuffer (the_Text, the_Text'Length)),
                                                                     "what is compressed is given back to the library as a string of Ada, and told from what is not");
-      check (GetUncompressedLength (to_String (Packed), Count, Found'unchecked_Access) /= 0 and Found = the_Text'Length,
+      check (Boolean (GetUncompressedLength (to_String (Packed), Count, Found'unchecked_Access)) and Found = the_Text'Length,
                                                                     "the length of the text is read from it");
-      check (Uncompress (to_String (Packed), Count, Unpacked) /= 0 and Unpacked = the_Text,
+      check (Boolean (Uncompress (to_String (Packed), Count, Unpacked)) and Unpacked = the_Text,
                                                                     "and it is expanded into another unbounded string, to the text");
    end a_Text;
 
@@ -87,7 +87,7 @@ begin
       check (Count = size_t (Length (Packed)) and Length (Packed) < the_Bytes'Length,
                                                                     "bytes of every value are compressed, and the unbounded string is as long as the library says");
       check (has_a_Nul (to_String (Packed)),                        "what is compressed has a nul among its bytes, and is whole");
-      check (Uncompress (to_String (Packed), Count, Unpacked) /= 0
+      check (Boolean (Uncompress (to_String (Packed), Count, Unpacked))
              and then Length (Unpacked) = the_Bytes'Length
              and then to_String (Unpacked) = the_Bytes,             "it is expanded to the same bytes, each nul among them");
    end some_Bytes;
@@ -101,7 +101,7 @@ begin
    begin
       check (Compress ("", 0, Packed) = 1 and then to_String (Packed) = [1 => Nul],
                                                                     "no bytes are compressed to a nul alone, which is one character of the unbounded string");
-      check (Uncompress (to_String (Packed), 1, Unpacked) /= 0 and Length (Unpacked) = 0,
+      check (Boolean (Uncompress (to_String (Packed), 1, Unpacked)) and Length (Unpacked) = 0,
                                                                     "and that is expanded to the string of no characters");
    end no_Bytes;
 
@@ -110,7 +110,7 @@ begin
    declare
       Unpacked : unbounded_String;
    begin
-      check (Uncompress (the_Text, the_Text'Length, Unpacked) = 0,  "what is not compressed is not expanded, and the function says so");
+      check (not Boolean (Uncompress (the_Text, the_Text'Length, Unpacked)),  "what is not compressed is not expanded, and the function says so");
    end;
 
    --  Options are a class which is passed by value, beside the strings.
@@ -127,7 +127,7 @@ begin
       Count := Compress (the_Bytes, the_Bytes'Length, Packed, Higher);
 
       check (Count = size_t (Length (Packed))
-             and then Uncompress (to_String (Packed), Count, Unpacked) /= 0
+             and then Boolean (Uncompress (to_String (Packed), Count, Unpacked))
              and then to_String (Unpacked) = the_Bytes,             "a form takes a class by value beside its strings");
    end with_Options;
 
@@ -181,16 +181,16 @@ begin
    begin
       Count := Compress (the_Text, the_Text'Length, Packed);
 
-      check (RawUncompress (to_String (Packed), Count, Shown) /= 0
+      check (Boolean (RawUncompress (to_String (Packed), Count, Shown))
              and then Shown = [the_Text'Range => '#'],              "the form of a function which fills a buffer fills a copy, and the string of Ada is as it was");
 
       declare
          Given  : aliased char_array := to_C (to_String (Packed));     -- Every byte of it: 'new_String' would end at the first nul.
          Filled : aliased char_array := [0 .. the_Text'Length => interfaces.C.nul];
       begin
-         check (RawUncompress (to_chars_ptr (Given'unchecked_Access,  nul_Check => False),
-                               Count,
-                               to_chars_ptr (Filled'unchecked_Access, nul_Check => False)) /= 0
+         check (Boolean (RawUncompress (to_chars_ptr (Given'unchecked_Access,  nul_Check => False),
+                                        Count,
+                                        to_chars_ptr (Filled'unchecked_Access, nul_Check => False)))
                 and then to_Ada (Filled) = the_Text,                "the subprogram itself fills the buffer which it is given");
       end;
    end a_filled_Buffer;

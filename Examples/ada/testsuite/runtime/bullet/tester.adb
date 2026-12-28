@@ -252,7 +252,7 @@ begin
          begin
             btDiscreteDynamicsWorld.rayTest (World, From'unchecked_Access, To'unchecked_Access, Ray'unchecked_Access);
 
-            check (RayResultCallback.hasHit (Ray'Access) /= 0,       "a ray which Ada declares is cast through the world, and hits");
+            check (Boolean (RayResultCallback.hasHit (Ray'Access)),   "a ray which Ada declares is cast through the world, and hits");
             check (near (btVector3.getY (ClosestRayResultCallback.m_hitPointWorld (Ray'Access).all).all, 2.0, Within => 0.05),
                    "the top of the sphere, which rests on the plane");
             check (Ray.m_collisionObject.all'Address = Ball'Address, "and says it is the sphere that it hit");

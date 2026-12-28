@@ -148,7 +148,7 @@ begin
       --  too, and imported whichever function of the wrapper was made before it: 'folded' called the function which
       --  frees a 'Parser'. Found by the factory of items of TagLib.)
       --
-      check (         Parser.parse (5, 2, 1) = 107
+      check (         Parser.parse (5, 2, True) = 107
              and then Parser.parse (5, 2)    = 7
              and then Parser.parse (5)       = 4,                   "each form of a protected static function with default arguments calls it with the arguments which it has");
 

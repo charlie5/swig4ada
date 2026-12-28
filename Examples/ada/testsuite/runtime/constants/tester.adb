@@ -167,7 +167,7 @@ begin
                      k => c32_low,   l => wide_low,  m => word_low,  n => octet_low,  o => tiny_high,
                      p => old_low,   q => ahead_low, r => typed_low, s => within_high,
                      t => Sized_holder.inner_low,    after => 'y');
-      check (sized_is_low (the_Holder'unchecked_Access) /= 0,        "and C++ reads what Ada wrote to each");
+      check (Boolean (sized_is_low (the_Holder'unchecked_Access)),   "and C++ reads what Ada wrote to each");
 
       ahead_fill (the_Ahead'unchecked_Access);
       check (the_Ahead.held = ahead_high and the_Ahead.after = 'k',  "a member of one which is used before it is defined");
@@ -263,7 +263,7 @@ begin
 
       the_Holder := (before => 's',   a => grown_low,   between => 't',   b => mixed_low,   c => stays_low,
                      d      => signed_high,             after   => 'u');
-      check (grown_is_low (the_Holder'unchecked_Access) /= 0,       "and C++ reads what Ada wrote to each");
+      check (Boolean (grown_is_low (the_Holder'unchecked_Access)),   "and C++ reads what Ada wrote to each");
 
       check (    Far_seer.seen (the_Plain'Access, i64_high)       = i64_high
              and far_seen      (the_Plain'unchecked_Access, i64_low) = i64_low,
@@ -321,7 +321,7 @@ begin
                                                                     "Ada reads the members of a structure which holds them");
 
       the_Holder := (before => 'x',   a => top_low,   b => bit_every,   c => gtop_low,   after => 'y');
-      check (top_is_low (the_Holder'unchecked_Access) /= 0,         "and C++ reads what Ada wrote to each");
+      check (Boolean (top_is_low (the_Holder'unchecked_Access)),    "and C++ reads what Ada wrote to each");
    end literals_beyond_63_bits;
 
    nested :
@@ -432,7 +432,7 @@ begin
    begin
       --  (Until 2026-11-28 each of these was left out, with a warning.)
       --
-      check ((for all i in switches'Range => switches (i) = c_switches (int (i))) and switches (0) /= 0 and switches (1) = 0,
+      check ((for all i in switches'Range => switches (i) = c_switches (int (i))) and Boolean (switches (0)) and not Boolean (switches (1)),
                                                                      "an array of truth values is given its value");
       check ((for all i in levels'Range => levels (i) = c_levels (int (i))),   "and so is an array of an enumeration");
       check (levels (0) = High and levels (1) = Low and levels (2) = Middle,   "whose element which the value does not give is that of zero");
@@ -1015,7 +1015,7 @@ begin
              and vn_place (7) = vn_name'Address,                      "and a text");
       check (vn_depth = 9 and vn_place (8) = vn_depth'Address,        "and one of a namespace");
       check (    Vn_holder.vn_most = 10 and vn_place (9)  = Vn_holder.vn_most'Address
-             and Vn_holder.vn_is_on = 1
+             and Boolean (Vn_holder.vn_is_on)
                                         and vn_place (10) = Vn_holder.vn_is_on'Address
              and Vn_holder.vn_steps (1) = 12
                                         and vn_place (11) = Vn_holder.vn_steps'Address,

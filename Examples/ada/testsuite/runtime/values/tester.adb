@@ -118,7 +118,7 @@ begin
       --  wide one, so 'MARK_16' and 'FACE_32' were each a 'wchar_t'; and it kept the last byte of a hexadecimal
       --  escape, so 'FACE_32' and 'EURO_WIDE' were the characters 0 and 16#AC#, with no warning.)
       --
-      check (char16_t'Pos (MARK_16) = c_mark_16 and mark_is_of_16 /= 0,   "a '#define' of a character of UTF-16 is of that type");
+      check (char16_t'Pos (MARK_16) = c_mark_16 and Boolean (mark_is_of_16),   "a '#define' of a character of UTF-16 is of that type");
       check (char32_t'Pos (FACE_32) = c_face_32 and c_face_32 = 16#1F600#,  "and one of UTF-32, by a hexadecimal escape of more than a byte");
       check (wchar_t'Pos (EURO_WIDE) = c_euro_wide,                     "as is a wide one, which is of its own type");
    end characters_of_UTF_16_and_UTF_32;
@@ -131,7 +131,7 @@ begin
       --  2026-11-29 the type was not known: each function here was left out, the structure lost its member, and a
       --  '#define' of such a character was a 'wchar_t'.)
       --
-      check (MARK_8 = 'c' and mark_is_of_8 /= 0,                        "a '#define' of a character of UTF-8 is a 'char'");
+      check (MARK_8 = 'c' and Boolean (mark_is_of_8),                   "a '#define' of a character of UTF-8 is a 'char'");
       check (high_8 = 'h',                                              "and so is a constant of one");
       check (next_8 ('a') = 'b',                                        "which is passed and returned by value");
       check (length_8 (text_8) = 3 and String'(interfaces.C.Strings.Value (text_8)) = "abc",   "a string of UTF-8 is a string");

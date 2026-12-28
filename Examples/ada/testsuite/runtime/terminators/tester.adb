@@ -96,7 +96,7 @@ begin
                                                                       "the strings of its first element");
       check (Read (0).value = 1 and Read (0).flags = 5 and Read (0).shift = -3 and Read (0).small = 200,
                                                                       "its numbers and its bit-fields");
-      check (Read (0).letter = 'x' and Read (0).truth /= 0 and Read (0).weight = 1.5 and Read (0).heavy = 2.5 and Read (0).length = 9,
+      check (Read (0).letter = 'x' and Boolean (Read (0).truth) and Read (0).weight = 1.5 and Read (0).heavy = 2.5 and Read (0).length = 9,
                                                                       "its character, its truth and its real numbers");
       check (Read (0).balance = owed and Read (0).state = busy,       "its enumerations");
       check (Read (0).numbers.all = 1 and Read (0).step (4) = 8 and Read (0).plain (5) = 10,
