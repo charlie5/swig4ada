@@ -480,7 +480,7 @@ interface file then defines the macro ahead of the header, and takes it away aft
 
 
 <p>
-The specifications need four support packages, which come with swig4ada and must be
+The specifications need support packages, which come with swig4ada and must be
 on the source path of the program:
 </p>
 
@@ -531,6 +531,70 @@ project Shapes is
 end Shapes;
 </pre>
 </div>
+
+<p>
+The support packages are a project of their own too, <tt>swig4ada_support.gpr</tt> of the
+folder <tt>swig4ada_support</tt>, which holds a copy of them, and the project of a binding
+may name it in place of their folder:
+</p>
+
+<div class="code">
+<pre>
+with "swig4ada_support.gpr";     -- Found by GPR_PROJECT_PATH, or named by its path.
+
+project Shapes is
+   for Languages   use ("Ada", "C++");
+   for Source_Dirs use (".");
+   for Main        use ("demo.adb");
+   ...
+end Shapes;
+</pre>
+</div>
+
+<p>
+The packages are then compiled once, with the switches of that project, into its own folder
+(<tt>build/&lt;mode&gt;</tt>), and those which the program names are linked into it.
+Two externals choose what is built:
+</p>
+
+<ul>
+<li><tt>Swig4ada_Support_Build_Mode</tt>: <tt>debug</tt> (the default, with every check and
+no optimisation), <tt>fast</tt>, <tt>profile</tt> or <tt>small</tt>.
+<li><tt>Swig4ada_Support_Cpp_Exceptions</tt>: <tt>no</tt> (the default) or <tt>yes</tt>.
+<tt>swig.cpp_Exceptions</tt> is among the packages only where it is <tt>yes</tt>, as it needs
+GNAT 15 or later, where the others are compiled by GNAT 12 or later; the program is then
+linked with the shared library of GCC's unwinder. A binding which is generated with
+<tt>-cpp-exceptions</tt> is built with <tt>-XSwig4ada_Support_Cpp_Exceptions=yes</tt>.
+</ul>
+
+<p>
+The folder is a crate of <a href="https://alire.ada.dev">Alire</a> as well, by its
+<tt>alire.toml</tt>, so a program which Alire builds may depend on it. Until the crate is in
+an index, it is named by its folder:
+</p>
+
+<div class="code">
+<pre>
+$ alr with swig4ada_support --use=path/to/swig4ada/swig4ada_support
+</pre>
+</div>
+
+<p>
+and the manifest of the program sets an external where it wants another value than the
+default:
+</p>
+
+<div class="code">
+<pre>
+[gpr-set-externals]
+Swig4ada_Support_Cpp_Exceptions = "yes"
+</pre>
+</div>
+
+<p>
+It is not a library project: <tt>swig.Exceptions</tt> and <tt>swig.std_Strings</tt> import
+functions of a wrapper file, so a library of the packages could not be linked by itself.
+</p>
 
 <H2><a name="Ada_shape">41.3 The shape of a binding</a></H2>
 
