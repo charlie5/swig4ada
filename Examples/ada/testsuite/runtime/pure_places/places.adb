@@ -81,4 +81,31 @@ is
       return 78;
    end unit;
 
+
+   overriding
+   function more (Self : access Whole) return int
+   is
+      pragma Unreferenced (Self);
+   begin
+      return 79;
+   end more;
+
+
+   overriding
+   function lead (Self : access Leader) return int
+   is
+      pragma Unreferenced (Self);
+   begin
+      return 80;
+   end lead;
+
+
+   overriding
+   function root (Self : access Joint) return int
+   is
+      pragma Unreferenced (Self);
+   begin
+      return 88;
+   end root;
+
 end Places;

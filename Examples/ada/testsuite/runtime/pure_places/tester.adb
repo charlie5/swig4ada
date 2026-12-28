@@ -10,6 +10,9 @@ with
      pure_places.Half_runner,
      pure_places.Keeper,
      pure_places.Scale,
+     pure_places.Sided,
+     pure_places.Whole_sided,
+     pure_places.Led,
 
      Places,
 
@@ -31,6 +34,12 @@ procedure Tester
 --  That the compiler refuses a type which is derived from the class above, where the function is pure, the launcher
 --  holds ('refused', the step "that a type which leaves a held pure function is refused"), and so of a type which is
 --  derived from a director that leaves such a function out.
+--
+--  A pure function of a second base class is called by the table of that base, which no type of Ada replaces: a
+--  type is derived from a class which defines it, and C++'s call by that table reaches the definition of C++. The
+--  class which is abstract by it has no construction function, so the compiler refuses a type which is derived from
+--  it, which the launcher holds too ('underivable', in the same step); a class which is abstract by a function of
+--  its parent alone has one, though it has a second base.
 --
 is
    use pure_places,
@@ -141,6 +150,26 @@ begin
 
       Scale.destruct_0 (Scale.Item (the_Balance));
    end defined_by_a_Director;
+
+
+   of_a_second_Base :
+   declare
+      the_Whole  : aliased Places.Whole  := (Whole_sided.construct with null record);
+      the_Leader : aliased Places.Leader := (Led.construct with null record);
+   begin
+      check (sided_by (Sided.as_Side (the_Whole'unchecked_Access)) = 83,    "C++ calls, by the table of a second base, its definition of a function which that base declares pure");
+      check (aside_by (Sided.as_Side (the_Whole'unchecked_Access)) = 90,    "and the function of that base which is not pure");
+      check (led_by (the_Whole'unchecked_Access) = 81,                      "and, by the first table, the function of the class above");
+      check (more_by (the_Whole'unchecked_Access) = 79,                     "and what Ada defines after it");
+      check (Places.side (the_Whole'Access) = 83,                           "Ada calls the definition, which its type inherits");
+
+      check (led_by (the_Leader'unchecked_Access) = 80,                     "a class which is abstract by a function of its parent alone is made whole by a type of Ada, though it has a second base");
+      check (apart_by (Led.as_Apart (the_Leader'unchecked_Access)) = 91,    "whose function C++ calls by its own table");
+      check (Led.drawn (the_Leader'Access) = 6,                             "and whose members are where C++ put them");
+
+      Whole_sided.destruct_0 (Whole_sided.Item (the_Whole));
+      Led        .destruct_0 (Led        .Item (the_Leader));
+   end of_a_second_Base;
 
    finish;
 end Tester;

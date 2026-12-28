@@ -1,6 +1,14 @@
 example.h:67: Warning 861: Unable to bind the function 'give' of class 'Giver', as its parameter 'fixed' is an object of class 'Fixed', which can be neither copied nor moved, so that no object of the caller can be given to it.
 example.h:74: Warning 861: Unable to bind the function 'give' of class 'Half_giver', as its parameter 'fixed' is an object of class 'Fixed', which can be neither copied nor moved, so that no object of the caller can be given to it.
 example.h:174: Warning 861: Unable to let Ada override the function 'read' of class 'Gauge', as it returns or takes a type which the interface file alone declares.
+example.h:200: Warning 861: Unable to bind the constructors of class 'Sided', as its pure virtual function 'side' is called by the table of virtual functions of its base class 'Side', which no type of Ada replaces: no type which is derived from the class in Ada can define it.
+example.h:206: Warning 861: Unable to bind the constructors of class 'Sided_again', as its pure virtual function 'side' is called by the table of virtual functions of its base class 'Side', which no type of Ada replaces: no type which is derived from the class in Ada can define it.
+example.h:213: Warning 861: Unable to bind the constructors of class 'Sided_below', as its pure virtual function 'side' is called by the table of virtual functions of its base class 'Side', which no type of Ada replaces: no type which is derived from the class in Ada can define it.
+example.h:258: Warning 861: Unable to bind the constructors of class 'Device', as its pure virtual function 'ended' is called by the table of virtual functions of its base class 'Ended', which no type of Ada replaces: no type which is derived from the class in Ada can define it.
 example.h:145: Warning 861: Unable to bind the type 'Span<(int)>', which is not known.
 example.h:145: Warning 861: Unable to bind the virtual function 'run' of class 'Runner', as one of its types is not known. 'unbound_virtual_1' holds its place.
 example.h:152: Warning 861: Unable to bind the function 'run' of class 'Half_runner', as one of its types is not known.
+example.h:200: Warning 862: The base class 'Side' of class 'Sided' is ignored, as multiple inheritance is not supported.
+example.h:206: Warning 862: The base class 'Side' of class 'Sided_again' is ignored, as multiple inheritance is not supported.
+example.h:234: Warning 862: The base class 'Apart' of class 'Led' is ignored, as multiple inheritance is not supported.
+example.h:285: Warning 862: The base class 'Right' of class 'Joined' is ignored, as multiple inheritance is not supported.

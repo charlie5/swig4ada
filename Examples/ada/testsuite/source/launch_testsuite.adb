@@ -1529,12 +1529,18 @@ is
    --  it, as its place holder is not overridden. (Until 2026-12-27 it took most of them, and C++'s call of the
    --  function ended the program: "pure virtual method called".)
    --
+   --  A pure function which C++ calls by the table of a base class that is not the parent of the Ada type has no
+   --  place which a type of Ada could override, so the class which is abstract by it is given no construction
+   --  function, and the compiler refuses a type which is derived from it for that: each spec of 'underivable'
+   --  declares one. It refuses it where it compiles the type, and not where it checks the spec alone ('-gnatc'),
+   --  so these are compiled. (Until 2026-12-28 it took them, and C++'s call of the function ended the program.)
+   --
    is
       Source : constant String := "../../runtime/pure_places";
    begin
       run_Step ("that a type which leaves a held pure function is refused",
                   "mkdir -p unit-build/pure_places && cd unit-build/pure_places"
-                & " && rm -f *.ads *.log"
+                & " && rm -f *.ads *.log *.ali *.o"
                 & " && ../../../../../ada-build/swig4ada -ada -c++ -outdir . -o ./example_wrap.cxx -I" & Source & " " & Source & "/example.i > generate.log 2>&1"
                 & " && for Each in " & Source & "/refused/*.ads; do"
                 &    " Log=$(basename $Each .ads).log;"
@@ -1542,6 +1548,13 @@ is
                 &    " then echo $Each: 'a type which defines nothing of a pure function whose place is held is taken.'; exit 1; fi;"
                 &    " if ! grep -q 'type must be declared abstract or .[Uu]nbound_[Vv]irtual_[0-9]*. overridden' $Log;"
                 &    " then echo $Each 'is refused, and not for its place holder:'; cat $Log; exit 1; fi;"
+                & " done"
+                & " && for Each in " & Source & "/underivable/*.ads; do"
+                &    " Log=$(basename $Each .ads).log;"
+                &    " if gcc -c -gnat2022 -I. -I../../../../.. $Each > $Log 2>&1;"
+                &    " then echo $Each: 'a type which is derived from a class that no type of Ada can make whole is taken.'; exit 1; fi;"
+                &    " if ! grep -q 'CPP constructor required for parent type' $Log;"
+                &    " then echo $Each 'is refused, and not for the construction function which its parent lacks:'; cat $Log; exit 1; fi;"
                 & " done");
    end check_that_a_held_pure_Function_is_asked_for;
 

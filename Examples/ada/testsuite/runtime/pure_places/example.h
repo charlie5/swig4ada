@@ -174,6 +174,123 @@ public:
   virtual int read  (Cell cell)   const = 0;     /* No director lets Ada override it. */
 };
 
+/* A pure function which C++ calls by the table of a base class that is not the parent of the Ada type. No type of
+   Ada replaces that table, so none can define the function, and the class which is abstract by it has no
+   construction function: the compiler then refuses a type which is derived from it in Ada ('underivable'). */
+class Lead                                  /* The first base, with whose table a type of Ada is made. */
+{
+public:
+  virtual ~Lead ()   {}
+
+  virtual int lead ()   const = 0;
+};
+
+class Side                                  /* The second, which has a table of its own in each class below. */
+{
+public:
+  int kept = 5;
+
+  virtual ~Side ()   {}
+
+  virtual int side  ()   const = 0;
+  virtual int aside ()   const   { return 90; }
+};
+
+class Sided : public Lead, public Side      /* Abstract by 'side' alone, which has no place among its own. */
+{
+public:
+  int lead ()   const override   { return 81; }
+};
+
+class Sided_again : public Lead, public Side     /* It declares 'side' pure again, which then has a place there too. */
+{
+public:
+  int lead ()   const override   { return 82; }
+  int side ()   const override = 0;
+};
+
+class Sided_below : public Sided            /* Abstract still, by nothing of its own. */
+{
+public:
+  virtual int below ()   const   { return 85; }
+};
+
+class Whole_sided : public Sided            /* It defines the function: a type of Ada is derived from it. */
+{
+public:
+  int         side ()   const override   { return 83; }
+  virtual int more ()   const            { return 84; }
+};
+
+class Apart                                 /* A second base none of whose functions is pure. */
+{
+public:
+  virtual ~Apart ()   {}
+
+  virtual int apart ()   const   { return 91; }
+};
+
+class Led : public Lead, public Apart       /* Abstract by 'lead', of its parent alone: a type of Ada defines it. */
+{
+public:
+  int drawn = 6;
+};
+
+/* A base class which is inherited virtually beside one which is not has a table of its own too, as the other is the
+   first of the object: 'Device' is of the shape of PoDoFo's 'InputStreamDevice', and has no construction function. */
+class Ended                                 /* The virtual base. */
+{
+public:
+  virtual ~Ended ()   {}
+
+  virtual int ended ()   const = 0;
+};
+
+class Feed                                  /* The base which is not virtual, and so the first of the object. */
+{
+public:
+  virtual ~Feed ()   {}
+
+  virtual int fed ()   const = 0;
+};
+
+class Device : public virtual Ended, public Feed     /* Abstract by both; 'ended' is called by the table of 'Ended'. */
+{
+};
+
+/* A virtual base which the first table is shared with is of that table wherever it is met, and C++ calls its
+   functions by that one table from every class of the object: 'Joined' is abstract by 'root', which the table of
+   'Right' has an empty place for, and keeps its construction function. */
+class Root
+{
+public:
+  virtual ~Root ()   {}
+
+  virtual int root ()   const = 0;
+};
+
+class Left : public virtual Root
+{
+public:
+  virtual int left ()   const   { return 86; }
+};
+
+class Right : public virtual Root
+{
+public:
+  virtual int right ()   const   { return 87; }
+};
+
+class Joined : public Left, public Right
+{
+};
+
+inline int led_by   (const Lead        *lead)    { return lead ->lead  (); }
+inline int sided_by (const Side        *side)    { return side ->side  (); }
+inline int aside_by (const Side        *side)    { return side ->aside (); }
+inline int apart_by (const Apart       *apart)   { return apart->apart (); }
+inline int more_by  (const Whole_sided *whole)   { return whole->more  (); }
+
 inline int weighed_by (const Scale *scale, int first, int second)   { return scale->weigh (Pair { first, second }); }
 inline int unit_of    (const Scale *scale)                          { return scale->unit (); }
 

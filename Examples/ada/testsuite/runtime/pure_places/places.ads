@@ -8,6 +8,9 @@ with
      pure_places.Half_runner,
      pure_places.Scale.Director,
      pure_places.Pair,
+     pure_places.Whole_sided,
+     pure_places.Led,
+     pure_places.Joined,
      interfaces.C;
 
 package Places
@@ -16,7 +19,15 @@ package Places
 --  function whose place a class above holds. Each defines the one function which is left pure, and nothing of the
 --  place holder: the definition of C++ is its own.
 --
---  The last is derived from a director, which defines such a function in C++ by one that Ada overrides.
+--  'Balance' is derived from a director, which defines such a function in C++ by one that Ada overrides.
+--
+--  'Whole' and 'Leader' are of a class with a second base class. One is derived from a class which defines a pure
+--  function of that base, which C++ calls by the table of the base, and the other from a class which is abstract by
+--  a function of its parent alone, which it defines.
+--
+--  'Joint' is declared and never made: that it compiles says that its parent, which is abstract by a function of a
+--  virtual base that the first table is shared with, has its construction function still. (No object of it is
+--  made, as a type which is derived in Ada from a class with such a base is not supported.)
 --
 is
    use pure_places,
@@ -80,5 +91,26 @@ is
    overriding
    function unit (Self : access Balance) return int;
    pragma Convention (CPP, unit);
+
+
+   type Whole is new Whole_sided.Item with null record;      -- One which a second base class declares.
+
+   overriding
+   function more (Self : access Whole) return int;
+   pragma Convention (CPP, more);
+
+
+   type Leader is new Led.Item with null record;             -- One of the parent, in a class with a second base.
+
+   overriding
+   function lead (Self : access Leader) return int;
+   pragma Convention (CPP, lead);
+
+
+   type Joint is new Joined.Item with null record;           -- One of a virtual base which the first table is shared with.
+
+   overriding
+   function root (Self : access Joint) return int;
+   pragma Convention (CPP, root);
 
 end Places;
