@@ -122,6 +122,184 @@ begin
          return False;
       end is_declared_with_its_Parameters;
 
+
+      the_wrapped_Mark  : constant String := "ada:wrapped";      -- On a declaration of a function of no class which this has begun the wrapper of,
+      the_left_out_Mark : constant String := "ada:left_out";     -- and on one which this has left out, as a function that cannot be called.
+
+
+      function is_declared_Already (as_Marked : in String) return Boolean
+      --
+      --  Whether a declaration is another one of a function which a declaration that bears the mark declares: a
+      --  friend which is declared in its class and defined after it, with its types named from the namespace ('friend
+      --  void swap (Status& a, Status& b);' and 'inline void swap (absl::Status& a, absl::Status& b) { ... }', of
+      --  absl), or any function which is declared with a typedef and defined with what that names. C or C++ has one
+      --  function, which the other declaration binds, or of which it has said why it is not bound: nothing is made of
+      --  this one, and nothing is said, as of a function of C above.
+      --
+      --  The core takes two declarations for one where their types are written alike, and for two forms of one name
+      --  otherwise. Of those it then left the later out as a form which cannot be told from the first (516), or, where
+      --  it did not see that they take the same (a class of an inline namespace, named with that namespace and
+      --  without it, and a structure of C by its tag and by its typedef), handed both on, and the transformer left
+      --  the later out (861): each with a warning of a function which is bound. (Until 2026-12-29. Found by the 'swap'
+      --  of absl's 'Status'.)
+      --
+      --  The other declaration is one which has come this way already, and which bears the mark for it: a friend of a
+      --  class which is not handed on (one of a class template, of a private class, of a class which is ignored) binds
+      --  nothing, so the function is bound by its other declaration, as it was. Both are functions of no class, of one
+      --  name of C or C++, and overloads to the core, which are of one scope. In C that is all: it has one function of
+      --  a name. In C++ each parameter of the one is of the type of its fellow besides, as C++ has it: by its whole
+      --  name, less its typedefs, and less the qualifiers of the parameter itself, which are no part of what a function
+      --  is ('int f (int n);' and 'int f (const int n) { ... }'); or else of the same kind of pointer or reference to
+      --  what the core finds by either name, one class or one enumeration. What a function returns does not tell two
+      --  apart. A form which the core makes for a default argument is no declaration: it is neither asked of, nor held
+      --  against.
+      --
+      is
+         use type SwigType_Pointer;
+
+         function is_a_Function_of_no_Class (the_Declaration : in Node_Pointer) return Boolean
+         --
+         --  A member function is told from another by its object too, and is declared once in its class. A friend is
+         --  no member, though its class is where it stands.
+         --
+         is
+            the_Parent : constant Node_Pointer := parent_Node (the_Declaration);
+         begin
+            return          Attribute (the_Declaration, "nodeType") = "cdecl"
+                   and then declares_a_Function (the_Declaration)
+                   and then get_Attribute (the_Declaration, "template")    = null
+                   and then get_Attribute (the_Declaration, "defaultargs") = null
+                   and then Attribute     (the_Declaration, "feature:extend") = ""
+                   and then (        the_Parent = null
+                             or else Attribute (the_Parent, "nodeType") /= "class"
+                             or else ada.Strings.fixed.Index (Attribute (the_Declaration, "storage"), "friend") /= 0);
+         end is_a_Function_of_no_Class;
+
+
+         function Name_of (the_Declaration : in Node_Pointer) return String
+         --
+         --  Less its scope, which the parser gives the name of a friend ('n::swap') and not that of another declaration: the
+         --  two are overloads to the core, so of one scope. An interface file may give two functions one name ('%rename').
+         --
+         is (if get_Attribute (the_Declaration, "name") = null then ""
+             else +doh_Item (Swig_scopename_last (String_Pointer (get_Attribute (the_Declaration, "name")))));
+
+
+         function first_Parameter_of (the_Declaration : in Node_Pointer) return Node_Pointer
+         is
+            First : constant Node_Pointer := Node_Pointer (get_Attribute (the_Declaration, "parms"));
+         begin
+            return (if First /= null and then Attribute (First, "type") = "void" then null     -- 'f (void)' takes nothing.
+                                                                                 else First);
+         end first_Parameter_of;
+
+
+         function Scope_of (the_Declaration : in Node_Pointer) return Symtab_Pointer
+         --
+         --  Where the names of its types are sought: those of a friend in its class, which may declare one of them.
+         --
+         is
+            the_Parent : constant Node_Pointer := parent_Node (the_Declaration);
+         begin
+            if         the_Parent /= null
+              and then Attribute (the_Parent, "nodeType") = "class"
+              and then get_Attribute (the_Parent, "symtab") /= null
+            then
+               return Symtab_Pointer (get_Attribute (the_Parent, "symtab"));
+            end if;
+
+            return Symtab_Pointer (get_Attribute (the_Declaration, "sym:symtab"));
+         end Scope_of;
+
+
+         function as_Cpp_has_it (the_Parameter : in Node_Pointer;   of_Function : in Node_Pointer) return SwigType_Pointer
+         is
+            the_Type : SwigType_Pointer
+              := SwigType_typedef_resolve_all (Swig_symbol_type_qualify (SwigType_Pointer (get_Attribute (the_Parameter, "type")),
+                                                                         Scope_of (of_Function)));
+         begin
+            while SwigType_isqualifier (the_Type) /= 0     -- Those of the parameter itself, and not of what it points to.
+            loop
+               the_Type := SwigType_del_qualifier (the_Type);
+            end loop;
+
+            return the_Type;
+         end as_Cpp_has_it;
+
+
+         function are_of_one_Type (Mine, Theirs : in Node_Pointer;   Other : in Node_Pointer) return Boolean
+         is
+            my_Type    : constant SwigType_Pointer := as_Cpp_has_it (Mine,   of_Function => the_Node);
+            their_Type : constant SwigType_Pointer := as_Cpp_has_it (Theirs, of_Function => Other);
+         begin
+            if String'(+doh_Item (my_Type)) = String'(+doh_Item (their_Type))
+            then
+               return True;
+            end if;
+
+            declare     -- Two names of one declaration, which is a type and no template: an instance is found by its own name.
+               my_Base    : constant SwigType_Pointer := SwigType_Pointer (SwigType_base (my_Type));
+               their_Base : constant SwigType_Pointer := SwigType_Pointer (SwigType_base (their_Type));
+               my_Found   : constant Node_Pointer     := Swig_symbol_clookup (const_String (my_Base),    Scope_of (the_Node));
+               the_Found  : constant Node_Pointer     := Swig_symbol_clookup (const_String (their_Base), Scope_of (Other));
+            begin
+               return          my_Found /= null
+                      and then my_Found  = the_Found
+                      and then Attribute (my_Found, "nodeType") in "class" | "classforward" | "enum" | "enumforward"
+                      and then String'(+doh_Item (SwigType_prefix (my_Type))) = String'(+doh_Item (SwigType_prefix (their_Type)));
+            end;
+         end are_of_one_Type;
+
+
+         function takes_the_same_as (Other : in Node_Pointer) return Boolean
+         is
+            Mine   : Node_Pointer := first_Parameter_of (the_Node);
+            Theirs : Node_Pointer := first_Parameter_of (Other);
+         begin
+            while      Mine   /= null
+              and then Theirs /= null
+            loop
+               if         Self.in_cpp_Mode
+                 and then (        get_Attribute (Mine,   "type") = null
+                           or else get_Attribute (Theirs, "type") = null
+                           or else not are_of_one_Type (Mine, Theirs, Other))
+               then
+                  return False;
+               end if;
+
+               Mine   := next_Sibling (Mine);
+               Theirs := next_Sibling (Theirs);
+            end loop;
+
+            return Mine = null and Theirs = null;
+         end takes_the_same_as;
+
+
+         Other : Node_Pointer := get_Attribute (the_Node, "sym:overloaded");     -- The first of them.
+      begin
+         if        Other = null
+           or else not is_a_Function_of_no_Class (the_Node)
+         then
+            return False;
+         end if;
+
+         while Other /= null
+         loop
+            if         Other /= the_Node
+              and then Attribute (Other, as_Marked) /= ""
+              and then is_a_Function_of_no_Class (Other)
+              and then Name_of (Other) = Name_of (the_Node)
+              and then takes_the_same_as (Other)
+            then
+               return True;
+            end if;
+
+            Other := get_Attribute (Other, "sym:nextSibling");
+         end loop;
+
+         return False;
+      end is_declared_Already;
+
    begin
       if is_declared_with_its_Parameters
       then
@@ -130,14 +308,23 @@ begin
          return SWIG_OK;
       end if;
 
+      if is_declared_Already (as_Marked => the_wrapped_Mark)
+      then
+         dlog (+"'" & sym_Name & "' is bound by another declaration of it.");
+         unindent_Log;
+         return SWIG_OK;
+      end if;
+
       if the_Reason /= ""
       then   -- No object of the caller can be given to the function, so it has no wrapper, which would not compile. (A
              -- member of a class is left out by its handler, which holds its place: what comes here is no member.)
-         if get_Attribute (the_Node, "defaultargs") = null     -- Said once, of the form of all its arguments.
+         if         get_Attribute (the_Node, "defaultargs") = null             -- Said once, of the form of all its arguments,
+           and then not is_declared_Already (as_Marked => the_left_out_Mark)     -- and of one declaration of the function.
          then
             warn (not_Bound, "Unable to bind the function '" & sym_Name & "', as " & the_Reason & ".");
          end if;
 
+         set_Attribute (the_Node, the_left_out_Mark, "1");
          unindent_Log;
          return SWIG_OK;
       end if;
@@ -998,6 +1185,7 @@ begin
          --
          set_Attribute (the_Node, "wrap:parms", String_Pointer (the_Parameters));
          set_Attribute (the_Node, "wrap:name",  wrapper_Name);
+         set_Attribute (the_Node, the_wrapped_Mark, "1");     -- For another declaration of the function (see 'is_declared_Already').
 
          if get_Attribute (the_Node, "sym:overloaded") /= null
          then     -- Wrappers not wanted for some methods where the parameters cannot be overloaded in Ada.
