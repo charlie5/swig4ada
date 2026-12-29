@@ -41,8 +41,14 @@ is
    end Naming;
 
 
+   -- The sources of C++ are compiled, and the tool is linked, by the 'g++' of the path, which is the compiler that
+   -- compiles a wrapper: with '-compiler-macros' the tool says the version of the compiler which built it ('__GNUC__',
+   -- of 'platform_macros.cxx'). Where several versions of GCC are installed gprbuild chooses one by itself, and not
+   -- always that one ('/usr/bin/g++-14' beside a 'g++' of 16, until 2026-12-30: the tool then said 14).
+   --
    package Compiler
    is
+      for Driver           ("C++") use "g++";
       for Default_Switches ("C++") use swig_shared_Library.C_Options
                                      & ("-fPIC",
                                         "-D", "ADA_ENABLED", "-DHAVE_CONFIG_H",
@@ -58,6 +64,7 @@ is
 
    package Linker
    is
+      for Driver                   use "g++";
       for Default_Switches ("C++") use ("-g", "-lgmp", "-lm", "-lpcre2-8");
    end Linker;
 
