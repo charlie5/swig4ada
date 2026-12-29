@@ -7,6 +7,10 @@ example.h:250: Warning 861: Unable to bind the variable 'a_sort', which has no s
 example.h:285: Warning 861: Unable to bind a constructor of class 'Settled', as it is 'consteval', so the compiler alone can call it.
 example.h:287: Warning 861: Unable to bind the function 'twice' of class 'Settled', as it is 'consteval', so the compiler alone can call it.
 example.h:291: Warning 861: Unable to bind the function 'four_at_once', as it is 'consteval', so the compiler alone can call it.
+example.h:339: Warning 516: Overloaded method Makes::make(int) ignored,
+example.h:339: Warning 516: using Makes::make(int,...) instead.
+example.h:339: Warning 516: Overloaded method Makes::make(int,...) ignored,
+example.h:339: Warning 516: using Makes::make(int) instead.
 example.h:346: Warning 861: Unable to bind the variable 'after_a_body', which has no symbol outside its file, being 'static' or constant, and no value which can be worked out.
 example.h:185: Warning 862: The base class 'Trait_of<(int)>' of class 'Of_a_trait' is not known, and is ignored. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
 example.h:177: Warning 861: Unable to bind the type 'Caller<(f(hidden_t).int)>', which is not known.

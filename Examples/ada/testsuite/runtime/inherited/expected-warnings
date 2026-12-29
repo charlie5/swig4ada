@@ -4,6 +4,10 @@ example.h:397: Warning 315: Nothing known about 'Unseen< int >::Unseen'.
 example.h:400: Warning 315: Nothing known about 'Unseen_1< int >::Unseen_1'.
 example.h:401: Warning 315: Nothing known about 'Unseen_1< int >::Unseen_1'.
 example.h:405: Warning 315: Nothing known about 'Shown_made< int >::Shown_made'.
+example.h:326: Warning 516: Overloaded method Operations::found(int) ignored,
+example.h:325: Warning 516: using Operations::found(int) const instead.
+example.h:336: Warning 516: Overloaded method Trees::found(int) ignored,
+example.h:335: Warning 516: using Trees::found(int) const instead.
 example.h:405: Warning 862: The base class 'Shown_made<(int)>' of class 'Shown_below' is not known, and is ignored. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
 example.h:425: Warning 862: The base class 'Unseen_pure' of class 'Unseen_abstract' is not known, and is ignored. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
 example.h:426: Warning 862: The base class 'Unseen_no_new' of class 'Unseen_banned' is not known, and is ignored. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.

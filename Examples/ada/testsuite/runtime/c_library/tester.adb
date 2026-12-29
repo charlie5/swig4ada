@@ -1,5 +1,6 @@
 with
      c_library.Binding,
+     c_library.sd_plain,
      c_library.the_Record,
      c_library.Number,
      c_library.Node,
@@ -3502,6 +3503,18 @@ begin
    --
    check (ie_lowest = nil,                                         "an enumeration which a typedef of the interface file alone declares is returned");
    check (ie_number (nil) = 5 and ie_tagged (nil) = 6,             "and taken, by its typedef and by its tag");
+
+   --  A function which is declared twice, with a type of it written otherwise the second time, is one function of C,
+   --  which is bound once: the warnings which the case expects hold that nothing is said of the second declaration.
+   --
+   Functions_whose_Types_are_written_twice :
+   declare
+      the_Plain : aliased c_library.sd_plain.Item := (v => 9);
+   begin
+      check (sd_bump (4) = 5,                                      "a function which is declared by a typedef and defined by what that names is bound");
+      check (sd_value (the_Plain'unchecked_Access) = 9,            "and one which is declared by the tag of a structure and defined by its typedef");
+      check (sd_halve (8) = 4,                                     "and one whose parameter is a constant itself the second time");
+   end Functions_whose_Types_are_written_twice;
 
    finish;
 end Tester;

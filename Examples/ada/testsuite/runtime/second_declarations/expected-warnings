@@ -1,0 +1,4 @@
+example.h:122: Warning 516: Overloaded method n::pick(n::Plain const &) ignored,
+example.h:121: Warning 516: using n::pick(n::Plain &) instead.
+example.h:124: Warning 516: Overloaded method n::turn(_Float64) ignored,
+example.h:123: Warning 516: using n::turn(double) instead.

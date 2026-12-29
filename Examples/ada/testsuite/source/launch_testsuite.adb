@@ -878,10 +878,14 @@ is
    --  the whole of the case ('-gnatec=<file>'), named from the folder of its objects, 'runtime-build/<case>/obj'.
    --
    --  The warnings which the Ada module gives (those numbered from 861), the preprocessor's of a macro which is
-   --  defined again (207, an error of upstream's), and the core's of a 'using' declaration which names what it does
+   --  defined again (207, an error of upstream's), the core's of a 'using' declaration which names what it does
    --  not know (315, which it gave at each lookup of the name until 2026-12-18, and of a name which the module
-   --  binds), must be those of the file 'expected-warnings' of the case, each less the folder of its file. A case
-   --  with no such file must give none.
+   --  binds), and the core's of a form of a function which it leaves out as one that cannot be told from another
+   --  (516, since 2026-12-29: its two lines tell which function of a binding is bound and which is not, and until
+   --  then it was given of a function which is declared twice too, with nothing to show it; of a header of the
+   --  case alone, as those of a library's headers are many, and change with its version), must be those of the
+   --  file 'expected-warnings' of the case, each less the folder of its file. A case with no such file must give
+   --  none.
    --  A warning of a header of the system (one which is named from the root) is compared less its line too, which
    --  is that of the version which is installed (until 2026-11-28 it was kept, and a later version of a library
    --  failed its case for nothing).
@@ -984,7 +988,8 @@ is
                   & "; } > generate.log 2>&1 || { cat generate.log; false; }"
                   & " && cat generate.log"
                   & " && echo 'Checking the warnings.'"
-                  & " && { grep -E 'Warning (86|207|315)' generate.log || true; } | sed -E 's|^(/[^ :]*):[0-9]+:|\1:|; s|^[^ ]*/||' > warnings.txt"
+                  & " && { grep -E 'Warning (86|207|315|516)' generate.log | grep -v -E '^/.*Warning 516' || true; }"
+                  &    " | sed -E 's|^(/[^ :]*):[0-9]+:|\1:|; s|^[^ ]*/||' > warnings.txt"
                   & " && if [ -f " & Expected & " ]; then diff " & Expected & " warnings.txt;"
                   &    " elif [ -s warnings.txt ]; then echo 'These warnings are not expected:'; cat warnings.txt; false; fi"
                   & " && echo 'Building.'"
@@ -2723,6 +2728,7 @@ begin
       run ("exceptions");          -- The record of a C++ exception which a wrapper has caught.
       run ("namespaces");          -- Declarations in namespaces, one of them nested.
       run ("overloads");           -- Overloading, default arguments, operators and a static member function.
+      run ("second_declarations");   -- A function which is declared twice, with a type written otherwise: bound once, and nothing said of it.
       run ("kept_storage");        -- Members whose type the interface does not show and whose size is known, and classes which 'new' does not make.
       run ("refused_deletes");     -- Classes of which C++ refuses a 'delete', for the 'operator delete' which each declares or inherits: nothing frees an object of one.
       run ("destructs_in_place");  -- Classes with virtual functions whose destructor is not virtual: 'destruct' of one destructs an object where it is and frees nothing.

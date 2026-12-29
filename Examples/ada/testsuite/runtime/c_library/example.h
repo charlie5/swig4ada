@@ -3029,3 +3029,21 @@ static int  es_rows_s      (const struct es_rows* r)     { return r->s; }
 static int  es_rows_gap    (const struct es_rows* r)     { return (int) ((const char*) r->many - (const char*) r); }
 static void es_frows_fill  (struct es_frows* r)          { r->c = 'f';   r->n = 4321; }
 static int  es_frows_n     (const struct es_frows* r)    { return r->n; }
+
+
+/* A function which is declared twice, with a type of it written otherwise the second time: by a typedef and by what that names, by
+   the tag of a structure and by its typedef, and with a parameter which is a constant itself. C has one function of a name: it is
+   bound once, by its first declaration, and nothing is said of the second. (Until 2026-12-29 the core took the two for two forms of
+   one name, and the later was said to be left out, as one which cannot be told from the first: a warning of a function which is
+   bound.) */
+
+typedef int sd_count_t;
+struct sd_plain { int v; };
+typedef struct sd_plain sd_plain_t;
+
+static int  sd_bump  (sd_count_t c);
+static int  sd_bump  (int c)                             { return c + 1; }
+static int  sd_value (struct sd_plain* p);
+static int  sd_value (sd_plain_t* p)                     { return p->v; }
+static int  sd_halve (int n);
+static int  sd_halve (const int n)                       { return n / 2; }

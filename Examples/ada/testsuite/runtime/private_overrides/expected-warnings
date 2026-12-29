@@ -1,0 +1,2 @@
+example.h:32: Warning 516: Overloaded method Lamp::tint(int) const ignored,
+example.h:31: Warning 516: using Lamp::tint(int) instead.

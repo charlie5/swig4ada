@@ -1,3 +1,9 @@
+example.h:37: Warning 516: Overloaded method edge(std::array< double,4 > const &) ignored,
+example.h:36: Warning 516: using edge(std::array< double,2 > const &) instead.
+example.h:38: Warning 516: Overloaded method edge(double const *) ignored,
+example.h:36: Warning 516: using edge(std::array< double,2 > const &) instead.
+example.h:123: Warning 516: Overloaded method gauge::weigh(std::array< double,2 > const &) const ignored,
+example.h:122: Warning 516: using gauge::weigh(std::array< double,3 > const &) const instead.
 example.h:157: Warning 861: Unable to bind the type 'std::array<(double,3)>', which is not known.
 example.h:157: Warning 861: Unable to bind the function pointer type 'by_value', as one of its types has no Ada type.
 example.h:157: Warning 861: Unable to bind the array type 'by_value[]', as its element type is not known.

@@ -1,0 +1,4 @@
+example.h:31: Warning 516: Overloaded method Derived_of::text_at(int) const ignored,
+example.h:30: Warning 516: using Derived_of::text_at(int) instead.
+example.h:223: Warning 516: Overloaded method Meter::reading() ignored,
+example.h:222: Warning 516: using Meter::reading() const instead.

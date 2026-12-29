@@ -1,3 +1,5 @@
+example.i:94: Warning 516: Overloaded method PoDoFo::nullable< PoDoFo::PdfString const & >::nullable(PoDoFo::PdfString const *) ignored,
+example.i:93: Warning 516: using PoDoFo::nullable< PoDoFo::PdfString const & >::nullable(PoDoFo::PdfString const &) instead.
 PdfAnnotation_Types.h: Warning 862: The base class 'PdfQuadPointsProvider<(PdfAnnotationLink)>' of class 'PdfAnnotationLink' is not known, and is ignored. The layout of the record does not match that of the class.
 PdfAnnotation_Types.h: Warning 862: The base class 'PdfQuadPointsProvider<(PdfAnnotationRedact)>' of class 'PdfAnnotationRedact' is not known, and is ignored. The layout of the record does not match that of the class.
 PdfAnnotation_Types.h: Warning 862: The base class 'PdfAppearanceCharacteristicsProvider<(PdfAnnotationScreen)>' of class 'PdfAnnotationScreen' is not known, and is ignored. The layout of the record does not match that of the class.
