@@ -490,6 +490,48 @@ was asked at each standard.
 </p>
 
 <p>
+A header may ask what the C++ library of the compiler has, by the macros which that library
+defines (<tt>__cpp_lib_optional</tt>, <tt>__cpp_lib_ranges</tt>).
+GCC predefines none of them: each header of its library defines those of what it declares,
+and <tt>&lt;version&gt;</tt> all of them, so a header asks once it has included one
+(<tt>#include &lt;chrono&gt;</tt>, then <tt>#ifdef __cpp_lib_chrono</tt>).
+With <tt>-compiler-macros</tt>, in C++, an <tt>#include</tt> of a header of that library which
+the module does not read defines the macros which G++ has once it has read that header, at
+the standard of <tt>-std</tt>, from a table which G++ was asked.
+They are defined where the <tt>#include</tt> stands and not ahead of it, as G++ has them, and
+an <tt>#include</tt> in a part of a header which is not read defines nothing.
+Where the module follows an <tt>#include</tt> to a file (<tt>-includeall</tt>, with the
+folders of the library named by <tt>-I</tt>), it reads that file instead.
+A wrapper file includes a few headers of the library itself, ahead of the code of the
+interface file (<tt>&lt;new&gt;</tt>, <tt>&lt;utility&gt;</tt>, <tt>&lt;type_traits&gt;</tt>),
+so the macros of those are defined from the start, as G++ has them when it comes to a header
+there.
+The code of an interface file may include more ahead of a header, in a block which the
+preprocessor is not shown. The interface file then says so, where the block stands:
+</p>
+
+<div class="code"><pre>
+%{
+#include &lt;span&gt;
+#include "buffer.h"
+%}
+
+#pragma SWIG included=&lt;span&gt;
+
+%include "buffer.h"
+</pre></div>
+
+<p>
+The pragma defines what an <tt>#include</tt> of the header would at its place, and nothing
+without <tt>-compiler-macros</tt>.
+The table is that of the library of GCC 16: a module which another version of GCC built
+defines none of these macros, as none was defined before, until
+<tt>Source/Preprocessor/make_library_macros.py</tt> has made the table with that compiler.
+What the library says of itself by other macros (<tt>__GLIBCXX__</tt>,
+<tt>_GLIBCXX_RELEASE</tt>) is not defined.
+</p>
+
+<p>
 Of both options, a macro which <tt>-D</tt> defines is left as it was given.
 One which a header then defines itself is that header's, with no warning: the C library's
 <tt>&lt;limits.h&gt;</tt> and <tt>&lt;stdint.h&gt;</tt>, where they are read, define their
@@ -1510,9 +1552,12 @@ The comma operator is taken, and gives what follows it.
 
 <p>
 A header may ask the compiler what it has, and the module answers as GCC 16 does.
-<tt>__has_include (&lt;optional&gt;)</tt> and <tt>__has_include_next</tt> seek the file as
+<tt>__has_include (&lt;zlib.h&gt;)</tt> and <tt>__has_include_next</tt> seek the file as
 <tt>#include</tt> and <tt>#include_next</tt> do, in the module's own search path: a header of
 GCC's own folder (<tt>&lt;stddef.h&gt;</tt>) is found where <tt>-I</tt> names that folder.
+With <tt>-compiler-macros</tt>, in C++, <tt>__has_include</tt> also takes a header of GCC's
+C++ library (<tt>&lt;optional&gt;</tt>, <tt>&lt;version&gt;</tt>) for one which is there, as an
+<tt>#include</tt> of it then gives the macros which the compiler's own gives.
 <tt>__has_cpp_attribute (nodiscard)</tt> and <tt>__has_c_attribute</tt> are answered always,
 and GCC's own operators (<tt>__has_attribute</tt>, <tt>__has_builtin</tt>,
 <tt>__has_feature</tt>, <tt>__has_extension</tt>) where <tt>-compiler-macros</tt> is given, as
