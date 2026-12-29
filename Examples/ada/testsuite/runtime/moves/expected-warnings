@@ -11,6 +11,12 @@ example.h:236: Warning 861: Unable to bind the function 'vault_value', as its pa
 example.h:237: Warning 861: Unable to bind the function 'sealed_value', as its parameter 's' is an object of class 'Sealed', which can be neither copied nor moved, so that no object of the caller can be given to it.
 example.h:282: Warning 861: Unable to bind the function 'ledger_sum', as its parameter 'l' is an object of class 'Ledger', which can be neither copied nor moved, so that no object of the caller can be given to it.
 example.h:292: Warning 861: Unable to bind the copy constructor of class 'Twin', which is left to C++ and cannot be made, as the class holds what cannot be copied.
+example.h:441: Warning 861: Unable to bind the function 'construct' of class 'Parcel', as Ada cannot tell it from another of its name.
+example.h:451: Warning 861: Unable to bind the function 'construct' of class 'Packet', as Ada cannot tell it from another of its name.
+example.h:461: Warning 861: Unable to bind the function 'construct' of class 'Pallet', as Ada cannot tell it from another of its name.
+example.h:481: Warning 861: Unable to bind the function 'construct' of class 'Freight', as Ada cannot tell it from another of its name.
+example.h:498: Warning 861: Unable to bind the function 'construct' of class 'Casket', as Ada cannot tell it from another of its name.
+example.h:471: Warning 861: Unable to bind the function 'construct' of class 'Bale_int', as Ada cannot tell it from another of its name.
 example.h:262: Warning 861: The member 'items' of class 'Copier' is a container of the standard library of a type which is not known, so it only reserves its storage.
 example.h:101: Warning 861: The member 'kept' of class 'Keeper' is a smart pointer to a type which is not known, so it only reserves its storage.
 example.h:261: Warning 861: The member 'items' of class 'Ledger' is a container of the standard library of a type which is not known, so it only reserves its storage.

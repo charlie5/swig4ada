@@ -20,3 +20,5 @@ class Buffer;                                         // The pointer has a membe
 %template (Buffer_owner) std::unique_ptr<Buffer>;     // and the pointer is named before the functions which use it.
 
 %include "example.h"
+
+%template (Bale_int) Bale<int>;     // A class of a template, whose move constructor stands ahead of its copy constructor.

@@ -36,6 +36,16 @@ with
      moves.Copied_map,
      moves.Packable_map,
      moves.Packed_map,
+     moves.Parcel,
+     moves.Packet,
+     moves.Pallet,
+     moves.Bale_int,
+     moves.Freight,
+     moves.Casket,
+     moves.Chest,
+     moves.Trunk,
+
+     Freights,
 
      swig,
      interfaces.C,
@@ -425,6 +435,91 @@ begin
       check (the_Base.count = 23,                         "a pure virtual function which returns a container that is not shown holds its place");
       check (counted_by_its_base (the_Base) = 23,         "and C++ calls the function which follows it, where Ada does");
    end A_pure_Function_which_returns_a_Container_that_is_not_shown;
+
+
+   --  A class which declares its move constructor ahead of its copy constructor: Ada has one profile for the two, and
+   --  it is the copy constructor which is bound. (Until 2026-12-29 it was the first of the two, so each object which
+   --  another is made of here was moved from.)
+   --
+   A_move_Constructor_ahead_of_the_copy_Constructor :
+   declare
+      the_Parcel  : aliased Parcel  .item := Parcel.construct;
+      a_Parcel    : aliased Parcel  .item := Parcel.construct (the_Parcel'unchecked_Access);
+
+      the_Packet  : aliased Packet  .item := Packet.construct;
+      a_Packet    : aliased Packet  .item := Packet.construct (the_Packet'unchecked_Access);
+
+      the_Pallet  : aliased Pallet  .item := Pallet.construct;
+      a_Pallet    : aliased Pallet  .item := Pallet.construct (the_Pallet'unchecked_Access);
+
+      the_Bale    : aliased Bale_int.item := Bale_int.construct;
+      a_Bale      : aliased Bale_int.item := Bale_int.construct (the_Bale'unchecked_Access);
+
+      the_Freight : aliased Freights.item := (Freight.construct with null record);
+      a_Freight   : aliased Freights.item := (Freight.construct (the_Freight'unchecked_Access) with null record);
+
+      the_Casket  : aliased Casket  .item := Casket.construct;
+      a_Casket    : aliased Casket  .item := Casket.construct (the_Casket'unchecked_Access);
+   begin
+      check (a_Parcel.made_by = 1,                        "a class which declares its move constructor ahead of its copy constructor is made by the copy constructor");
+      check (a_Parcel.weight = 7,                         "so what is made of an object is a copy of it");
+      check (the_Parcel.weight = 7,                       "and that object is left as it is");
+
+      check (a_Packet.made_by = 1,                        "so it is with a copy constructor which takes an object that is no constant");
+      check (a_Packet.weight = 8 and the_Packet.weight = 8,
+                                                          "which is left as it is too");
+
+      check (a_Pallet.made_by = 1,                        "a move constructor with a default argument gives way in its form of one argument");
+      check (a_Pallet.weight = 9 and the_Pallet.weight = 9,
+                                                          "and the object is copied");
+      declare
+         moved : aliased Pallet.item := Pallet.construct (the_Pallet'unchecked_Access, 5);
+      begin
+         check (moved.made_by = 2,                        "its form of two arguments is bound, and is the move constructor");
+         check (moved.weight = 14,                        "which is given both");
+         check (the_Pallet.weight = 0,                    "and leaves the object as its class leaves one which is moved from");
+      end;
+
+      check (a_Bale.made_by = 1,                          "a class of a template is made by its copy constructor too");
+      check (a_Bale.weight = 10 and the_Bale.weight = 10, "and the object is left as it is");
+
+      check (a_Freight.made_by = 1,                       "the parent part of a type which is derived in Ada from an abstract class is made by the copy constructor");
+      check (a_Freight.weight = 11 and the_Freight.weight = 11,
+                                                          "and the object is left as it is");
+      check (load_of (a_Freight'unchecked_Access) = 111,  "and C++ calls the function of Ada of what is so made");
+
+      check (a_Casket.made_by = 1,                        "a private constructor which takes a pointer, ahead of the two, takes the place of neither");
+      check (a_Casket.weight = 12 and the_Casket.weight = 12,
+                                                          "and the object is left as it is");
+   end A_move_Constructor_ahead_of_the_copy_Constructor;
+
+
+   --  The move constructor is bound where no copy constructor takes its place.
+   --
+   A_move_Constructor_which_is_bound :
+   declare
+      the_Crate : aliased Crate.item := Crate.construct;
+      a_Crate   : aliased Crate.item := Crate.construct (the_Crate'unchecked_Access);
+
+      the_Chest : aliased Chest.item := Chest.construct;
+      a_Chest   : aliased Chest.item := Chest.construct (the_Chest'unchecked_Access);
+
+      the_Trunk : aliased Trunk.item := Trunk.construct;
+      a_Trunk   : aliased Trunk.item := Trunk.construct (the_Trunk'unchecked_Access);
+   begin
+      check (a_Crate.weight = 5 and the_Crate.weight = 0, "a class which deletes its copy constructor is made by its move constructor");
+
+      check (a_Chest.made_by = 2,                         "a public move constructor is bound beside a copy constructor which is protected");
+      check (a_Chest.weight = 13 and the_Chest.weight = 0,
+                                                          "and moves from the object which it is given");
+
+      check (a_Trunk.made_by = 2,                         "a move constructor which a constructor that takes a pointer follows is bound, as it was");
+      check (a_Trunk.weight = 14 and the_Trunk.weight = 0,
+                                                          "and moves from the object which it is given");
+
+      Crate.destruct (the_Crate);
+      Crate.destruct (a_Crate);
+   end A_move_Constructor_which_is_bound;
 
    finish;
 end Tester;

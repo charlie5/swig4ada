@@ -425,3 +425,102 @@ public:
 };
 
 inline int counted_by_its_base (const Packable_map &p)   { return p.count (); }
+
+
+/* A class which declares its move constructor ahead of its copy constructor. Ada gives either an object by its address, so the two are
+   one profile and one of them is left out: the move constructor, as what is made of an object which has a name is a copy of it, and
+   that object is left as it is. (Until 2026-12-29 the later of the two was left out, whichever it was, so 'construct' of such a class
+   moved from the object which it was given.) Each class notes which of its constructors made an object: 1 for the copy constructor,
+   2 for the move constructor, 3 for another. */
+
+struct Parcel
+{
+  int weight;
+  int made_by;
+  Parcel ()                                : weight (7), made_by (0)                         {}
+  Parcel (Parcel&& other)                  : weight (other.weight), made_by (2)              { other.weight = 0; }
+  Parcel (const Parcel& other)             : weight (other.weight), made_by (1)              {}
+};
+
+/* Its copy constructor takes an object which is no constant. */
+struct Packet
+{
+  int weight;
+  int made_by;
+  Packet ()                                : weight (8), made_by (0)                         {}
+  Packet (Packet&& other)                  : weight (other.weight), made_by (2)              { other.weight = 0; }
+  Packet (Packet& other)                   : weight (other.weight), made_by (1)              {}
+};
+
+/* Its move constructor has a default argument: the form of one argument gives way, and that of two is bound. */
+struct Pallet
+{
+  int weight;
+  int made_by;
+  Pallet ()                                : weight (9), made_by (0)                         {}
+  Pallet (Pallet&& other, int more = 0)    : weight (other.weight + more), made_by (2)       { other.weight = 0; }
+  Pallet (const Pallet& other)             : weight (other.weight), made_by (1)              {}
+};
+
+/* An instance of a template. */
+template <class T> struct Bale
+{
+  T   weight;
+  int made_by;
+  Bale ()                                  : weight (10), made_by (0)                        {}
+  Bale (Bale&& other)                      : weight (other.weight), made_by (2)              { other.weight = 0; }
+  Bale (const Bale& other)                 : weight (other.weight), made_by (1)              {}
+};
+
+/* An abstract class, from which a type is derived in Ada. */
+struct Freight
+{
+  int weight;
+  int made_by;
+  Freight ()                               : weight (11), made_by (0)                        {}
+  Freight (Freight&& other)                : weight (other.weight), made_by (2)              { other.weight = 0; }
+  Freight (const Freight& other)           : weight (other.weight), made_by (1)              {}
+  virtual ~Freight ()                      {}
+  virtual int load () const = 0;
+};
+
+inline int load_of (const Freight& f)      { return f.load (); }
+
+/* A private constructor which takes a pointer to an object of the class stands ahead of the two: it is no constructor of the binding,
+   and takes the place of neither. */
+class Casket
+{
+  Casket (Casket* other)                   : weight (other->weight), made_by (3)             {}
+public:
+  int weight;
+  int made_by;
+  Casket ()                                : weight (12), made_by (0)                        {}
+  Casket (Casket&& other)                  : weight (other.weight), made_by (2)              { other.weight = 0; }
+  Casket (const Casket& other)             : weight (other.weight), made_by (1)              {}
+  static Casket* from (Casket* other)      { return new Casket (other); }
+};
+
+/* The move constructor is bound where no copy constructor takes its place: where the copy constructor is protected and it is public
+   (a protected one is for a class which is derived, and no constructor which a caller is given), and where a constructor which takes a
+   pointer follows it ahead of the copy constructor, as that one is bound and the copy constructor is not. 'Crate', above, deletes its
+   copy constructor. */
+class Chest
+{
+public:
+  int weight;
+  int made_by;
+  Chest ()                                 : weight (13), made_by (0)                        {}
+  Chest (Chest&& other)                    : weight (other.weight), made_by (2)              { other.weight = 0; }
+protected:
+  Chest (const Chest& other)               : weight (other.weight), made_by (1)              {}
+};
+
+struct Trunk
+{
+  int weight;
+  int made_by;
+  Trunk ()                                 : weight (14), made_by (0)                        {}
+  Trunk (Trunk&& other)                    : weight (other.weight), made_by (2)              { other.weight = 0; }
+  Trunk (Trunk* other)                     : weight (other->weight), made_by (3)             {}
+  Trunk (const Trunk& other)               : weight (other.weight), made_by (1)              {}
+};
