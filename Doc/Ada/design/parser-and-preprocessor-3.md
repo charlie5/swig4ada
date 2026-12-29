@@ -84,7 +84,7 @@ Since 2026-12-23 the macros which GCC defines otherwise at one standard than at 
 
 - The table is made from the compiler of the path, as `compiler_queries.h` is (section 29), so that what the tool says of the language is what one compiler says. `__cplusplus` and `__STDC_VERSION__` are the core's, and `__STRICT_ANSI__`, of the modes of ISO C alone, is left out: GCC defines each other macro alike in `-std=c++20` and `-std=gnu++20`. The script fails where a macro of `platform_macros.cxx` differs between standards (two did: `__CHAR8_TYPE__` and `__GNUC_STDC_INLINE__`, which moved), and where one which is taken has parameters.
 - For a later GCC, run the script and rebuild; the header of the table names the compiler which it was made from.
-- The version of the compiler (`__GNUC__`, `__GNUG__`, `__VERSION__`) is still that of the compiler which built the tool, which may be another than that of the path: here GCC 14.4, which gprbuild takes, where the path has GCC 16.2.
+- The version of the compiler (`__GNUC__`, `__GNUG__`, `__VERSION__`) is that of the compiler which built the tool: the `g++` of the path since 2026-12-30 (`parser-and-preprocessor-4.md`, section 46), where gprbuild took GCC 14.4 beside it.
 - Checked by `./check_conditionals` (`testsuite.md`): each macro of the two tables, in each of eleven standards, is given to the preprocessor of gcc and to the tool's, with `-compiler-macros`, and must come out as gcc's (the text with what it names expanded, or the name of a macro which is not defined), but for the version of the compiler; 2,017 in all. The tool before this gave 290 otherwise.
 
 ## 35. A `%define` whose text names a macro with parameters
