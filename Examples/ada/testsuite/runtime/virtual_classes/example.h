@@ -1296,18 +1296,23 @@ inline int   scaled_of (Reading* r)   { return r->scaled (); }
 
 /* Virtual functions which C++ has beside one of a base class, and which Ada would take for an override of that one: one
    whose name is another by its case alone, one which is constant where the other is not, and one whose parameter is of a
-   type which the tool has as the same. Each has a place of its own among those of its class, and a name of its own in Ada,
+   type which is the same type of Ada. Each has a place of its own among those of its class, and a name of its own in Ada,
    by which a class below overrides it. (Until 2026-12-20 each was declared by its name: it had the place of the other, and
    each virtual function after it was called one place early. Until 2026-12-28 the two types were 'bool' and 'unsigned
-   char', which were one in Ada: 'swig.bool' is a Boolean since, and such a pair is 'Flagged', below.) */
+   char', which were one in Ada: 'swig.bool' is a Boolean since, and such a pair is 'Flagged', below. Until 2026-12-29 they
+   were 'wchar_t' and 'char16_t', which the tool had as one type and Ada has as two: 'owed (char16_t)' is a function of its
+   own by its own name since, which Ada tells from the inherited one, and the pair is a 'double' and a '_Float64', which
+   G++ has as a type of its own and which is a 'double' to Ada.) */
 
 struct Paid                     { virtual ~Paid () {}   virtual int pay () { return 1; }   virtual int rate () const { return 2; }
-                                  virtual int owed (wchar_t b) { return b ? 3 : 4; } };
+                                  virtual int owed (wchar_t b) { return b ? 3 : 4; }   virtual int cost (double x) { return x > 0 ? 7 : 8; } };
 struct Waged     : Paid         { virtual int Pay () { return 10; }                 /* Another case, */
                                   virtual int rate () { return 20; }                /* not constant, */
-                                  virtual int owed (char16_t n) { return 30 + n; }          /* and a type which the tool has as 'wchar_t'. */
+                                  virtual int owed (char16_t n) { return 30 + n; }          /* a type which Ada tells from 'wchar_t', by its own name, */
+                                  virtual int cost (_Float64 n) { return 90 + (int) n; }    /* and a type which is a 'double' to Ada. */
                                   virtual int wage () { return 40; } };
 struct Salaried  : Waged        { int Pay () { return 11; }   int rate () { return 21; }   int owed (wchar_t b) { return b ? 5 : 6; }
+                                  int cost (_Float64 n) { return 190 + (int) n; }
                                   virtual int salary () { return 50; } };
 struct Due       : Paid         { virtual int Pay () = 0;   virtual int due () { return 60 + Pay (); } };          /* One which is pure, */
 struct Met       : Due          { int Pay () { return 5; }   virtual int met () { return 70; } };                  /* and what defines it. */

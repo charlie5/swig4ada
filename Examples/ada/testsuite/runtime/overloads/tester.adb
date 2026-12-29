@@ -8,6 +8,11 @@ with
      overloads.Box,
      overloads.Watched,
      overloads.va_derived,
+     overloads.Gauge,
+     overloads.Scaler,
+     overloads.Finer,
+
+     Scalers,
 
      swig.Pointers,
      interfaces.C.Strings,
@@ -182,6 +187,109 @@ begin
              and va_derived.peek (the_Derived, 1, System.null_Address) = 201,
                                                                    "and that one is called by its own profile");
    end variadic_member_Functions_beside_those_of_a_Base;
+
+   --  Each type of 'interfaces.C' is a type of its own to Ada, so a function has a form for each: the model has a
+   --  'double' and a 'long double' as subtypes of one type, and a 'wchar_t' and a 'char16_t'.
+   --
+   forms_which_differ_as_two_Types_of_one_Type_of_the_Model :
+   declare
+      use type long_double,
+               wchar_t,
+               char16_t,
+               char32_t;
+
+      Fine : constant long_double := 1.0 + 2.0 ** (-60);     -- Which a 'double' does not hold.
+   begin
+      check (         real_kind (c_float'(1.0))     = 1
+             and then real_kind (double'(1.0))      = 2
+             and then real_kind (long_double'(1.0)) = 3,               "a function has a form for a 'float', a 'double' and a 'long double'");
+
+      check (         halved (double'(3.0))         = 1.5
+             and then halved (long_double'(3.0))    = 1.5,             "one which returns what it takes has each");
+
+      if long_double'Machine_Mantissa > double'Machine_Mantissa
+      then
+         check (         Fine /= 1.0
+                and then halved (Fine) * 2.0 = Fine,                   "and the 'long double' is passed and returned at its width");
+      end if;
+
+      check (         wide_kind (wchar_t'('a'))     = 1
+             and then wide_kind (char16_t'('a'))    = 2
+             and then wide_kind (char32_t'('a'))    = 3,               "a function has a form for a 'wchar_t', a 'char16_t' and a 'char32_t'");
+
+      check (         after (wchar_t'('a'))         = 'b'
+             and then after (char16_t'('a'))        = 'c'
+             and then after (char32_t'('a'))        = 'd',             "one which returns what it takes has each");
+
+      check (         typed_kind (overloads.real_t'(1.0))     = 2
+             and then typed_kind (overloads.extended_t'(1.0)) = 3
+             and then typed_kind (wchar_t'('a'))              = 4
+             and then typed_kind (overloads.unit_t'('a'))     = 5,     "a typedef of one is that one, and has its form");
+
+      check (         both_kinds (double'(1.0),      wchar_t'('a'))  = 1
+             and then both_kinds (double'(1.0),      char16_t'('a')) = 2
+             and then both_kinds (long_double'(1.0), wchar_t'('a'))  = 3
+             and then both_kinds (long_double'(1.0), char16_t'('a')) = 4,
+                                                                       "a function of two such parameters has four forms");
+   end forms_which_differ_as_two_Types_of_one_Type_of_the_Model;
+
+
+   such_Forms_of_a_Class :
+   declare
+      by_Double      : aliased Gauge.Item := Gauge.construct (double'(1.5));
+      by_long_Double : aliased Gauge.Item := Gauge.construct (long_double'(2.5));
+
+      use type long_double;
+   begin
+      check (         by_Double     .made_by = 2   and then by_Double     .level = 1.5
+             and then by_long_Double.made_by = 3   and then by_long_Double.level = 2.5,
+                                                                       "a class has a constructor for a 'double' and one for a 'long double'");
+      check (         Gauge.set (by_Double, double'(4.5))      = 2   and then by_Double.level = 4.5
+             and then Gauge.set (by_Double, long_double'(5.5)) = 3   and then by_Double.level = 5.5,
+                                                                       "a member function for each");
+      check (         Gauge.kind (double'(1.0))      = 2
+             and then Gauge.kind (long_double'(1.0)) = 3,              "and a static one");
+   end such_Forms_of_a_Class;
+
+
+   such_Forms_of_a_virtual_Function :
+   declare
+      the_Scaler : aliased Scaler .Item;
+      the_Finer  : aliased Finer  .Item;
+      of_Ada     : aliased Scalers.Item;
+
+      function by_Class (the_Object : access Scaler.Item'Class) return Boolean
+      --
+      --  Whether a dispatching call of each form reaches the function which C++ calls for it.
+      --
+      is (         the_Object.scale (double'(1.0))      = scaled_as_double      (Scaler.Pointer (the_Object))
+          and then the_Object.scale (long_double'(1.0)) = scaled_as_long_double (Scaler.Pointer (the_Object))
+          and then the_Object.mark  (wchar_t'('a'))     = marked_as_wchar       (Scaler.Pointer (the_Object))
+          and then the_Object.mark  (char16_t'('a'))    = marked_as_char16      (Scaler.Pointer (the_Object))
+          and then the_Object.last                      = last_of               (Scaler.Pointer (the_Object)));
+   begin
+      check (         scaled_as_double      (the_Scaler'unchecked_Access) = 2
+             and then scaled_as_long_double (the_Scaler'unchecked_Access) = 3
+             and then marked_as_wchar       (the_Scaler'unchecked_Access) = 4
+             and then marked_as_char16      (the_Scaler'unchecked_Access) = 5
+             and then last_of               (the_Scaler'unchecked_Access) = 6
+             and then by_Class              (the_Scaler'unchecked_Access),
+                                                                       "virtual functions which differ so each have their place");
+      check (         scaled_as_double      (the_Finer'unchecked_Access)  = 12
+             and then scaled_as_long_double (the_Finer'unchecked_Access)  = 13
+             and then marked_as_wchar       (the_Finer'unchecked_Access)  = 4
+             and then marked_as_char16      (the_Finer'unchecked_Access)  = 15
+             and then last_of               (the_Finer'unchecked_Access)  = 6
+             and then by_Class              (the_Finer'unchecked_Access),
+                                                                       "a class which overrides some of them overrides those");
+      check (         scaled_as_double      (of_Ada'unchecked_Access)     = 22
+             and then scaled_as_long_double (of_Ada'unchecked_Access)     = 23
+             and then marked_as_wchar       (of_Ada'unchecked_Access)     = 24
+             and then marked_as_char16      (of_Ada'unchecked_Access)     = 25
+             and then last_of               (of_Ada'unchecked_Access)     = 6
+             and then by_Class              (of_Ada'unchecked_Access),
+                                                                       "and a type of Ada overrides each, which C++ then calls");
+   end such_Forms_of_a_virtual_Function;
 
    Strings.free (Text);
    finish;

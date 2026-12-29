@@ -1164,9 +1164,12 @@ begin
       check (         Waged.Item'Class (the_Waged).the_rate                                 = 20
              and then Waged.Item'Class (the_Waged).rate                                     = 2,
                                                              "so has one which is not constant, where the inherited one is");
-      check (         Waged.Item'Class (the_Waged).the_owed (interfaces.C.char16_t'Val (5)) = 35
+      check (         Waged.Item'Class (the_Waged).the_cost (5.0)                           = 95
+             and then Waged.Item'Class (the_Waged).cost (1.0)                               = 7,
+                                                             "and one whose parameter is of a type which is the same type of Ada");
+      check (         Waged.Item'Class (the_Waged).owed (interfaces.C.char16_t'Val (5))     = 35
              and then Waged.Item'Class (the_Waged).owed (interfaces.C.wchar_t'Val (1))      = 3,
-                                                             "and one whose parameter is of a type which the tool has as the same");
+                                                             "one whose parameter is of a type which Ada tells from the other has a place of its own by its own name");
       check (Waged.Item'Class (the_Waged).wage                                              = 40,
                                                              "and the function after them is called at its own place");
       check (         Salaried.Item'Class (the_Salaried).the_Pay                                  = 11
@@ -1174,7 +1177,9 @@ begin
              and then Salaried.Item'Class (the_Salaried).the_rate                                 = 21
              and then Salaried.Item'Class (the_Salaried).rate                                     = 2
              and then Salaried.Item'Class (the_Salaried).owed (interfaces.C.wchar_t'Val (1))      = 5
-             and then Salaried.Item'Class (the_Salaried).the_owed (interfaces.C.char16_t'Val (5)) = 35
+             and then Salaried.Item'Class (the_Salaried).owed (interfaces.C.char16_t'Val (5))     = 35
+             and then Salaried.Item'Class (the_Salaried).the_cost (5.0)                           = 195
+             and then Salaried.Item'Class (the_Salaried).cost (1.0)                               = 7
              and then Salaried.Item'Class (the_Salaried).wage                                     = 40
              and then Salaried.Item'Class (the_Salaried).salary                                   = 50,
                                                              "a class below overrides each of them, and no other");

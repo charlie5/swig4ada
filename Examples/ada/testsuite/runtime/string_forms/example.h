@@ -167,4 +167,18 @@ struct Edge
 inline Edge Node::to      (const char* label) const     { Edge the_Edge;   the_Edge.from = id;   the_Edge.weight = (int) std::strlen (label);   return the_Edge; }
 inline Node Edge::far_end (const char* label) const     { Node the_Node;   the_Node.id = from + weight + (int) std::strlen (label);         return the_Node; }
 
+
+/* Two functions of one name which take a string, and differ as a 'double' and a 'long double' do, or as a 'wchar_t' and a
+   'char16_t' do: Ada tells the two apart, so each has its form. (Until 2026-12-29 the later of each two was not bound at all, as
+   the model has each pair as subtypes of one type, and its form would have been taken for that of the first.) */
+
+inline int weighed (const char* text, double)          { return (int) std::strlen (text) + 200; }
+inline int weighed (const char* text, long double)     { return (int) std::strlen (text) + 300; }
+
+inline int flagged (const char* text, wchar_t)         { return (int) std::strlen (text) + 400; }
+inline int flagged (const char* text, char16_t)        { return (int) std::strlen (text) + 500; }
+
+inline const char* grade (double)                      { return "double"; }
+inline const char* grade (long double)                 { return "long double"; }
+
 #endif

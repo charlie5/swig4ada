@@ -170,3 +170,83 @@ struct va_derived : va_base
    int pick (int n, ...)             { return n + 1; }
    int peek (int n, ...) const       { return n + 2; }
 };
+
+
+/* Forms of a function which differ as a 'double' and a 'long double' do, or as a 'wchar_t' and a 'char16_t' do, are each bound: every
+   type of 'interfaces.C' is a type of its own to Ada, 'double' and 'long_double' among them, and 'wchar_t' and 'char16_t'. (Until
+   2026-12-29 the later of each such two was left out, with a warning, as the model has each pair as subtypes of one type of
+   'Standard', and a type was known by what it resolves to: some 620 functions of the 2,300 interface files which the GUI surveyed,
+   'f (long double)' beside 'f (double)'.) A typedef of one is that one. Those which return what they are given show that the value
+   arrives at its width. */
+
+inline int           real_kind (float)                { return 1; }
+inline int           real_kind (double)               { return 2; }
+inline int           real_kind (long double)          { return 3; }
+
+inline double        halved    (double x)             { return x / 2; }
+inline long double   halved    (long double x)        { return x / 2; }
+
+inline int           wide_kind (wchar_t)              { return 1; }
+inline int           wide_kind (char16_t)             { return 2; }
+inline int           wide_kind (char32_t)             { return 3; }
+
+inline wchar_t       after     (wchar_t c)            { return c + 1; }
+inline char16_t      after     (char16_t c)           { return c + 2; }
+inline char32_t      after     (char32_t c)           { return c + 3; }
+
+typedef double        real_t;
+typedef long double   extended_t;
+typedef char16_t      unit_t;
+
+inline int           typed_kind (real_t)              { return 2; }
+inline int           typed_kind (extended_t)          { return 3; }
+inline int           typed_kind (wchar_t)             { return 4; }
+inline int           typed_kind (unit_t)              { return 5; }
+
+inline int           both_kinds (double, wchar_t)             { return 1; }
+inline int           both_kinds (double, char16_t)            { return 2; }
+inline int           both_kinds (long double, wchar_t)        { return 3; }
+inline int           both_kinds (long double, char16_t)       { return 4; }
+
+struct Gauge
+{
+   long double   level;
+   int           made_by;
+
+   Gauge (double x)        : level (x), made_by (2) {}
+   Gauge (long double x)   : level (x), made_by (3) {}
+
+   int          set  (double x)            { level = x; return 2; }
+   int          set  (long double x)       { level = x; return 3; }
+
+   static int   kind (double)              { return 2; }
+   static int   kind (long double)         { return 3; }
+};
+
+/* Virtual functions which differ so each have a place in the table of their class, in the order of their declaration, and each is
+   overridden: by a class of C++, and by a type of Ada ('Scalers'), which C++ calls. (Until 2026-12-29 the later of two had a place
+   holder, and no type of Ada could override it.) */
+
+struct Scaler
+{
+   virtual ~Scaler () {}
+
+   virtual int   scale (double)            { return 2; }
+   virtual int   scale (long double)       { return 3; }
+   virtual int   mark  (wchar_t)           { return 4; }
+   virtual int   mark  (char16_t)          { return 5; }
+   virtual int   last  ()                  { return 6; }       /* Whose place follows those of the overloads. */
+};
+
+struct Finer : Scaler
+{
+   int   scale (double)        override    { return 12; }
+   int   scale (long double)   override    { return 13; }
+   int   mark  (char16_t)      override    { return 15; }
+};
+
+inline int   scaled_as_double        (Scaler &s)     { return s.scale (1.0);  }
+inline int   scaled_as_long_double   (Scaler &s)     { return s.scale (1.0L); }
+inline int   marked_as_wchar         (Scaler &s)     { return s.mark  (L'a'); }
+inline int   marked_as_char16        (Scaler &s)     { return s.mark  (u'a'); }
+inline int   last_of                 (Scaler &s)     { return s.last  ();     }

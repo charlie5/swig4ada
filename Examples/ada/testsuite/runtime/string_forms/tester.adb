@@ -176,5 +176,17 @@ begin
       check (Edge.far_end (the_Edge, "xy").id = 12,                          "which returns the first: one is seen through a limited view");
    end a_ring_of_classes;
 
+
+   forms_which_differ_as_two_Types_of_one_Type_of_the_Model :
+   begin
+      check (         weighed ("abc", double'(1.0))      = 203
+             and then weighed ("abc", long_double'(1.0)) = 303,         "two functions which differ as a 'double' and a 'long double' do each have their form");
+      check (         flagged ("abc", wchar_t'('a'))     = 403
+             and then flagged ("abc", char16_t'('a'))    = 503,         "as have two which differ as a 'wchar_t' and a 'char16_t' do");
+      check (         String'(grade (double'(1.0)))      = "double"
+             and then String'(grade (long_double'(1.0))) = "long double",
+                                                                        "and two which return a string");
+   end forms_which_differ_as_two_Types_of_one_Type_of_the_Model;
+
    finish;
 end Tester;
