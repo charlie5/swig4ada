@@ -2734,6 +2734,9 @@ begin
       run ("destructs_in_place");  -- Classes with virtual functions whose destructor is not virtual: 'destruct' of one destructs an object where it is and frees nothing.
       run ("held_in_place");       -- Classes whose own 'operator new' or 'operator delete' a wrapper may not use, each taken and returned by value: nothing is allocated for one.
       run ("deep_chains");         -- Chains of thirty two classes, each derived from the one before: the run ends, and each class is laid out as the compiler has it.
+      run ("value_lengths");       -- Arrays whose first length is not written, and which have a value: each has the length of that value, as the compiler has it.
+      run ("value_lengths_c",      -- And those of C, a constant among them.
+           use_CPP => False);
       run ("c_library",   use_CPP => False);     -- A binding to C: structures, a union, arrays, strings, callbacks and variables.
       run ("terminators",                        -- Arrays which C ends by an element of zeros, read to the default terminator of their pointers,
            use_CPP     => False,                  -- with each scalar which nothing gives a value begun as no value of its type: a terminator which
