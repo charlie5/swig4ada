@@ -4715,8 +4715,11 @@ its types: a friend which is declared in its class and defined after it with its
 from their namespace (<tt>friend void swap (Status&amp; a, Status&amp; b);</tt> and
 <tt>inline void swap (absl::Status&amp; a, absl::Status&amp; b) { ... }</tt>), a function which
 is declared by a typedef and defined by what that names, by the tag of a structure of C and by
-its typedef, or with a parameter which is a constant itself in the one alone
-(<tt>int halve (const int n) { ... }</tt>).
+its typedef, with a parameter which is a constant itself in the one alone
+(<tt>int halve (const int n) { ... }</tt>), or with a parameter which is an array in the one
+and the pointer to its element in the other (<tt>int first_of (int a [3]);</tt> and
+<tt>int first_of (int* a) { ... }</tt>, whatever the length, and so with a function and a
+pointer to one).
 It is bound once, with the parameters of the declaration which stands first, and nothing is
 said of the other.
 (Until 2026-12-29 the later declaration was said to be left out, with warning 516 or 861, as a
