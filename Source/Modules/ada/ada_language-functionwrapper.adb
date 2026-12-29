@@ -149,7 +149,8 @@ begin
       --  name of C or C++, and overloads to the core, which are of one scope. In C that is all: it has one function of
       --  a name. In C++ each parameter of the one is of the type of its fellow besides, as C++ has it: by its whole
       --  name, less its typedefs, and less the qualifiers of the parameter itself, which are no part of what a function
-      --  is ('int f (int n);' and 'int f (const int n) { ... }'); or else of the same kind of pointer or reference to
+      --  is ('int f (int n);' and 'int f (const int n) { ... }'), an array being the pointer to its element ('int f
+      --  (int a [3]);' and 'int f (int* a) { ... }'); or else of the same kind of pointer or reference to
       --  what the core finds by either name, one class or one enumeration. What a function returns does not tell two
       --  apart. A form which the core makes for a default argument is no declaration: it is neither asked of, nor held
       --  against.
@@ -213,15 +214,33 @@ begin
 
 
          function as_Cpp_has_it (the_Parameter : in Node_Pointer;   of_Function : in Node_Pointer) return SwigType_Pointer
+         --
+         --  The type of a parameter as it is a part of what its function is: less its typedefs, less its own qualifiers,
+         --  and where it is an array the pointer to its element, whatever its length ('int a [3]', 'int a []', 'trio a'
+         --  and 'int* a' are one parameter to C++, and so are 'int a [2][3]' and 'int (*a) [3]'). Until 2026-12-29 an
+         --  array was held against a pointer as it is written, and the later of two such declarations drew the core's
+         --  516.
+         --
+         --  A parameter which is a function is a pointer to it already, by the core's type pass ('normalize_parms'),
+         --  and the core has moved the qualifier of a typedef of an array into its elements ('const trio a' is an array
+         --  of constants: 'SwigType_typedef_resolve'), so what is taken off here is of the parameter itself.
+         --
          is
             the_Type : SwigType_Pointer
               := SwigType_typedef_resolve_all (Swig_symbol_type_qualify (SwigType_Pointer (get_Attribute (the_Parameter, "type")),
                                                                          Scope_of (of_Function)));
+            Unused   : SwigType_Pointer;
          begin
             while SwigType_isqualifier (the_Type) /= 0     -- Those of the parameter itself, and not of what it points to.
             loop
                the_Type := SwigType_del_qualifier (the_Type);
             end loop;
+
+            if SwigType_isarray (the_Type) /= 0     -- Its first dimension alone: the others are of what it points to.
+            then
+               Unused := SwigType_del_array   (the_Type);
+               Unused := SwigType_add_pointer (the_Type);
+            end if;
 
             return the_Type;
          end as_Cpp_has_it;
