@@ -104,61 +104,13 @@ is
    value_Text    : constant String  := as_plain_Text (Attribute (the_Node, "value"));
    is_by_Typedef : constant Boolean := the_Variable.array_Bounds.is_Empty;
 
-   the_Bounds    : c_Variable.array_Bounds_Vectors.Vector := the_Variable.array_Bounds;     -- Of each dimension: -1 where the length is not given.
-   own_Bounds    : c_Variable.array_Bounds_Vectors.Vector;                                  -- Those of a typedef which gives no length to its first.
-
-
-   function element_of_the_Array return c_Type.view
+   --  The type of an element, and the bounds of each dimension, those of an array which a typedef declares among them
+   --  ('Shape_of' of the module body, where this was until 2026-12-29).
    --
-   --  The type of an element, or null where the variable is no array whose shape is known. The bounds of an array
-   --  which a typedef declares are gathered, and so are those of the arrays which the elements of an array are in
-   --  turn ('const std::array<triple, 2> pair', where 'triple' is a typedef of an array of three).
-   --
-   is
-      the_Type : c_Type.view := the_Variable.my_Type;
-   begin
-      if the_Type = null
-      then
-         return null;
-      end if;
+   the_Shape     : constant array_Shape := Shape_of (the_Variable);
 
-      if not is_by_Typedef
-      then
-         if the_Type.c_type_Kind /= c_Type.array_Type
-         then
-            return null;
-         end if;
-
-         the_Type := the_Type.element_Type;     -- Of the array whose bounds the variable has.
-      end if;
-
-      loop
-         the_Type := the_Type.ultimate_base_Type;
-         exit when the_Type.c_type_Kind /= c_Type.array_Type;
-
-         for Each of the_Type.array_Dimensions_upper_Bound
-         loop
-            if         Each < 0                                      -- A typedef of an array of no given length, which the
-              and then (        not the_Bounds.is_Empty              -- value gives to the first dimension of all alone.
-                        or else the_Type.length_is_not_Known)
-            then
-               return null;
-            end if;
-
-            the_Bounds.append (Each);
-         end loop;
-
-         if own_Bounds.is_Empty
-         then
-            own_Bounds := the_Bounds;
-         end if;
-
-         the_Type := the_Type.element_Type;
-      end loop;
-
-      return (if the_Bounds.is_Empty then null
-                                     else the_Type);
-   end element_of_the_Array;
+   the_Bounds    : c_Variable.array_Bounds_Vectors.Vector := the_Shape.Bounds;         -- Of each dimension: -1 where the length is not given.
+   own_Bounds    : c_Variable.array_Bounds_Vectors.Vector := the_Shape.own_Bounds;     -- Those of a typedef which gives no length to its first.
 
 
    procedure set_the_Bound (Dimension : in Positive;   To : in Integer)
@@ -181,7 +133,7 @@ is
    end set_the_Bound;
 
 
-   the_Element : constant c_Type.view := element_of_the_Array;
+   the_Element : constant c_Type.view := the_Shape.Element;     -- Null where the variable is no array whose shape is known.
    Bound       : constant Integer     := (if the_Bounds.is_Empty then -1 else the_Bounds.First_Element);     -- -1 where the length is not given.
    Elements    : unbounded_String;
    Count       : Natural := 0;

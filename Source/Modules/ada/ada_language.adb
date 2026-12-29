@@ -1827,7 +1827,86 @@ is
 
 
 
+   type array_Shape is     -- Of a variable which is an array, by its own bounds or by a typedef of one.
+      record
+         Element    : c_Type.view;                                -- Of what it is an array at last, or null where its shape is not known.
+         Bounds     : c_Variable.array_Bounds_Vectors.Vector;     -- Of each dimension: -1 where the length is not given.
+         own_Bounds : c_Variable.array_Bounds_Vectors.Vector;     -- Those of a typedef which gives no length to its first.
+      end record;
+
+
+   function Shape_of (the_Variable : in c_Variable.view) return array_Shape
+   --
+   --  The type of an element and the bounds of each dimension of a variable which is an array, or no element where the
+   --  variable is no array whose shape is known. The bounds of an array which a typedef declares are gathered, and so
+   --  are those of the arrays which the elements of an array are in turn ('const std::array<triple, 2> pair', where
+   --  'triple' is a typedef of an array of three). Both 'array_Aggregate', which makes the value of a constant, and
+   --  'take_the_Length_of_its_Value', for a variable which is imported, ask it.
+   --
+   is
+      use type c_Type.a_c_type_Kind;
+
+      is_by_Typedef : constant Boolean := the_Variable.array_Bounds.is_Empty;
+      the_Type      : c_Type.view      := the_Variable.my_Type;
+      the_Shape     : array_Shape      := (Element    => null,
+                                           Bounds     => the_Variable.array_Bounds,
+                                           own_Bounds => <>);
+   begin
+      if the_Type = null
+      then
+         return the_Shape;
+      end if;
+
+      if not is_by_Typedef
+      then
+         if the_Type.c_type_Kind /= c_Type.array_Type
+         then
+            return the_Shape;
+         end if;
+
+         the_Type := the_Type.element_Type;     -- Of the array whose bounds the variable has.
+      end if;
+
+      loop
+         the_Type := the_Type.ultimate_base_Type;
+         exit when the_Type.c_type_Kind /= c_Type.array_Type;
+
+         for Each of the_Type.array_Dimensions_upper_Bound
+         loop
+            if         Each < 0                                            -- A typedef of an array of no given length, which the
+              and then (        not the_Shape.Bounds.is_Empty              -- value gives to the first dimension of all alone.
+                        or else the_Type.length_is_not_Known)
+            then
+               return the_Shape;
+            end if;
+
+            the_Shape.Bounds.append (Each);
+         end loop;
+
+         if the_Shape.own_Bounds.is_Empty
+         then
+            the_Shape.own_Bounds := the_Shape.Bounds;
+         end if;
+
+         the_Type := the_Type.element_Type;
+      end loop;
+
+      if not the_Shape.Bounds.is_Empty
+      then
+         the_Shape.Element := the_Type;
+      end if;
+
+      return the_Shape;
+   end Shape_of;
+
+
+
    function array_Aggregate (Self : access Item;   the_Node : in Node_Pointer;   the_Variable : in c_Variable.view) return String
+   is separate;
+
+
+
+   procedure take_the_Length_of_its_Value (Self : access Item;   the_Node : in Node_Pointer;   the_Variable : in c_Variable.view)
    is separate;
 
 
@@ -2343,6 +2422,16 @@ is
                new_Variable.value_Kind := c_Variable.an_Aggregate;
             end if;
 
+         end if;
+
+         --  An array which is imported by its symbol, and whose first length is not written, has the length of its
+         --  value ('int primes [] = {2, 3, 5};', and 'const char name [] = "abc";' of C), where that is counted: see
+         --  'take_the_Length_of_its_Value'. One which is given its value has its bounds with it, above. (Until
+         --  2026-12-29 it had no bounds, and its ''Length' was not that of the array.)
+         --
+         if not has_a_Value
+         then
+            take_the_Length_of_its_Value (Self, the_Node, new_Variable);
          end if;
 
          --  A variable of which each thread has its own ('thread_local') is reached by a function of the wrapper. A
@@ -5338,6 +5427,16 @@ is
                end if;
             end if;
          end;
+
+         --  A member which is imported by its symbol, and is an array whose first length is not written, has the length
+         --  of its value ('inline static int steps [] = {1, 2, 3};'), as such a variable of no class has (see
+         --  'globalVariableHandler').
+         --
+         if         new_Variable.Value = ""
+           and then not new_Variable.is_empty_String
+         then
+            take_the_Length_of_its_Value (Self, the_Node, new_Variable);
+         end if;
 
          if         new_Variable.Value = ""
            and then not new_Variable.is_empty_String
