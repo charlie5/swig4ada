@@ -2109,6 +2109,21 @@ A variable which is declared with no length (<tt>extern int sizes [];</tt>,
 <tt>extern const unsigned char font [][8];</tt>, which C allows of the first dimension
 alone) has every index for that dimension, and the program is to know how many elements
 there are; a member with none, the last of its structure, has no elements.
+One which is given a value has the length of that value, as C gives it:
+<tt>int primes [] = {2, 3, 5};</tt> is <tt>primes : aliased swig.int_Array (0 .. 2);</tt>,
+<tt>char name [] = "abc";</tt> is of four elements, the last of which is its nul, and
+<tt>int grid [][2] = {1, 2, 3};</tt> is of two rows. The value may stand further on than the
+declaration (<tt>extern int primes [];</tt> of a header, and
+<tt>int primes [] = {2, 3, 5};</tt> after it).
+The tool counts the items of the value and works none of them out, and it counts only where
+it sees that each item is one element: an array keeps every index, as one with no value has,
+where its value holds a name which the tool is not shown (a macro of a header which it does
+not read may stand for several elements, or for none), an item which says where it goes
+(<tt>[5] = 1</tt>), structures whose braces are left out
+(<tt>struct point pts [] = {1, 2, 3, 4};</tt>), rows of which some alone are in braces, a
+string in braces (<tt>char name [] = {"abc"};</tt>), or, in C++, the arguments of a template
+or a comparison among its items. So does a static member of a class which has its value where
+it is defined, outside the class.
 So it is with one of a typedef of such an array, whose type has no bounds of its own:
 of <tt>typedef int rows_t [][3];</tt>, a variable is <tt>rows_t (0 ..
 interfaces.C.size_t'Last, 0 .. 2)</tt> and a member is <tt>rows_t (1 .. 0, 0 .. 2)</tt>,
@@ -3268,7 +3283,10 @@ An array of characters of one dimension (<tt>char name [16]</tt>, through a type
 or of its character) is read up to its first nul, or to its end where it has none, as a string
 may fill its array: of <tt>char code [4] = {'a', 'b', 'c', 'd'};</tt> the string is
 <tt>"abcd"</tt>. One whose length the declaration does not show
-(<tt>extern const char version [];</tt>) is read up to its nul. An array of
+(<tt>extern const char version [];</tt>) is read up to its nul, and one which has that length
+from its value (<tt>char version [] = "1.2";</tt>, see
+<a href="#Ada_pointers">Pointers, arrays and strings</a>) is an array of that length, which a
+procedure sets where it is no constant. An array of
 <tt>signed char</tt> or of <tt>unsigned char</tt> is one of numbers, and is not read.
 <li>
 A string of C++ which the variable or the member is (a <tt>std::string</tt>, a
