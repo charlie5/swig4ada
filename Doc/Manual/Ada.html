@@ -438,6 +438,16 @@ is read, for conditional compilation.
 </p>
 
 <p>
+While the module binds the declarations of an interface, it keeps what it has worked out of
+the full name of each type, where it used to work the same name out for each parameter of
+each function: a long interface, of some thousands of classes, is bound in half the time.
+Setting the environment variable <tt>SWIG4ADA_KEPT_ANSWERS</tt> to <tt>off</tt> has it work
+each out afresh, as it did; setting it to <tt>check</tt> has it do both, and say on the
+standard error where the two differ, and at the end how many it compared. Neither changes
+anything which is written: a binding which differs with either is a fault of the tool.
+</p>
+
+<p>
 SWIG defines none of the macros by which a compiler tells the data of its platform, so a
 header which lays out its types by one (<tt>#if __SIZEOF_LONG__ == 8</tt>, <tt>#ifdef
 __LP64__</tt>, <tt>#ifdef __x86_64__</tt>) is read otherwise than the compiler compiles
