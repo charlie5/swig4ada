@@ -1232,6 +1232,175 @@ static String *plain_spelling(String *name) {
   return length > 4 && strncmp(text, "__", 2) == 0 && strcmp(text + length - 2, "__") == 0 ? NewStringWithSize(text + 2, length - 4) : Copy(name);
 }
 
+/* swig4ada: the macros by which GCC's C++ library says what it has ('__cpp_lib_optional', '__cpp_lib_ranges', ...;
+   2026-12-30; parser-and-preprocessor-4.md, section 46). G++ predefines none of them: each header of the library
+   defines those of what it declares, and '<version>' all of them, so that a header asks of one once it has included
+   what defines it ('#include <chrono>', '#ifdef __cpp_lib_chrono'). The tool is not given the compiler's own folders,
+   so it had none, whatever the standard: with '-compiler-macros' a header took the compiler for one of its standard
+   whose library has nothing of it, the fallback which the header then declares was bound, and the wrapper, in which
+   G++ reads the other branch, did not compile.
+
+   Where GCC is said to compile the text ('__GNUC__', of '-compiler-macros') and it is of C++, an '#include' of a
+   header of that library which the tool does not read defines the macros which G++ has once it has read that header
+   alone, at the standard of '__cplusplus', from a table which G++ was asked (library_macros.h, made by
+   make_library_macros.py). They are defined where the directive stands and never from the start, as a header which
+   asks ahead of its '#include' is answered no by G++ too. One which is defined already is left as it is, and each is
+   marked as the tool's own, so that a header's definition takes its place with nothing said. The tool reads the
+   header itself where it follows the directive and finds the file. Where it finds a file of the name and does not
+   follow the directive, the macros are defined only where that file is of the library (is_in_the_library()): a file
+   of the name in another folder is the one which G++ would read, and nothing is known of it. '__has_include' takes a
+   header of the table for one which is there, as an '#include' of it now gives what G++'s gives; '__has_include_next'
+   is as it was. And '#pragma SWIG included=<new>' says that the wrapper has included a header where the pragma
+   stands, in code which the preprocessor is not shown: 'Lib/ada/adahead.swg' says so what every wrapper includes
+   ahead of the code of the interface file, as G++ has the macros of that too when it comes to a header there. */
+
+typedef struct {
+  const char *name;
+  const char *texts[6];     /* What it stands for at each standard of C++, from C++98 to C++23, and null where no header defines it. */
+} swig4ada_library_macro;
+
+typedef struct {
+  const char *name;         /* As an '#include' gives it. */
+  short sets[6];            /* The number of the set of its macros, at each standard. */
+} swig4ada_library_header;
+
+#include "library_macros.h"
+
+/* The table is of the library of one version of GCC, and the library of another has other macros: a later one more,
+   an earlier one less. It is asked only where the compiler of this file is GCC of that version, as the G++ which
+   compiles a wrapper on the machine where the tool is built is then of it too (the two are one package). A tool
+   which another version builds defines none of these macros, as none did until 2026-12-30, and the table is to be
+   made again with that compiler for it to do so. */
+#if defined(__GNUC__) && !defined(__clang__) && __GNUC__ == SWIG4ADA_LIBRARY_OF_GCC
+#define SWIG4ADA_LIBRARY_IS_KNOWN 1
+#else
+#define SWIG4ADA_LIBRARY_IS_KNOWN 0
+#endif
+
+extern String *Swig_include_place(const_String_or_char_ptr name, int sysfile, const_String_or_char_ptr current);
+extern String *Swig_include_place_given(const_String_or_char_ptr name);
+extern int Swig_file_is_there(const_String_or_char_ptr path);
+
+static int compare_library_names(const void *name, const void *entry) {
+  return strcmp((const char *)name, ((const swig4ada_library_header *)entry)->name);
+}
+
+/* The standard of C++ of the text, from 0 (C++98) to 5 (C++23), where the library of the compiler is told of: the text
+   is of C++, GCC is said to compile it, and the table is of the library of the compiler which built the tool. -1
+   otherwise. */
+static int standard_of_the_library(void) {
+  Hash *symbols = Getattr(cpp, kpp_symbols);
+  long version;
+  if (!SWIG4ADA_LIBRARY_IS_KNOWN || !Getattr(symbols, "__cplusplus") || !Getattr(symbols, "__GNUC__"))
+    return -1;
+  version = number_of_the_macro("__cplusplus");
+  return version >= 202302L ? 5 : version >= 202002L ? 4 : version >= 201703L ? 3 : version >= 201402L ? 2 : version >= 201103L ? 1 : 0;
+}
+
+/* The header of the library which the name is, where the library is told of, and null for any other name. */
+static const swig4ada_library_header *header_of_the_library(const_String_or_char_ptr name) {
+  if (standard_of_the_library() < 0)
+    return 0;
+  return (const swig4ada_library_header *)bsearch(Char(name), swig4ada_library_headers, sizeof(swig4ada_library_headers) / sizeof(swig4ada_library_headers[0]),
+                                                  sizeof(swig4ada_library_headers[0]), compare_library_names);
+}
+
+/* Whether the file which was found by the name is in a folder of GCC's C++ library: the folder in which the name was
+   sought holds the file by which such a folder is known, of the library's headers, of those of its target, or of its
+   older ones (the three which make_library_macros.py finds the folders of the table by). */
+static int is_in_the_library(String *place, const_String_or_char_ptr name) {
+  static const char *const markers[] = {"bits/stl_algobase.h", "bits/c++config.h", "backward_warning.h"};
+  int kept = Len(place) - Len(name);
+  int found = 0;
+  size_t i;
+  if (kept < 0 || strcmp(Char(place) + kept, Char(name)) != 0)
+    return 0;
+  for (i = 0; i < sizeof(markers) / sizeof(markers[0]) && !found; i++) {
+    String *marker = NewStringWithSize(Char(place), kept);
+    Append(marker, markers[i]);
+    found = Swig_file_is_there(marker);
+    Delete(marker);
+  }
+  return found;
+}
+
+/* Defines each macro which G++ has once it has read the header, at the standard of the text, and which is not defined. */
+static void define_the_macros_of(const swig4ada_library_header *header) {
+  int standard = standard_of_the_library();
+  const char *set = swig4ada_library_sets[header->sets[standard]];
+  Hash *symbols = Getattr(cpp, kpp_symbols);
+  size_t digit;
+  for (digit = 0; set[digit]; digit++) {
+    int four = set[digit] <= '9' ? set[digit] - '0' : set[digit] - 'a' + 10;
+    int bit;
+    for (bit = 0; bit < 4; bit++) {
+      const swig4ada_library_macro *macro = swig4ada_library_macros + digit * 4 + bit;
+      if ((four & (1 << bit)) && macro->texts[standard] && !Getattr(symbols, macro->name)) {
+        String *definition = NewStringf("%s %s", macro->name, macro->texts[standard]);
+        Hash *defined = Preprocessor_define(definition, 0);
+        if (defined)
+          Setattr(defined, "ada:platform", "1");
+        Delete(definition);
+      }
+    }
+  }
+}
+
+/* The name of an '#include' which is not followed, a new string, read with nothing said and nothing replaced: one
+   which is written out ('<optional>', "optional"), or which is the whole value of a macro with no parameters
+   ('#define HEADER <optional>', '#include HEADER'). Null for any other, of which nothing is defined: get_filename()
+   replaces the macros of the text, and a call which is not well formed is then an error, where an '#include' which
+   is passed over has always said nothing. */
+static String *name_of_an_include(String *value, int *sysfile) {
+  const char *text = Char(value);
+  const char *end;
+  while (*text == ' ' || *text == '\t')
+    text++;
+  if (*text != '"' && *text != '<') {
+    const char *after = text;
+    String *word;
+    Hash *macro;
+    String *its_value;
+    while (isalnum((unsigned char)*after) || *after == '_')
+      after++;
+    end = after;
+    while (*after == ' ' || *after == '\t' || *after == '\n' || *after == '\r')
+      after++;
+    if (end == text || *after)
+      return 0;
+    word = NewStringWithSize(text, (int)(end - text));
+    macro = Getattr(Getattr(cpp, kpp_symbols), word);
+    Delete(word);
+    its_value = macro && !Getattr(macro, kpp_args) ? Getattr(macro, kpp_value) : 0;
+    if (!its_value)
+      return 0;
+    text = Char(its_value);
+    while (*text == ' ' || *text == '\t')
+      text++;
+    if (*text != '"' && *text != '<')
+      return 0;
+  }
+  *sysfile = *text == '<';
+  end = strchr(text + 1, *text == '<' ? '>' : '"');
+  return end && end > text + 1 ? NewStringWithSize(text + 1, (int)(end - text - 1)) : 0;
+}
+
+/* An '#include' of the name stands here, in text which is read: where the name is of a header of the library which
+   the tool does not read, its macros are defined. 'followed' says that the tool reads the file where it finds one.
+   The file of a name in angle brackets is sought as a compiler seeks it, in the folders which the tool is given
+   alone: one which the core finds only beside a file which is being read is not what G++ reads for the directive,
+   which is the header of its library. */
+static void the_library_is_included(String *name, int sysfile, const_String_or_char_ptr next_of, int followed) {
+  const swig4ada_library_header *header = header_of_the_library(name);
+  String *place;
+  if (!header)
+    return;
+  place = sysfile && !next_of ? Swig_include_place_given(name) : Swig_include_place(name, sysfile, next_of);
+  if (!place || (!followed && is_in_the_library(place, name)))
+    define_the_macros_of(header);
+  Delete(place);
+}
+
 /* What the operator gives for what its brackets hold, read from the text which follows its name, as the text of a number.
    Null, with the text as it was, where no bracket follows. */
 static String *query_answer(int op, String *name, String *s) {
@@ -1257,6 +1426,8 @@ static String *query_answer(int op, String *name, String *s) {
     taken = file && Len(file);
     if (taken)
       answer = Swig_include_found(file, sysfile, kind == SWIG4ADA_INCLUDE_NEXT ? Getfile(s) : 0);
+    if (taken && !answer && kind == SWIG4ADA_INCLUDE && header_of_the_library(file))     /* The compiler has it, in a folder of its own. */
+      answer = 1;
     Delete(file);
   } else {
     String *expanded = Preprocessor_replace(operand, NULL);
@@ -3708,6 +3879,14 @@ state1:
           if (!is_in_a_type)
             is_in_a_type = included_in_a_type;
         }
+        if (allow && !(include_all || import_all || is_in_a_type) && standard_of_the_library() >= 0) {
+          /* swig4ada: the directive is not followed: the macros of a header of the compiler's C++ library. */
+          int of_the_system = 0;
+          String *named = name_of_an_include(value, &of_the_system);
+          if (named)
+            the_library_is_included(named, of_the_system, Equal(id, kpp_include_next) ? Getfile(s) : 0, 0);
+          Delete(named);
+        }
         if (((include_all) || (import_all) || is_in_a_type) && (allow)) {
           String *s1, *s2, *fn;
           String *dirname;
@@ -3719,6 +3898,7 @@ state1:
           Seek(value, 0, SEEK_SET);
           fn = get_filename(value, &sysfile);
           include_next_of = Equal(id, kpp_include_next) ? Getfile(s) : 0;	/* swig4ada */
+          the_library_is_included(fn, sysfile, include_next_of, 1);     /* swig4ada: the macros of a header of the compiler's C++ library, where no file is read for it. */
           is_included = 1;
           if (is_in_a_type) {     /* swig4ada: one which is not found is warned of, as it was passed over. */
             int was_missed = ignore_missing;
@@ -3820,6 +4000,19 @@ state1:
               Delete(val);
             } else if (strncmp(c, "cpperraswarn=", 13) == 0) {
               error_as_warning = atoi(c + 13);
+            } else if (strncmp(c, "included=", 9) == 0) {
+              /* swig4ada: the wrapper has included the header where the pragma stands, in code which is not shown here:
+                 the macros of a header of the compiler's C++ library are defined (the_library_is_included(), above). */
+              if (allow && standard_of_the_library() >= 0) {
+                String *text = NewString(c + 9);
+                int of_the_system = 0;
+                String *named = name_of_an_include(text, &of_the_system);
+                const swig4ada_library_header *header = named ? header_of_the_library(named) : 0;
+                if (header)
+                  define_the_macros_of(header);
+                Delete(named);
+                Delete(text);
+              }
             } else {
               Swig_error(Getfile(s), Getline(id), "Unknown SWIG pragma: %s\n", c);
             }

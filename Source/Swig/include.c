@@ -340,16 +340,18 @@ String *Swig_include_next(const_String_or_char_ptr name, const_String_or_char_pt
    set (Swig_open_file()), or '#include_next' would where the file which has the directive is given (Swig_include_next()):
    what '__has_include' and '__has_include_next' ask. Nothing is opened, and what the core notes of the file which it
    opened last is left as it is. A folder is no file, as GCC has it. It is declared where it is called, in the
-   preprocessor, and in no header, as the tool's own binding is made from those. */
+   preprocessor, and in no header, as the tool's own binding is made from those. Swig_include_place() gives the name
+   by which the file was found, a new string, or null (2026-12-30): what the preprocessor asks of an '#include' of a
+   header of the compiler's C++ library, which it reads or does not (the_library_is_included() of cpp.c). */
 
 static int is_a_file(const_String_or_char_ptr path) {
   struct stat st;
   return stat(Char(path), &st) == 0 && S_ISREG(st.st_mode);
 }
 
-int Swig_include_found(const_String_or_char_ptr name, int sysfile, const_String_or_char_ptr current) {
+String *Swig_include_place(const_String_or_char_ptr name, int sysfile, const_String_or_char_ptr current) {
   List *spath;
-  String *filename = NewStringEmpty();
+  String *filename = NewString(name);
   int ilen;
   int first;
   int found = 0;
@@ -370,9 +372,50 @@ int Swig_include_found(const_String_or_char_ptr name, int sysfile, const_String_
     Printf(filename, "%s%s", Getitem(spath, i), name);
     found = !(current && Equal(filename, current)) && is_a_file(filename);
   }
-  Delete(filename);
   Delete(spath);
+  if (!found) {
+    Delete(filename);
+    filename = 0;
+  }
+  return filename;
+}
+
+int Swig_include_found(const_String_or_char_ptr name, int sysfile, const_String_or_char_ptr current) {
+  String *place = Swig_include_place(name, sysfile, current);
+  int found = place != 0;
+  Delete(place);
   return found;
+}
+
+/* swig4ada: the file which a compiler reads for '#include <name>' among the folders which the tool is given, a new
+   string, or null: those of '-I' (and of the tool's library) alone. The core seeks such a file after them in the
+   current folder and in the folder of each file which is being read, where a compiler does not: a file 'version'
+   beside a header which includes another that says '#include <version>' is not the one which is read for it. */
+
+String *Swig_include_place_given(const_String_or_char_ptr name) {
+  String *filename = NewStringEmpty();
+  int found = 0;
+  int i;
+
+  if (!directories)
+    directories = NewList();
+  for (i = 0; i < Len(directories) && !found; i++) {
+    Clear(filename);
+    Printf(filename, "%s%s%s", Getitem(directories, i), SWIG_FILE_DELIMITER, name);
+    found = is_a_file(filename);
+  }
+  if (!found) {
+    Delete(filename);
+    filename = 0;
+  }
+  return filename;
+}
+
+/* swig4ada: whether there is a file of the name: what the preprocessor asks of the file by which a folder of the
+   compiler's C++ library is known (is_in_the_library() of cpp.c). */
+
+int Swig_file_is_there(const_String_or_char_ptr path) {
+  return is_a_file(path);
 }
 
 String *Swig_include_sys(const_String_or_char_ptr name) {

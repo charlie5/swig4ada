@@ -4,6 +4,31 @@
  * Ada support code - insertions into C wrapper code
  * ----------------------------------------------------------------------------- */
 
+/* What every wrapper includes of the C++ library ahead of the code of the interface file, said to the preprocessor,
+   which is not shown what a block of code holds ('#pragma SWIG included=', of 'Source/Preprocessor/cpp.c'). Where GCC
+   is said to compile the wrapper ('-compiler-macros'), the macros by which the library says what it has
+   ('__cpp_lib_...') are then defined as G++ has them where it comes to a header within the wrapper, which is after
+   these. Each line stands for an '#include' of the blocks below, or of 'swig.swg' ('<utility>', ahead of its
+   'SwigValueWrapper'): one which is added there is added here, and the suite holds the two against the compiler
+   ('./check_conditionals'). A header which a library file includes ('<string>', of 'std_string.i') is not said so,
+   as its place in the wrapper, ahead of a header of the interface or after it, is that of its block. */
+
+#ifdef __cplusplus
+#pragma SWIG included=<stdlib.h>
+#pragma SWIG included=<new>
+#if __cplusplus >= 201103L
+#pragma SWIG included=<type_traits>
+#endif
+#pragma SWIG included=<utility>
+#ifdef SWIG_ADA_CPP_EXCEPTIONS
+#pragma SWIG included=<stdexcept>
+#pragma SWIG included=<typeinfo>
+#pragma SWIG included=<exception>
+#pragma SWIG included=<csignal>
+#pragma SWIG included=<cstdlib>
+#endif
+#endif
+
 
 %insert(runtime) 
 %{
