@@ -35,49 +35,68 @@ typedef struct Hash {
 typedef struct KeyValue {
   char *cstr;
   DOH *sstr;
-  struct KeyValue *left;
-  struct KeyValue *right;
+  unsigned int hash;         /* swig4ada: of 'cstr', */
+  struct KeyValue *next;     /* and the next key of its place in the table, where upstream has 'left' and 'right'. */
 } KeyValue;
 
-static KeyValue *root = 0;
+/* swig4ada: the interned keys are in a table, each at the place of the hash of its text, which is made twice as long when it holds
+ * as many keys as it has places. Upstream keeps them in a binary tree which is never balanced, and compares the text at each node on
+ * the way down: the core reads most attributes by a string of C, each of which is a key that is sought here, and the walk was a
+ * quarter of the time of a long run (see "How long a run takes" of Doc/Ada/design). A key is the same string of the core as it was,
+ * and a hash is walked by the hashes of its keys, which this does not make: nothing which is written follows the table. */
+static KeyValue **keys = 0;
+static unsigned int keys_size = 0;      /* Its places: a power of two, and 0 until the first key is interned. */
+static unsigned int keys_count = 0;
 static int max_expand = 1;
+
+static unsigned int key_hash(const char *c) {
+  unsigned int h = 2166136261u;
+  for (; *c; c++)
+    h = (h ^ (unsigned char)*c) * 16777619u;
+  return h;
+}
+
+static void make_room_for_keys(void) {
+  const unsigned int size = keys_size ? 2 * keys_size : 1024;
+  KeyValue **longer = (KeyValue **)DohCalloc(size, sizeof(KeyValue *));
+  unsigned int i;
+  for (i = 0; i < keys_size; i++) {
+    KeyValue *r = keys[i];
+    while (r) {
+      KeyValue *next = r->next;
+      r->next = longer[r->hash & (size - 1)];
+      longer[r->hash & (size - 1)] = r;
+      r = next;
+    }
+  }
+  DohFree(keys);
+  keys = longer;
+  keys_size = size;
+}
 
 /* Find or create a key in the interned key table */
 static DOH *find_key(DOH *doh_c) {
   char *c = (char *)doh_c;
-  KeyValue *r, *s;
-  int d = 0;
-  /* OK, sure, we use a binary tree for maintaining interned
-     symbols.  Then we use their hash values for accessing secondary
-     hash tables. */
-  r = root;
-  s = 0;
-  while (r) {
-    s = r;
-    d = strcmp(r->cstr, c);
-    if (d == 0)
-      return r->sstr;
-    if (d < 0)
-      r = r->left;
-    else
-      r = r->right;
+  const unsigned int hash = key_hash(c);
+  KeyValue *r;
+  if (keys_size) {
+    for (r = keys[hash & (keys_size - 1)]; r; r = r->next) {
+      if (r->hash == hash && strcmp(r->cstr, c) == 0)
+        return r->sstr;
+    }
   }
   /*  fprintf(stderr,"Interning '%s'\n", c); */
+  if (keys_count >= keys_size)
+    make_room_for_keys();
   r = (KeyValue *)DohMalloc(sizeof(KeyValue));
   r->cstr = (char *)DohMalloc(strlen(c) + 1);
   strcpy(r->cstr, c);
   r->sstr = NewString(c);
   DohIntern(r->sstr);
-  r->left = 0;
-  r->right = 0;
-  if (!s) {
-    root = r;
-  } else {
-    if (d < 0)
-      s->left = r;
-    else
-      s->right = r;
-  }
+  r->hash = hash;
+  r->next = keys[hash & (keys_size - 1)];
+  keys[hash & (keys_size - 1)] = r;
+  keys_count++;
   return r->sstr;
 }
 
