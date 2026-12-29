@@ -2,6 +2,7 @@ with
      DOHs.Binding,
      swig_Core.Binding,
      ada.Text_IO,
+     ada.unchecked_Conversion,
      system;
 
 
@@ -138,10 +139,19 @@ is
 
 
    function get_Attribute (Node : in doh_Node;   Named : in String) return doh_Node
+   --
+   --  The name is handed to the core as a string of C, which stands here for the time of the call: the core takes one
+   --  for a key as it takes a string of its own ('find_key' of 'Source/DOH/hash.c'), and most of its own readings
+   --  give one. Until 2026-12-29 a string of the core was made of the name at each reading, by 'to_Doh', and neither
+   --  that nor the string of C which it was made from was freed: a tenth of the time of a long run.
+   --
    is
+      function to_Key is new ada.unchecked_Conversion (system.Address, DOH_Pointer);
+
+      the_Name : aliased constant C.char_array := C.to_C (Named);
    begin
       return doh_Node (DohGetattr (DOH_Pointer (Node),
-                                   DOH_Pointer (-Named)));
+                                   to_Key (the_Name'Address)));
    end get_Attribute;
 
 
