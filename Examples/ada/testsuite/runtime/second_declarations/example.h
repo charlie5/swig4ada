@@ -123,6 +123,68 @@ inline int pick (const Plain& p)                          { return 2; }
 inline int turn (double d)                                { return 1; }
 inline int turn (_Float64 d)                              { return 2; }
 
+/* A parameter which is an array the one time and a pointer the other: an array is the pointer to its element to C++, whatever its
+   length, so each pair is one function. (Until 2026-12-29 the later of each drew the 516 still.) */
+typedef int trio [3];
+typedef int grid [2][3];
+typedef int taker (int);
+
+int        first_of (int a [3]);
+inline int first_of (int* a)                              { return a [0]; }
+
+int        second_of (int a []);                          /* With no length. */
+inline int second_of (int* a)                             { return a [1]; }
+
+int        third_of (int a [3]);                          /* With two lengths. */
+inline int third_of (int a [4])                           { return a [2]; }
+
+int        sum_of (trio a);                               /* By a typedef of the array. */
+inline int sum_of (int* a)                                { return a [0] + a [1] + a [2]; }
+
+int        last_of (int* a);                              /* The pointer first. */
+inline int last_of (int a [3])                            { return a [2]; }
+
+int        corner_of (int a [2][3]);                      /* Of two dimensions: the first alone is the pointer. */
+inline int corner_of (int (*a) [3])                       { return a [1][2]; }
+
+int        middle_of (grid a);
+inline int middle_of (int a [][3])                        { return a [1][1]; }
+
+int        constant_first_of (const int a [3]);           /* An array of constants, and a pointer to a constant. */
+inline int constant_first_of (const int* a)               { return a [0] + 100; }
+
+int        constant_sum_of (const trio a);                /* A constant typedef of an array is an array of constants. */
+inline int constant_sum_of (const int* a)                 { return a [0] + a [1] + a [2] + 100; }
+
+int        initial_of (const char* words []);             /* An array of pointers. */
+inline int initial_of (const char** words)                { return words [1][0]; }
+
+int        value_at (Plain a [2]);                        /* Of a class, which is named otherwise the second time. */
+inline int value_at (n::Plain* a)                         { return a [1].v; }
+
+struct Rows                                               /* In a friend. */
+{
+  int scale;
+  friend int scaled_first (Rows& r, int a [3]);
+};
+inline int scaled_first (n::Rows& r, int* a)              { return r.scale * a [0]; }
+
+/* A parameter which is a function the one time and a pointer to one the other is one parameter too. */
+int        applied (int fn (int));
+inline int applied (int (*fn) (int))                      { return fn (5); }
+
+int        applied_twice (taker fn);                      /* By a typedef of the function. */
+inline int applied_twice (int (*fn) (int))                { return fn (fn (5)); }
+
+/* Two functions still, of which the later is said to be left out: an array of constants beside one of variables, rows of another
+   length, and a pointer to pointers beside rows. The last two Ada tells apart. */
+inline int told_by_constancy (trio a)                     { return 1; }
+inline int told_by_constancy (const trio a)               { return 2; }
+inline int told_by_rows (int a [2][3])                    { return 1; }
+inline int told_by_rows (int a [2][4])                    { return 2; }
+inline int told_by_depth (int a [2][3])                   { return 1; }
+inline int told_by_depth (int** a)                        { return 2; }
+
 }
 
 /* A class of an inline namespace, which is named with that namespace and without it, as absl's classes are. */

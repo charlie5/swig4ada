@@ -3047,3 +3047,20 @@ static int  sd_value (struct sd_plain* p);
 static int  sd_value (sd_plain_t* p)                     { return p->v; }
 static int  sd_halve (int n);
 static int  sd_halve (const int n)                       { return n / 2; }
+
+/* So with a parameter which is an array the one time and a pointer the other, and with one which is a function and a pointer to one:
+   each is the pointer, to C. */
+
+typedef int sd_trio [3];
+typedef int sd_taker (int);
+
+static int  sd_first  (int a [3]);
+static int  sd_first  (int* a)                           { return a [0]; }
+static int  sd_sum    (sd_trio a);
+static int  sd_sum    (int* a)                           { return a [0] + a [1] + a [2]; }
+static int  sd_corner (int a [2][3]);
+static int  sd_corner (int (*a) [3])                     { return a [1][2]; }
+static int  sd_apply  (int fn (int));
+static int  sd_apply  (int (*fn) (int))                  { return fn (5); }
+static int  sd_again  (sd_taker fn);
+static int  sd_again  (int (*fn) (int))                  { return fn (fn (5)); }

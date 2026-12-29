@@ -8,9 +8,12 @@ with
      second_declarations.Cord,
      second_declarations.Sealed,
      second_declarations.Inner,
+     second_declarations.Rows,
 
-     swig,
-     interfaces.C,
+     ada_Functions,
+
+     swig.Pointers,
+     interfaces.C.Strings,
 
      Checks;
 
@@ -19,7 +22,8 @@ procedure Tester
 --
 --  A function which is declared a second time, with a type of it written otherwise than the first time: C++ has one
 --  function, which is bound once. That nothing is said of the second declaration, and that the later of two functions
---  which are two is said to be left out still, the warnings which the case expects hold.
+--  which are two is said to be left out still, the warnings which the case expects hold. So it is with a parameter which
+--  is an array the one time and a pointer the other, and with one which is a function and a pointer to one.
 --
 is
    use second_declarations,
@@ -111,6 +115,64 @@ begin
       check (pick (the_Plain'unchecked_Access) = 1,       "of two functions which C++ tells apart and Ada does not, the first is bound");
       check (turn (1.0) = 1,                              "so it is with two which differ by types that are one type of Ada");
    end Two_which_are_two;
+
+
+   An_array_and_a_Pointer :
+   declare
+      the_Values : aliased trio := [11, 12, 13];
+      the_Grid   : aliased grid := [[1, 2, 3], [4, 5, 6]];
+      the_Plains : aliased Plain.Item_Array := [(v => 8), (v => 9)];
+      the_Rows   : aliased Rows.item        := (scale => 3);
+      the_Words  : aliased array (size_t range 0 .. 1) of aliased Strings.chars_ptr := [Strings.new_String ("one"),
+                                                                                       Strings.new_String ("two")];
+   begin
+      check (first_of  (the_Values (0)'unchecked_Access) = 11,   "a function which is declared with an array and defined with a pointer is bound, once");
+      check (second_of (the_Values (0)'unchecked_Access) = 12,   "and one whose array has no length");
+      check (third_of  (the_Values (0)'unchecked_Access) = 13,   "and one whose array has another length the second time");
+      check (sum_of    (the_Values)                      = 36,   "one which is declared by a typedef of the array is bound, and takes the array");
+      check (last_of   (the_Values (0)'unchecked_Access) = 13,   "one which is declared with the pointer and defined with the array is bound");
+
+      check (corner_of (the_Grid (0, 0)'unchecked_Access) = 6,   "an array of two dimensions and a pointer to its rows are one parameter");
+      check (middle_of (the_Grid)                         = 5,   "and so are a typedef of such an array and rows with no first length");
+
+      check (constant_first_of (the_Values (0)'unchecked_Access) = 111,
+                                                                 "an array of constants and a pointer to a constant are one parameter");
+      check (constant_sum_of   (the_Values)                      = 136,
+                                                                 "and so are a constant typedef of an array and a pointer to a constant");
+
+      check (initial_of (the_Words (0)'unchecked_Access) = Character'Pos ('t'),
+                                                                 "an array of pointers and a pointer to pointers are one parameter");
+      check (value_at (the_Plains (0)'unchecked_Access) = 9,     "and an array of a class and a pointer to it, which names the class otherwise");
+      check (scaled_first (the_Rows'unchecked_Access, the_Values (0)'unchecked_Access) = 33,
+                                                                 "a friend which is declared with an array and defined with a pointer is bound");
+
+      for Each of the_Words
+      loop
+         Strings.free (Each);
+      end loop;
+   end An_array_and_a_Pointer;
+
+
+   A_function_and_a_Pointer_to_one :
+   begin
+      check (applied       (ada_Functions.plus_one'Access) = 6,  "a function which is declared to take a function and defined to take a pointer to one is bound");
+      check (applied_twice (ada_Functions.plus_one'Access) = 7,  "and one which is declared by a typedef of the function");
+   end A_function_and_a_Pointer_to_one;
+
+
+   Two_arrays_which_are_two :
+   declare
+      the_Values : aliased trio := [1, 2, 3];
+      the_Grid   : aliased grid := [[1, 2, 3], [4, 5, 6]];
+      the_Row    : aliased swig.Pointers.int_Pointer := the_Grid (0, 0)'unchecked_Access;
+   begin
+      check (told_by_constancy (the_Values) = 1,                 "of an array of variables and one of constants, which are two functions, the first is bound");
+      check (told_by_rows  (the_Grid (0, 0)'unchecked_Access) = 1,
+                                                                 "and so of rows of two lengths, which Ada does not tell apart");
+      check (told_by_depth (swig.Pointers.int_Pointer'(the_Grid (0, 0)'unchecked_Access)) = 1,
+                                                                 "rows and a pointer to pointers are two functions, and the first is bound");
+      check (told_by_depth (the_Row'unchecked_Access) = 2,       "and the second");
+   end Two_arrays_which_are_two;
 
 
    A_class_of_an_inline_Namespace :

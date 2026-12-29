@@ -2,3 +2,6 @@ example.h:122: Warning 516: Overloaded method n::pick(n::Plain const &) ignored,
 example.h:121: Warning 516: using n::pick(n::Plain &) instead.
 example.h:124: Warning 516: Overloaded method n::turn(_Float64) ignored,
 example.h:123: Warning 516: using n::turn(double) instead.
+example.h:182: Warning 516: Overloaded method n::told_by_constancy(n::trio const) ignored,
+example.h:181: Warning 516: using n::told_by_constancy(n::trio) instead.
+example.h:184: Warning 861: Unable to bind the function 'told_by_rows', as Ada cannot tell it from another of its name.

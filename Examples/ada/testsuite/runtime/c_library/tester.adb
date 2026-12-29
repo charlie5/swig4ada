@@ -3516,5 +3516,20 @@ begin
       check (sd_halve (8) = 4,                                     "and one whose parameter is a constant itself the second time");
    end Functions_whose_Types_are_written_twice;
 
+   --  So with a parameter which is an array the one time and a pointer the other, and one which is a function and a
+   --  pointer to one.
+   --
+   An_array_and_a_Pointer :
+   declare
+      the_Values : aliased c_library.sd_trio := [11, 12, 13];
+      the_Rows   : aliased array (size_t range 0 .. 1, size_t range 0 .. 2) of aliased int := [[1, 2, 3], [4, 5, 6]];
+   begin
+      check (sd_first (the_Values (0)'unchecked_Access) = 11,      "a function which is declared with an array and defined with a pointer is bound");
+      check (sd_sum   (the_Values) = 36,                           "and one which is declared by a typedef of the array");
+      check (sd_corner (the_Rows (0, 0)'unchecked_Access) = 6,     "and one of an array of two dimensions, which is defined with a pointer to its rows");
+      check (sd_apply (callbacks.triple'Access) = 15,              "one which is declared to take a function and defined to take a pointer to one is bound");
+      check (sd_again (callbacks.triple'Access) = 45,              "and one which is declared by a typedef of the function");
+   end An_array_and_a_Pointer;
+
    finish;
 end Tester;
