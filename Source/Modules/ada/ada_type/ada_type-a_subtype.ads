@@ -69,6 +69,17 @@ is
    overriding
    function  resolved_Type          (Self : access Item) return ada_Type.view;
 
+   procedure is_a_derived_Type      (Self : access Item);
+   function  is_a_derived_Type      (Self : access Item) return Boolean;
+   --
+   --  Whether Ada has the type as one of its own, derived from what the model has it a subtype of: each type of
+   --  'interfaces.C' which the forge makes as a subtype of a type of 'Standard' ('type double is new long_Float;',
+   --  'type wchar_t is new wide_Character;'). Such a type resolves to that of 'Standard', as the layout engine and
+   --  the writing of a value ask, and is itself where a profile is asked of ('profile_Type').
+
+   overriding
+   function  profile_Type           (Self : access Item) return ada_Type.view;
+
 
    --  Operations
    --
@@ -85,6 +96,7 @@ private
          base_Type : ada_Type.view;     -- The base type of the typedef (ie, the 'int' in   'typedef  int  Index_Type;').
          renames_its_Literals : Boolean := False;
          stated_Alignment     : Natural := 0;
+         is_a_derived_Type    : Boolean := False;
       end record;
 
 end ada_Type.a_subType;

@@ -4133,7 +4133,9 @@ is
    --  std::wstring &)', each of which takes a 'Wide_String'). The modes are not asked, so two which Ada could tell
    --  apart by an access parameter are taken for one. A string which a function may change in its place is an
    --  unbounded string, which is another type: 'trim (std::string &)' and 'trim (const std::string &)' each have
-   --  their form, and 'trim (std::string &)' and 'trim (std::string *)' have one between them.
+   --  their form, and 'trim (std::string &)' and 'trim (std::string *)' have one between them. What is no string is
+   --  of one type in both as a profile has it ('profile_Type' of 'ada_Type'), so 'weighed (const char *, double)' and
+   --  'weighed (const char *, long double)' each have their form.
    --
    is
       function Count_of (the_Subprogram : access ada_Subprogram.item'Class) return Natural
@@ -4162,7 +4164,7 @@ is
               or else (         one_Kind.Form /= not_a_String
                        and then Ada_String_of (one_Kind) /= Ada_String_of (other_Kind))
               or else (         one_Kind.Form = not_a_String
-                       and then its_One.my_Type.resolved_Type /= its_Other.my_Type.resolved_Type)
+                       and then its_One.my_Type.profile_Type /= its_Other.my_Type.profile_Type)
             then
                return False;
             end if;
@@ -4184,7 +4186,7 @@ is
          end if;
 
          return (if one_Kind.Form /= not_a_String then Ada_String_of (one_Kind) = Ada_String_of (other_Kind)
-                                                  else One.return_Type.resolved_Type = Other.return_Type.resolved_Type);
+                                                  else One.return_Type.profile_Type = Other.return_Type.profile_Type);
       end;
    end have_one_String_Form;
 
@@ -9595,11 +9597,7 @@ is
                      ada_Subprogram.view;
 
             function Key (the_Type : in ada_Type.view) return String
-            is
-               Name : constant String := to_Lower (to_String (the_Type.resolved_Type.qualified_Name));
-            begin
-               return (if Name = "interfaces.c.plain_char" then "interfaces.c.unsigned_char" else Name);
-            end Key;
+            is (to_Lower (to_String (the_Type.profile_Type.qualified_Name)));     -- As the transformer knows a type ('profile_Key').
 
             Count : constant Natural := Natural (the_Function.Parameters.Length);
          begin

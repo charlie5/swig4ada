@@ -222,24 +222,36 @@ is
 
 
 
-      function have_one_Profile (One, Other : in ada_subProgram.view) return Boolean
+      function profile_Key (the_Type : in ada_Type.view) return String
       --
-      --  Whether Ada cannot tell two subprograms of one name apart: their parameters and results are of the same
-      --  types, two types being the same where one is a subtype of the other. C++ may tell such functions apart:
-      --  'f (wchar_t)' and 'f (char16_t)' are overloads there, and are one profile here, as the model has both as
-      --  subtypes of one character type. (Until 2026-12-28 'f (bool)' and 'f (unsigned char)' were one too, while
-      --  'swig.bool' was a subtype of the unsigned character of C: it is the Boolean of C, and they are two.)
+      --  The name of the type by which a type takes part in a profile ('profile_Type' of 'ada_Type'): two types are
+      --  one to Ada where one is a subtype of the other, and so where both have this name.
       --
       is
          use ada.Characters.handling;
+      begin
+         return to_Lower (to_String (the_Type.profile_Type.qualified_Name));
+      end profile_Key;
+
+
+
+      function have_one_Profile (One, Other : in ada_subProgram.view) return Boolean
+      --
+      --  Whether Ada cannot tell two subprograms of one name apart: their parameters and results are of the same
+      --  types ('profile_Key'), two types being the same where one is a subtype of the other. C++ may tell such
+      --  functions apart: 'f (char)' and 'f (char8_t)' are overloads there, and are one profile here, as the second
+      --  is bound as the first. (Until 2026-12-28 'f (bool)' and 'f (unsigned char)' were one too, while 'swig.bool'
+      --  was a subtype of the unsigned character of C: it is the Boolean of C, and they are two. And until 2026-12-29
+      --  'f (double)' and 'f (long double)' were, as 'f (wchar_t)' and 'f (char16_t)' were: a type was known by what
+      --  the model resolves it to, which has each such pair as subtypes of one type of 'Standard', where Ada has
+      --  each type of 'interfaces.C' as one of its own. The later of two was left out, with a warning: the GUI's
+      --  survey of round 20 had the first in some 620 places of 2,300 interface files.)
+      --
+      is
          use type ada.Containers.Count_type;
 
          function Key (the_Type : in ada_Type.view) return String
-         is
-            Name : constant String := to_Lower (to_String (the_Type.resolved_Type.qualified_Name));
-         begin
-            return (if Name = "interfaces.c.plain_char" then "interfaces.c.unsigned_char" else Name);
-         end Key;
+         renames profile_Key;
 
       begin
          return          One.Parameters.Length = Other.Parameters.Length
@@ -472,11 +484,7 @@ is
          Key  : constant String := to_String (of_Class.declaration_Package.qualified_Name) & "/" & Name;
 
          function type_Key (the_Type : in ada_Type.view) return String
-         is
-            its_Name : constant String := to_Lower (to_String (the_Type.resolved_Type.qualified_Name));
-         begin
-            return (if its_Name = "interfaces.c.plain_char" then "interfaces.c.unsigned_char" else its_Name);
-         end type_Key;
+         renames profile_Key;
 
          function is_called_as (the_Primitive : in ada_subProgram.view) return Boolean
          is (         to_Lower (to_String (the_Primitive.Name)) = to_Lower (Name)

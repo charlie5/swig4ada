@@ -76,6 +76,14 @@ is
    function  is_ultimately_Unsigned (Self : access Item'Class) return Boolean;
    function  resolved_Type          (Self : access Item)       return ada_Type.view   is abstract;
 
+   function  profile_Type           (Self : access Item)       return ada_Type.view;
+   --
+   --  The type by which this one takes part in a profile: Ada cannot tell two subprograms of one name apart where
+   --  each parameter and the result of one is of the profile type of that of the other. It is what the type resolves
+   --  to, but for a subtype of the model which Ada has as a type of its own, and for what is a subtype of such a one
+   --  ('is_a_derived_Type' of 'ada_Type.a_subType'): 'interfaces.c.double' and 'interfaces.c.long_double' both
+   --  resolve to 'long_Float' here, and are two types to Ada.
+
    function  Image                  (Self : access Item)  return String;
    function  Image                  (Self : in     Views) return String;
 

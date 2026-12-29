@@ -575,6 +575,31 @@ is
                                                             base_type => Self.fetch_ada_Type (+"long_Float")).all'Access;
             Self.name_Map_of_ada_type.insert (the_ada_Type.qualified_Name,
                                               the_ada_Type);
+
+            --  Each type above which is a subtype of a type of 'Standard' here is a type of its own in Ada, derived from
+            --  that one ('type double is new long_Float;', by the language and not by GNAT alone), and says so: Ada
+            --  tells a subprogram which takes one from a subprogram of its name which takes another, though the two
+            --  be subtypes of one type here, as 'double' and 'long_double' are, and 'wchar_t' and 'char16_t'.
+            --  'plain_char' alone is a subtype in Ada too, of the unsigned character. A type which is added above as
+            --  a subtype is added here.
+            --
+            declare
+               procedure is_a_Type_of_its_own (Named : in String)
+               is
+               begin
+                  ada_Type.a_subType.view (Self.fetch_ada_Type (+("interfaces.c." & Named))).is_a_derived_Type;
+               end is_a_Type_of_its_own;
+            begin
+               is_a_Type_of_its_own ("short");
+               is_a_Type_of_its_own ("int");
+               is_a_Type_of_its_own ("char");
+               is_a_Type_of_its_own ("wchar_t");
+               is_a_Type_of_its_own ("char16_t");
+               is_a_Type_of_its_own ("char32_t");
+               is_a_Type_of_its_own ("c_float");
+               is_a_Type_of_its_own ("double");
+               is_a_Type_of_its_own ("long_double");
+            end;
          end package_Interfaces_C;
 
 

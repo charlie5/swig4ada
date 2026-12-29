@@ -20,7 +20,8 @@ is
                     Comment             => <>,
                     base_type           => base_Type,
                     renames_its_Literals => False,
-                    stated_Alignment     => 0);
+                    stated_Alignment     => 0,
+                    is_a_derived_Type    => False);
    end Subtype_construct;
 
 
@@ -127,5 +128,31 @@ is
    begin
       return Self.base_Type.resolved_Type;
    end resolved_Type;
+
+
+
+   procedure is_a_derived_Type (Self : access Item)
+   is
+   begin
+      Self.is_a_derived_Type := True;
+   end is_a_derived_Type;
+
+
+
+   function is_a_derived_Type (Self : access Item) return Boolean
+   is
+   begin
+      return Self.is_a_derived_Type;
+   end is_a_derived_Type;
+
+
+
+   overriding
+   function profile_Type (Self : access Item) return ada_Type.view
+   is
+   begin
+      return (if Self.is_a_derived_Type then Self.all'Access
+                                        else Self.base_Type.profile_Type);
+   end profile_Type;
 
 end ada_Type.a_subType;

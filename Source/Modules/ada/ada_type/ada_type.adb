@@ -101,6 +101,15 @@ is
 
 
 
+   function profile_Type (Self : access Item) return ada_Type.view
+   is
+      the_Type : constant ada_Type.view := Self.all'Access;
+   begin
+      return the_Type.resolved_Type;
+   end profile_Type;
+
+
+
    function Image (Self : access Item)  return String
    is
    begin
