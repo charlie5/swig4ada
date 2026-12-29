@@ -4700,6 +4700,17 @@ until 2026-12-28 a <tt>bool</tt> and an <tt>unsigned char</tt> were, where a <tt
 a Boolean since.)
 Of the copy constructor and the move constructor of a class, which are one profile too, it is
 the move constructor which is left out, whichever is the later.
+A function which a header declares twice is one function, however the two declarations write
+its types: a friend which is declared in its class and defined after it with its types named
+from their namespace (<tt>friend void swap (Status&amp; a, Status&amp; b);</tt> and
+<tt>inline void swap (absl::Status&amp; a, absl::Status&amp; b) { ... }</tt>), a function which
+is declared by a typedef and defined by what that names, by the tag of a structure of C and by
+its typedef, or with a parameter which is a constant itself in the one alone
+(<tt>int halve (const int n) { ... }</tt>).
+It is bound once, with the parameters of the declaration which stands first, and nothing is
+said of the other.
+(Until 2026-12-29 the later declaration was said to be left out, with warning 516 or 861, as a
+form which cannot be told from the first, though the function was bound.)
 Default arguments give one function for each number of arguments.
 One whose call C++ would find ambiguous is left out, as the wrapper could not make it: with
 <tt>f (const A *a = 0)</tt> beside <tt>f (const B *b = 0)</tt> each is bound with its
