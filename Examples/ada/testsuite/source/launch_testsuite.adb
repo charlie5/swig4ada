@@ -2782,6 +2782,9 @@ begin
       run ("compiler_macros_c",             -- The same in C, where what GCC defines for C++ alone is not told of.
            use_CPP => False,
            Options => "-compiler-macros");
+      run ("library_macros",                -- A header which asks what the C++ library of the compiler has ('__cpp_lib_...'), which the tool says at each '#include' of a header of that library.
+           Options     => "-compiler-macros -std=c++17",
+           Cxx_Options => "-std=c++17");
       run ("include_next",                  -- Headers of one name in three folders, each of which includes the next of its name ('#include_next', of GNU C).
            use_CPP     => False,
            Options     => "-includeall -I../../runtime/include_next/first -I../../runtime/include_next/second -I../../runtime/include_next/third",

@@ -22,7 +22,8 @@
 #  preprocessor does, which takes a negative count for a shift the other way. (Until 2026-12-18 it did not, and such
 #  a shift, which an expression with no brackets may hold with any seed, was otherwise than the compiler has it.)
 #
-#  Usage:  ./check_conditionals [<seeds> [<conditionals of each seed>]]        (4 seeds, of 1500 each).
+#  Usage:  ./check_conditionals [<seeds> [<conditionals of each seed> [<one in so many headers of the C++ library>]]]
+#          (4 seeds, of 1500 each, and one header in 29 of those which are not named: 1 holds every header against the compiler).
 #
 #  Writes what it finds to 'unit-build/conditionals/report.txt', and exits with a failure status where a conditional
 #  is worked out otherwise than the compiler has it, or is refused.
@@ -365,10 +366,306 @@ for Mode in Modes:
     Macros_asked += Count
     Macros_wrong += Wrong_of_the_Mode
 
+#  The macros of the compiler's C++ library ('__cpp_lib_optional', 2026-12-30). G++ predefines none of them: each header
+#  of its library defines its own, and <version> all. Where the tool is told that GCC compiles the wrapper
+#  ('-compiler-macros'), an '#include' of a header of that library which the tool does not read defines what G++ has
+#  once it has read that header, from a table which G++ was asked ('Source/Preprocessor/library_macros.h', made by
+#  'make_library_macros.py' beside it). (Until then the tool had none of them, whatever the standard, so a header took
+#  the compiler for one whose library has nothing.) Four things are held.
+#
+#  Each header of the table, at each standard: after an '#include' of it the tool has the macros which the table has
+#  for it, each with its text, and no other. The names are sought by a binary search and the sets are packed, so a
+#  header out of its order would be lost with nothing said.
+#
+#  What the tool has where an interface file begins: the macros of what every wrapper includes ahead of the code of
+#  the interface, which 'Lib/ada/adahead.swg' says to the preprocessor ('#pragma SWIG included='). The head of a
+#  wrapper which the tool has just written, up to that code, is given to G++, with '-cpp-exceptions' and without it,
+#  and the two must have the same macros; in the GNU mode of a standard, which has a few more, the tool has none
+#  which G++ has not.
+#
+#  A sample of the headers, at each standard: what the tool has after the '#include' is what G++ has there within a
+#  wrapper, after that head; and each says that it has the header ('__has_include'). So the table is held against
+#  the compiler of this machine.
+#
+#  And where nothing may be defined, or something else is: ahead of the '#include'; in a branch which is not read;
+#  for a file of the name which stands beside the header or in a folder that is given, which is what G++ reads; for
+#  a file which the tool reads itself; with a macro which the command line defines; in C; and without the option.
+#  The pragma is held too, against an '#include' at its place; and an '#include' whose name a macro gives, and one
+#  which is not well formed, of which the tool says nothing where it passes over it, as it never did.
+#
+#  The table is of one version of GCC, and the tool asks it only where the compiler which built it is of that
+#  version: where the compiler of this machine is of another, the one thing held is that nothing is defined.
+
+Library_table = os.path.join (Root, "Source", "Preprocessor", "library_macros.h")
+Library       = os.path.join (Build, "library")
+Cpp_standards = ["c++98", "c++11", "c++14", "c++17", "c++20", "c++23"]
+One_in        = int (sys.argv [3]) if len (sys.argv) > 3 else 29     # Of the headers which are not named below, one in so many is held against the compiler.
+Well_known    = ["algorithm", "any", "array", "atomic", "bit", "chrono", "csignal", "cstddef", "cstdlib", "exception", "filesystem", "format",
+                 "functional", "iterator", "map", "memory", "mutex", "new", "numeric", "optional", "ranges", "span", "stdexcept",
+                 "stdlib.h", "string", "string_view", "thread", "tuple", "type_traits", "typeinfo", "utility", "variant", "vector",
+                 "version", "experimental/source_location", "bits/stdc++.h", "bits/c++config.h", "backward/hash_map", "math.h"]
+
+os.makedirs (Library)
+
+def the_Library_tables ():
+    "The version of GCC whose library the table is of, its macros (each with its text at each standard), its sets and its headers."
+    Text                     = open (Library_table).read ()
+    Macros_part, Rest        = Text.split ("swig4ada_library_sets[]")
+    Sets_part,  Headers_part = Rest.split ("swig4ada_library_headers[]")
+
+    return (int (re.search (r"^#define SWIG4ADA_LIBRARY_OF_GCC (\d+)$", Text, re.M).group (1)),
+            [(Name, [None if Each == "0" else Each.strip ('"') for Each in Texts.split (", ")])
+             for Name, Texts in re.findall (r'^  \{"(\w+)", \{(.*)\}\},$', Macros_part, re.M)],
+            re.findall (r'^  "([0-9a-f]*)",$', Sets_part, re.M),
+            [(Name, [int (Each) for Each in Numbers.split (", ")]) for Name, Numbers in re.findall (r'^  \{"([^"]+)", \{([\d, ]+)\}\},$', Headers_part, re.M)])
+
+Library_of, Library_macros, Library_sets, Library_headers = the_Library_tables ()
+Library_names = [Name for Name, Texts in Library_macros]
+
+def of_the_Table (Header, Standard):
+    "The macros which the table has for the header at the standard (0 to 5), each with its text."
+    Set = Library_sets [dict (Library_headers) [Header] [Standard]]
+
+    return {Library_macros [4 * Place + Bit] [0]: Library_macros [4 * Place + Bit] [1] [Standard]
+            for Place, Digit in enumerate (Set) for Bit in range (4) if int (Digit, 16) & (1 << Bit)}
+
+def probes (Mark, Names = None):
+    "A line for each macro, with its name less the underscores ahead of it, which no preprocessor replaces, and the name itself, which one may."
+    return "".join ("LIB %s %s %s\n" % (Mark, Name [2:], Name) for Name in (Library_names if Names is None else Names))
+
+def has (Mark, File):
+    return "#if __has_include(%s)\nHAS %s 1\n#else\nHAS %s 0\n#endif\n" % (File, Mark, Mark)
+
+def states (Command, Folder = Library):
+    "What a preprocessor gives of the lines which ask: each macro which is defined, with its text, and each answer of a file."
+    Done  = subprocess.run (Command, capture_output = True, text = True, env = Environment, cwd = Folder)
+    Found = {}
+
+    for Line in Done.stdout.splitlines ():
+        Parts = Line.split ()
+
+        if Line.startswith ("LIB ") and len (Parts) >= 4 and " ".join (Parts [3:]) != "__" + Parts [2]:
+            Found ["%s __%s" % (Parts [1], Parts [2])] = " ".join (Parts [3:])
+        elif Line.startswith ("HAS ") and len (Parts) == 3:
+            Found ["has " + Parts [1]] = Parts [2]
+
+    return Found, Done
+
+def as_Interface (Name, Text):
+    with open (os.path.join (Library, Name + ".i"), "w") as the_File:
+        the_File.write ("%module library\n" + Text)
+
+    return os.path.join (Library, Name + ".i")
+
+def as_Header (Name, Text):
+    with open (os.path.join (Library, Name + ".h"), "w") as the_File:
+        the_File.write (Text)
+
+    return os.path.join (Library, Name + ".h")
+
+def differences (Where, Ours, Theirs, Whose = "the compiler"):
+    return ["%s: '%s' is '%s' to %s, and '%s' to the tool." % (Where, Each, Theirs.get (Each), Whose, Ours.get (Each))
+            for Each in sorted (set (Ours) | set (Theirs)) if Ours.get (Each) != Theirs.get (Each)]
+
+def the_Head (Options, Name):
+    "The head of a wrapper which the tool writes, up to the code of the interface file, as a file which G++ is given first."
+    Folder = os.path.join (Library, Name)
+    os.makedirs (Folder)
+
+    with open (os.path.join (Folder, "head.i"), "w") as the_File:
+        the_File.write ("%module head\n%{\n#define SWIG4ADA_THE_INTERFACE_BEGINS\n%}\n")
+
+    subprocess.run ([Tool, "-ada", "-c++"] + Options + ["-outdir", Folder, "-o", os.path.join (Folder, "head_wrap.cxx"), os.path.join (Folder, "head.i")],
+                    capture_output = True, text = True, env = Environment, cwd = Folder)
+    Text = open (os.path.join (Folder, "head_wrap.cxx")).read ()
+
+    with open (os.path.join (Library, Name + ".h"), "w") as the_File:
+        the_File.write (Text [:Text.index ("#define SWIG4ADA_THE_INTERFACE_BEGINS")])
+
+    return os.path.join (Library, Name + ".h")
+
+
+def check_the_Library ():
+    "How many states of the macros of the library were held, and those which the tool has otherwise."
+    Wrong    = []
+    Held     = 0
+    Compiler = int (subprocess.run (["gcc", "-dumpversion"], capture_output = True, text = True).stdout.split (".") [0])
+    By_tool  = [Tool, "-ada", "-c++", "-compiler-macros", "-E"]
+    By_gxx   = ["g++", "-E", "-P", "-w", "-x", "c++"]
+
+    if Compiler != Library_of:
+        Ours, Done = states (By_tool + ["-std=c++20", as_Interface ("other_version", "#include <version>\n" + probes ("other") + has ("version", "<version>"))])
+
+        return 1, differences ("a table of GCC %d, and a compiler of GCC %d" % (Library_of, Compiler), Ours, {"has version": "0"}, "what is to be"), False
+
+    #  Each header of the table, at each standard, in one run of the tool for a standard: the macros are undefined
+    #  ahead of each header.
+    #
+    def of_the_Standard (Standard):
+        Names = [Name for Name, Texts in Library_macros if Texts [Standard] is not None]
+        Clear = "".join ("#undef %s\n" % Name for Name in Names)
+        Text  = "".join (Clear + "#include <%s>\n" % Header + probes (str (Index), Names) for Index, (Header, Sets) in enumerate (Library_headers))
+        Ours, Done = states (By_tool + ["-std=" + Cpp_standards [Standard], as_Interface ("table_" + Cpp_standards [Standard].replace ("+", "x"), Text)])
+        Theirs     = {"%d %s" % (Index, Name): Text for Index, (Header, Sets) in enumerate (Library_headers)
+                                                    for Name, Text in of_the_Table (Header, Standard).items ()}
+
+        return len (Library_headers) * len (Names), [Each.replace ("'%d " % Index, "'<%s> " % Header) for Index, (Header, Sets) in enumerate (Library_headers)
+                                                     for Each in differences (Cpp_standards [Standard], {Key: Text for Key, Text in Ours.items   () if Key.startswith ("%d " % Index)},
+                                                                                                        {Key: Text for Key, Text in Theirs.items () if Key.startswith ("%d " % Index)}, "the table")]
+
+    with concurrent.futures.ThreadPoolExecutor (len (Cpp_standards)) as Pool:
+        for Count, Wrong_of_it in Pool.map (of_the_Standard, range (len (Cpp_standards))):
+            Held  += Count
+            Wrong += Wrong_of_it
+
+    #  Where an interface file begins.
+    #
+    Heads = {"plain": (the_Head ([], "head_plain"), []), "exceptions": (the_Head (["-cpp-exceptions"], "head_exceptions"), ["-cpp-exceptions"])}
+    First = as_Header ("first", probes ("first"))
+    as_Interface ("first", probes ("first"))
+
+    def at_the_Start (Asked):
+        Kind, Standard = Asked
+        Head, Options  = Heads [Kind]
+        Ours,   Done   = states (By_tool + Options + ["-std=" + Standard, os.path.join (Library, "first.i")])
+        Theirs, Done   = states (By_gxx + ["-std=" + Standard, "-include", Head, First])
+        Wider,  Done   = states (By_gxx + ["-std=" + Standard.replace ("c++", "gnu++"), "-include", Head, First])
+        Where          = "where an interface file begins, %s%s" % (Standard, " with '-cpp-exceptions'" if Options else "")
+
+        return len (Library_names), (differences (Where, Ours, Theirs)
+                                     + ["%s: '%s' is '%s' to the tool, and '%s' in the GNU mode of the compiler." % (Where, Each, Ours [Each], Wider.get (Each))
+                                        for Each in sorted (Ours) if Wider.get (Each) != Ours [Each]])
+
+    #  A sample of the headers, after the head of a wrapper.
+    #
+    Others = [Header for Header, Sets in Library_headers if Header not in Well_known]
+    Sample = [Header for Header in Well_known if Header in dict (Library_headers)] + Others [::One_in]
+
+    def of_the_Header (Asked):
+        Header, Standard = Asked
+        Name   = "sample_%s_%s" % (re.sub (r"\W", "_", Header), Standard.replace ("+", "x"))
+        Text   = has ("it", "<%s>" % Header) + "#include <%s>\n" % Header + probes ("after")
+        Theirs, Done = states (By_gxx + ["-std=" + Standard, "-include", Heads ["plain"] [0], as_Header (Name, Text)])
+
+        if Done.returncode != 0:     # The compiler does not read the header by itself at the standard: the table has nothing for it there.
+            return 0, []
+
+        Ours, Done = states (By_tool + ["-std=" + Standard, as_Interface (Name, Text)])
+
+        return len (Library_names) + 1, differences ("after <%s>, %s" % (Header, Standard), Ours, Theirs)
+
+    with concurrent.futures.ThreadPoolExecutor (os.cpu_count () or 4) as Pool:
+        for Count, Wrong_of_it in list (Pool.map (at_the_Start, [(Kind, Standard) for Kind in Heads for Standard in Cpp_standards])) \
+                                + list (Pool.map (of_the_Header, [(Header, Standard) for Header in Sample for Standard in Cpp_standards])):
+            Held  += Count
+            Wrong += Wrong_of_it
+
+    #  Where nothing may be defined, or something else is.
+    #
+    Places = os.path.join (Library, "places")
+    Head   = Heads ["plain"] [0]
+
+    for Each in ("given", "fake/bits"):
+        os.makedirs (os.path.join (Places, Each))
+
+    #  A file of the name of a header of the library: beside the header which includes it ('optional', read for the name in
+    #  quotes, and 'string_view', which is not what the name in angle brackets reads), in a folder which is given and is
+    #  not the library's ('any', which the compiler reads), and in one which has the mark of a folder of the library
+    #  ('variant'). None is of a name which another header of the library includes for itself, as that header would
+    #  then read it too.
+    #
+    for Each in ("optional", "string_view", "given/any", "fake/variant", "fake/bits/c++config.h"):
+        with open (os.path.join (Places, Each), "w") as the_File:
+            the_File.write ("/* A file of the name of a header of the library. */\n")
+
+    def scene (Name, Standard, Text, of_the_Tool = [], of_the_Compiler = [], Theirs = None, Text_of_the_Compiler = None, Language = "c++", Quiet = False):
+        "One text, given to the tool and to the compiler (or held against what is to be), each with its own options. 'Quiet': the tool is to say nothing."
+        nonlocal Held, Wrong
+
+        with open (os.path.join (Places, Name + ".h"), "w") as the_File:
+            the_File.write (Text)
+
+        with open (os.path.join (Places, Name + ".i"), "w") as the_File:
+            the_File.write ('%%module places\n%%include "%s.h"\n' % Name)
+
+        Ours, Done = states ([Tool, "-ada", "-E", "-std=" + Standard] + (["-c++"] if Language == "c++" else []) + of_the_Tool + [Name + ".i"], Places)
+        Whose      = "what is to be"
+
+        if Done.returncode != 0:
+            Wrong.append ("%s, %s: the tool ended with the status %d: %s" % (Name, Standard, Done.returncode, Done.stderr [:300]))
+
+        if Quiet and Done.stderr.strip ():
+            Wrong.append ("%s, %s: the tool says of an '#include' which it passes over: %s" % (Name, Standard, Done.stderr.strip () [:300]))
+
+        if Theirs is None:
+            if Text_of_the_Compiler is not None:
+                with open (os.path.join (Places, Name + "_compiler.h"), "w") as the_File:
+                    the_File.write (Text_of_the_Compiler)
+
+            Theirs, Done = states (["g++" if Language == "c++" else "gcc", "-E", "-P", "-w", "-x", Language, "-std=" + Standard]
+                                   + (["-include", Head] if Language == "c++" else []) + of_the_Compiler
+                                   + [Name + ("_compiler.h" if Text_of_the_Compiler is not None else ".h")], Places)
+            Whose        = "the compiler"
+
+        Held  += max (len (Ours), len (Theirs), 1)
+        Wrong += differences ("%s, %s" % (Name, Standard), Ours, Theirs, Whose)
+
+    Asked = ["__cpp_lib_optional", "__cpp_lib_variant", "__cpp_lib_string_view", "__cpp_lib_any", "__cpp_lib_chrono", "__cpp_lib_exchange_function"]
+    Scene = probes ("early", Asked) \
+          + "#if 0\n#include <variant>\n#endif\n"                  + probes ("unread", Asked) \
+          + '#include "optional"\n'                                + probes ("beside", Asked) \
+          + "#include <any>\n"                                     + probes ("given",  Asked) \
+          + "#include <string_view>\n"                             + probes ("angled", Asked) \
+          + "#include <chrono>\n"                                  + probes ("after",  Asked) \
+          + has ("version", "<version>") + has ("absent", "<swig4ada_no_such_header>") + has ("beside", '"optional"') + has ("quoted", '"chrono"')
+    Folders = [Line.strip () for Line in subprocess.run (["g++", "-E", "-x", "c++", "-", "-v"], input = "", capture_output = True, text = True).stderr.splitlines ()
+               if Line.startswith (" /") and any (os.path.exists (os.path.join (Line.strip (), Marker))
+                                                  for Marker in ("bits/stl_algobase.h", "bits/c++config.h", "backward_warning.h"))]
+    Given   = ["-I" + Folder for Folder in Folders]
+
+    for Standard in ("c++17", "c++20"):
+        Some  = [Name for Name in Library_names if "chrono" in Name or "optional" in Name or "bit" in Name or "format" in Name or "variant" in Name]
+        Pragma = "#pragma SWIG included=%s\n" + probes ("pragma", Some) + "#if 0\n#pragma SWIG included=<format>\n#endif\n" + probes ("unread", Some) \
+               + "#pragma SWIG included=<swig4ada_no_such_header>\n" + probes ("unknown", Some)
+
+        scene ("places",   Standard, Scene, ["-compiler-macros", "-Igiven"], ["-Igiven"])
+        scene ("defined",  Standard, "#include <chrono>\n" + probes ("kept", Asked), ["-compiler-macros", "-D__cpp_lib_chrono=7"], ["-D__cpp_lib_chrono=7"])
+        scene ("plain",    Standard, "#include <version>\n" + probes ("plain") + has ("version", "<version>"), [], Theirs = {"has version": "0"})
+        scene ("pragma",   Standard, Pragma % "<bit>", ["-compiler-macros"],
+               Text_of_the_Compiler = Pragma.replace ("#pragma SWIG included=%s", "#include <bit>").replace ("#pragma SWIG included=", "#include ")
+                                            .replace ("#include <swig4ada_no_such_header>\n", ""))
+        scene ("quoted",   Standard, Pragma % '"bit"', ["-compiler-macros"],
+               Text_of_the_Compiler = Pragma.replace ("#pragma SWIG included=%s", "#include <bit>").replace ("#pragma SWIG included=", "#include ")
+                                            .replace ("#include <swig4ada_no_such_header>\n", ""))
+        scene ("library",  Standard, "#include <chrono>\n" + probes ("of_the_library", Asked), ["-compiler-macros"] + Given, Given)
+        scene ("read",     Standard, "#include <variant>\n" + probes ("read", Asked), ["-compiler-macros", "-includeall", "-Ifake"], ["-Ifake"])
+        scene ("taken",    Standard, "#include <variant>\n" + probes ("taken", ["__cpp_lib_variant"]), ["-compiler-macros", "-Ifake"],
+               Theirs = {"taken __cpp_lib_variant": dict (Library_macros) ["__cpp_lib_variant"] [Cpp_standards.index (Standard)]})
+        scene ("missing",  Standard, "#include <chrono>\n" + probes ("missing", Asked), ["-compiler-macros", "-includeall", "-ignoremissing"])
+        scene ("by_macro", Standard, "#define SWIG4ADA_A_HEADER <optional>\n#include SWIG4ADA_A_HEADER\n" + probes ("by_macro", Asked), ["-compiler-macros"], Quiet = True)
+
+    #  An '#include' which is passed over has always said nothing, whatever it holds: its name is read with nothing
+    #  replaced, and where it is neither written out nor the whole value of a macro nothing is defined.
+    #
+    Odd = "#define SWIG4ADA_TWO(a, b) <a>\n#include SWIG4ADA_TWO(variant)\n#include SWIG4ADA_UNDEFINED(variant)\n#include SWIG4ADA_NOTHING\n#include\n#include <\n" \
+        + probes ("odd", ["__cpp_lib_variant"])
+
+    scene ("odd",       "c++17", Odd, ["-compiler-macros"], Theirs = {}, Quiet = True)
+    scene ("odd_plain", "c++17", Odd, [],                   Theirs = {}, Quiet = True)
+
+    scene ("in_c", "c17", "#include <stdlib.h>\n#include <math.h>\n#include <stdatomic.h>\n#pragma SWIG included=<version>\n" + probes ("in_c"),
+           ["-compiler-macros"], Theirs = {}, Language = "c")
+
+    return Held, Wrong, True
+
+
+import concurrent.futures
+
+Library_held, Library_wrong, Library_known = check_the_Library ()
+
 Asked_of = 0
 Queries_wrong = []
 
-import concurrent.futures
 
 with concurrent.futures.ThreadPoolExecutor (len (Modes)) as Pool:
     for Count, Wrong_of_the_Mode in Pool.map (lambda Mode: check_the_Queries (*Mode), Modes):
@@ -395,6 +692,12 @@ with open (os.path.join (Build, "report.txt"), "w") as the_Report:
     for Each in Macros_wrong:
         the_Report.write ("   " + Each + "\n")
 
+    the_Report.write ("Macros of the compiler's C++ library: %d%s\n" % (Library_held, "" if Library_known else "   (the table is of GCC %d, which is not the compiler here)" % Library_of))
+    the_Report.write ("Defined otherwise than it does:       %d\n" % len (Library_wrong))
+
+    for Each in Library_wrong:
+        the_Report.write ("   " + Each + "\n")
+
 print ("Conditionals which were worked out: %d" % Total)
 print ("Refused by the tool:                %d" % Refused)
 print ("Otherwise than the compiler has it: %d" % len (Wrong))
@@ -414,4 +717,10 @@ print ("Defined otherwise than it does:      %d" % len (Macros_wrong))
 for Each in Macros_wrong [:20]:
     print ("   " + Each)
 
-sys.exit (1 if Wrong or Refused or Queries_wrong or Macros_wrong else 0)
+print ("Macros of the compiler's C++ library: %d%s" % (Library_held, "" if Library_known else "   (the table is of GCC %d, which is not the compiler here)" % Library_of))
+print ("Defined otherwise than it does:       %d" % len (Library_wrong))
+
+for Each in Library_wrong [:20]:
+    print ("   " + Each)
+
+sys.exit (1 if Wrong or Refused or Queries_wrong or Macros_wrong or Library_wrong else 0)
