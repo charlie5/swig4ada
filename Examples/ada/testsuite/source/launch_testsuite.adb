@@ -3399,6 +3399,14 @@ begin
       --
       run_Step ("that the typemaps which each case uses can be reported", "./check_tmused");
 
+      --  While the module walks the tree, the core keeps what a type is in full from one lookup of a typemap to the next
+      --  ('keep_answer' of 'Source/Swig/symbol.c', since 2026-12-29), where it worked the same type out for each. An
+      --  answer which is kept is right only while nothing which it depends on has changed. './check_answers' generates
+      --  each case with the answers kept as they were until then, and again with each kept answer which is taken worked
+      --  out afresh: none may differ, and the two runs must write the same, byte for byte.
+      --
+      run_Step ("that what the core keeps of a type is what it works out afresh", "./check_answers");
+
       --  With '-cpp-exceptions' a class which C++ throws has an exception of Ada, which is imported by the symbol of
       --  the type information of the class: the tool makes that symbol from the name of the class, and a wrong one is
       --  found only when a program is linked. './check_thrown' generates each C++ case with the option, and holds each

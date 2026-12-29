@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+#
+#  Checks, for each case of the suite, that what the core keeps of a type from one question to the next is what it
+#  works out afresh.
+#
+#  While the module walks the tree, the core keeps what a type is in full ('Swig_symbol_type_qualify' and what it
+#  asks, 'keep_answer' of 'Source/Swig/symbol.c') from one lookup of a typemap to the next, where until 2026-12-29 it
+#  worked the same type out for each. An answer which is kept is right only as long as nothing which it depends on
+#  has changed, and what one depends on is not written down in one place: so each case is generated twice, by the
+#  environment variable 'SWIG4ADA_KEPT_ANSWERS'.
+#
+#    - With 'off' the core keeps its answers as it did, until the outermost call which asked returns.
+#    - With 'check' it keeps them, and works each one which it takes out again in the first way: an answer which is
+#      not what was kept is said ("a kept answer differs"), and their number at the end.
+#
+#  No answer may differ, and the specs and the wrapper of the two runs must be the same, byte for byte, as must what
+#  each run says but for those lines.
+#
+#  The cases are those of the launcher ('the_cases.py'), each with the language and the options which it is given
+#  there. A case whose run fails is passed over, as the launcher reports it, where it fails in both ways.
+#
+#  Usage:  ./check_answers [<case> ...]        (every case).
+#
+#  Writes what it finds to 'unit-build/answers/report.txt', and exits with a failure status where an answer differs,
+#  a file differs, or a run fails in one way alone.
+#
+
+import filecmp, os, re, shutil, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
+
+sys.dont_write_bytecode = True     # No cache of 'the_cases' is left beside the scripts.
+
+from the_cases import the_Cases, Here, Root
+
+Tool  = os.path.join(Root, "ada-build", "swig4ada")
+Build = os.path.join(Here, "unit-build", "answers")
+Only  = sys.argv[1:]
+
+Counted = re.compile(r"^swig4ada: of the kept answers which were taken, *(\d+) were worked out again, and *(\d+) differ\.$")
+
+
+def check(the_Case):
+    """Generates the case in both ways. Returns the name, how many answers were worked out again, and what is wrong:
+       nothing, or a line which says it; None where the case fails in both ways."""
+
+    Name, Input, is_Cpp, Options = the_Case
+
+    Folder = os.path.join(Build, Name)
+    shutil.rmtree(Folder, ignore_errors=True)
+
+    Environment = dict(os.environ)
+
+    for Each in ("SWIG4ADA_DEBUG", "SWIG4ADA_IMPORTED_SPECS", "SWIG4ADA_CLASS_NAMES"):
+        Environment.pop(Each, None)
+
+    def generate(Way):
+        Into = os.path.join(Folder, Way)
+        os.makedirs(Into)
+
+        return subprocess.run([Tool, "-ada"] + (["-c++"] if is_Cpp else []) + Options
+                              + ["-outdir", Into, "-o", os.path.join(Into, "the_wrap." + ("cxx" if is_Cpp else "c")), Input],
+                              cwd=Into, env=dict(Environment, SWIG4ADA_KEPT_ANSWERS=Way),
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+
+    As_it_was = generate("off")
+    Checked   = generate("check")
+
+    if As_it_was.returncode != 0 and Checked.returncode != 0:
+        shutil.rmtree(Folder, ignore_errors=True)
+        return Name, 0, None
+
+    Worked_out = 0
+    Wrong      = ""
+    Said       = []     # What the checked run says, less the lines of the check.
+
+    for Line in Checked.stdout.split("\n"):
+        Count = Counted.match(Line)
+
+        if Count:
+            Worked_out = int(Count.group(1))
+
+            if int(Count.group(2)) and not Wrong:
+                Wrong = Count.group(2) + " kept answers differ"
+
+        elif Line.startswith("swig4ada: a kept answer differs"):
+            Wrong = Wrong or Line[:300]
+
+        else:
+            Said.append(Line.replace(os.path.join(Folder, "check"), "<folder>"))
+
+    if not Wrong and As_it_was.returncode != Checked.returncode:
+        Wrong = "the run ends with status %d as it was, and %d with the answers kept" % (As_it_was.returncode, Checked.returncode)
+
+    if not Wrong and not any(Counted.match(Line) for Line in Checked.stdout.split("\n")) and Checked.returncode == 0:
+        Wrong = "the run does not say how many answers it worked out again"
+
+    if not Wrong:
+        Files = sorted(set(os.listdir(os.path.join(Folder, "off"))) | set(os.listdir(os.path.join(Folder, "check"))))
+
+        for Each in Files:
+            One, Other = os.path.join(Folder, "off", Each), os.path.join(Folder, "check", Each)
+
+            if not (os.path.exists(One) and os.path.exists(Other) and filecmp.cmp(One, Other, shallow=False)):
+                Wrong = "'" + Each + "' is not what it was"
+                break
+
+    if not Wrong and [Line.replace(os.path.join(Folder, "off"), "<folder>") for Line in As_it_was.stdout.split("\n")] != Said:
+        Wrong = "the run says something else than it did"
+
+    if Wrong:
+        open(os.path.join(Folder, "off.log"),   "w").write(As_it_was.stdout)
+        open(os.path.join(Folder, "check.log"), "w").write(Checked.stdout)
+    else:
+        shutil.rmtree(Folder, ignore_errors=True)     # Nothing to look at.
+
+    return Name, Worked_out, Wrong
+
+
+os.makedirs(Build, exist_ok=True)
+
+with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as Pool:
+    Results = list(Pool.map(check, the_Cases(Only)))
+
+Passed_over = [Name for Name, Count, Wrong in Results if Wrong is None]
+Failures    = [(Name, Wrong) for Name, Count, Wrong in Results if Wrong]
+Worked_out  = sum(Count for Name, Count, Wrong in Results)
+
+with open(os.path.join(Build, "report.txt"), "w") as Report:
+    for Name, Wrong in Failures:
+        Report.write(Name + ": " + Wrong + "\n")
+
+    for Name in Passed_over:
+        Report.write(Name + ": passed over, as its run fails in both ways\n")
+
+print("Cases whose kept answers are checked: %d (%d passed over).   Answers worked out again: %d.   Cases in which one differs, or a file does: %d."
+      % (len(Results) - len(Passed_over), len(Passed_over), Worked_out, len(Failures)))
+
+for Name, Wrong in Failures[:20]:
+    print("   " + Name + ": " + Wrong)
+
+if Worked_out == 0 and not Only:
+    print("   No answer was worked out again: the check checks nothing.")
+    sys.exit(1)
+
+sys.exit(1 if Failures else 0)
