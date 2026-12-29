@@ -3952,6 +3952,25 @@ copy constructor of the base is not among them.
 </p>
 
 <p>
+The copy constructor and the move constructor of a class each take the address of an object
+in Ada, so the two are one profile and one <tt>construct</tt>: that of the copy constructor,
+whichever of them the class declares first. <tt>Parcel.construct (the_Other'Access)</tt>
+makes a copy of <tt>the_Other</tt>, as <tt>Parcel made (other);</tt> does in C++, and leaves
+it as it is. The move constructor is left out, with warning 861 where it is declared first
+and with SWIG's own of an overloaded method otherwise. It is bound where no copy constructor
+takes its place: the class has none, deletes it, declares it private (or protected, beside a
+public move constructor), or leaves it to C++ and holds what cannot be copied. Its
+<tt>construct</tt> then leaves the object which it is given as the class leaves one which is
+moved from. A constructor which takes a pointer to an object of its class
+(<tt>Trunk (Trunk *other)</tt>) is one profile with both: of the three the first is the one
+which is bound, but that the move constructor gives way to the copy constructor where that is
+the next of them.
+(Until 2026-12-29 the first of the two was bound, so the <tt>construct</tt> of a class which
+declares its move constructor ahead of its copy constructor moved from the object which it
+was given.)
+</p>
+
+<p>
 A class which declares no constructor has a <tt>construct</tt> for the default constructor
 which C++ makes for it. C++ makes none for a class with a member which is a reference, or
 which is constant and is given no value (an array of constants among them, of any length
@@ -4679,6 +4698,8 @@ left out with warning 861, whether they are functions of a class or of none.
 a <tt>wchar_t</tt> and a <tt>char16_t</tt>, and the later of two such forms was left out; and
 until 2026-12-28 a <tt>bool</tt> and an <tt>unsigned char</tt> were, where a <tt>bool</tt> is
 a Boolean since.)
+Of the copy constructor and the move constructor of a class, which are one profile too, it is
+the move constructor which is left out, whichever is the later.
 Default arguments give one function for each number of arguments.
 One whose call C++ would find ambiguous is left out, as the wrapper could not make it: with
 <tt>f (const A *a = 0)</tt> beside <tt>f (const B *b = 0)</tt> each is bound with its
