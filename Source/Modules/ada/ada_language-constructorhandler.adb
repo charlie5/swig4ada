@@ -150,6 +150,14 @@ begin
       return SWIG_OK;
    end if;
 
+   if gives_way_to_the_copy_Constructor (Self, the_Node, Self.getCurrentClass)
+   then   -- The move constructor, ahead of the copy constructor: Ada has one profile for the two, and what it makes of an object is a copy.
+      warn (not_Bound,   "Unable to bind the function 'construct' of class '" & to_String (Self.current_c_Class.Name)
+                       & "', as Ada cannot tell it from another of its name.");
+      unindent_Log;
+      return SWIG_OK;
+   end if;
+
    if not (   check_Attribute (the_Node, "access", "protected")
            or check_Attribute (the_Node, "access", "private")
            or for_abstract_Class)     -- The core's wrapper makes a new object of the class, which an abstract class cannot have.

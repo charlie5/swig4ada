@@ -1365,6 +1365,8 @@ is
    function  what_cannot_be_given       (Self : access Item;   the_Function : in Node_Pointer) return String;
    function  why_not_Callable           (Self : access Item;   the_Function : in Node_Pointer) return String;
    function  copies_what_cannot_be      (the_Constructor : in Node_Pointer;   the_Class : in Node_Pointer) return Boolean;
+   function  gives_way_to_the_copy_Constructor (Self : access Item;   the_Constructor : in Node_Pointer;
+                                                                      the_Class       : in Node_Pointer) return Boolean;
    procedure bind_what_frees_its_Result (Self : access Item;   the_Node : in Node_Pointer;   the_Function : in c_Function.view);
    procedure bind_what_frees_its_Copy   (Self : access Item;   the_Node : in Node_Pointer;   the_Function : in c_Function.view);     -- (After it.)
    procedure note_what_no_Wrapper_asks_of (Self : access Item;   the_Type : in SwigType_Pointer;
@@ -12283,6 +12285,119 @@ is
              and then ada.Strings.fixed.Index (Attribute (the_Class, "name"), "std::") /= 1     -- No class of a library file.
              and then class_Passing (the_Class, as_a_Base => True) /= Unseen;
    end copies_what_cannot_be;
+
+
+
+   function gives_way_to_the_copy_Constructor (Self : access Item;   the_Constructor : in Node_Pointer;
+                                                                     the_Class       : in Node_Pointer) return Boolean
+   --
+   --  Whether the constructor is the move constructor of its class ('X (X&&)'), where the class declares, after it, a
+   --  copy constructor ('X (const X&)', 'X (X&)') which is bound, and the model has one type for what the two take.
+   --  One of two such constructors is left out, as they are one profile to Ada, and it is the move constructor:
+   --  'construct (the_Other'Access)' is given an object which has a name, of which C++ makes a copy ('X made
+   --  (other);'), and which the caller has still. (Until 2026-12-29 the later of the two was left out, whichever it
+   --  was, so the 'construct' of a class which declares its move constructor first moved from the object which it
+   --  was given: that object was left as its class leaves one which is moved from, with nothing in the spec to say
+   --  so.)
+   --
+   --  It is asked of the constructors as the class declares them, in their order, and of those alone which take one
+   --  argument, a pointer or a reference to the class: Ada has one profile for them all, and the first which is
+   --  bound is the one which it has. Where one is ahead of the move constructor (the copy constructor, or 'X (X*)'),
+   --  the core or the transformer leaves the move constructor out, as either does the later of any two which are
+   --  one profile ('Swig_overload_check', 'have_one_Profile'), and nothing differs. Where none is, the move
+   --  constructor gives way if the first which follows it is the copy constructor; to any other ('X (X*)', or one
+   --  which '%extend' adds) it does not, and is bound as it ever was.
+   --
+   --  One which is not bound takes the place of none: one which is deleted or ignored, one which C++ cannot make
+   --  ('copies_what_cannot_be'), and one of another access (a protected one is no constructor which a caller of
+   --  the spec is given, so a public move constructor is kept beside it). Each is asked of in the form which has
+   --  one parameter, which a constructor with a default for each parameter after its first has too.
+   --
+   --  Whether Ada can tell two constructors apart is the transformer's to say, of the Ada model ('have_one_Profile'),
+   --  and this does not say it of the parse tree: it asks the C model for the type which each of the two takes, as
+   --  'to_c_Parameters' gives a parameter its type, and where those are two types it leaves both to the transformer.
+   --  What is one type of the C model is one of Ada.
+   --
+   is
+      function takes_its_Class (the_Node : in Node_Pointer;   by : in String) return Boolean
+      --
+      --  Whether the node is a constructor of one parameter, which is a pointer or a reference of the kind given
+      --  ('p.', 'r.' or 'z.') to the class, constant or not.
+      --
+      is
+         the_First : constant Node_Pointer := (if Attribute (the_Node, "nodeType") = "constructor"
+                                               then Node_Pointer (get_Attribute (the_Node, "parms"))
+                                               else null);
+      begin
+         return          the_First /= null
+                and then next_Sibling (the_First) = null
+                and then refers_to_its_Class (the_First, the_Class, by);
+      end takes_its_Class;
+
+
+      function is_its_Own (the_Node : in Node_Pointer) return Boolean     -- Which the class declares itself, and no template.
+      is (         get_Attribute (the_Node, "template")       = null
+          and then Attribute     (the_Node, "feature:extend") = "");
+
+
+      function Access_of (the_Node : in Node_Pointer) return String
+      is (if Attribute (the_Node, "access") = "" then "public" else Attribute (the_Node, "access"));
+
+
+      function is_Bound (the_Node : in Node_Pointer) return Boolean     -- For all which is asked of here.
+      is (         Attribute     (the_Node, "value")          /= "delete"
+          and then get_Attribute (the_Node, "feature:ignore")  = null
+          and then Access_of (the_Node) = Access_of (the_Constructor)
+          and then not copies_what_cannot_be (the_Node, the_Class));
+
+
+      function Type_taken_by (the_Node : in Node_Pointer) return c_Type.view
+      --
+      --  The type of the C model which the one parameter of a constructor is of.
+      --
+      is
+         use swigg.Utility;
+
+         its_Type : SwigType_Pointer
+           := SwigType_Pointer (doh_Copy (doh_Item (get_Attribute (Node_Pointer (get_Attribute (the_Node, "parms")), "type"))));
+      begin
+         strip_all_qualifiers (doh_Item (its_Type));
+
+         return Self.demand_c_Type_for (doh_Item (its_Type));
+      end Type_taken_by;
+
+
+      Each      : Node_Pointer := first_Child (the_Class);
+      is_Passed : Boolean      := False;     -- The constructor which is asked of is among those which have been looked at.
+   begin
+      if not (         takes_its_Class (the_Constructor, by => "z.")
+              and then is_its_Own      (the_Constructor))
+      then
+         return False;
+      end if;
+
+      while Each /= null
+      loop
+         if Each = the_Constructor
+         then
+            is_Passed := True;
+
+         elsif      (        takes_its_Class (Each, by => "r.")
+                     or else takes_its_Class (Each, by => "p.")
+                     or else takes_its_Class (Each, by => "z."))
+           and then is_Bound (Each)
+         then   -- The first of them which is bound, but for the move constructor itself.
+            return          is_Passed
+                   and then takes_its_Class (Each, by => "r.")
+                   and then is_its_Own      (Each)
+                   and then Type_taken_by (Each) = Type_taken_by (the_Constructor);
+         end if;
+
+         Each := next_Sibling (Each);
+      end loop;
+
+      return False;
+   end gives_way_to_the_copy_Constructor;
 
 
 
