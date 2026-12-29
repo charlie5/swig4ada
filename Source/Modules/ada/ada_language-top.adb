@@ -1378,6 +1378,46 @@ is
 
 
 
+   procedure walk_the_Tree
+   --
+   --  Has the base language go through every node, which calls the handler of each. No symbol is entered from here
+   --  on, so the core is told to keep what it works out of a type from one question to the next
+   --  ('Swig_symbol_answers_last' of 'Source/Swig/symbol.c', which forgets them all the same where a table of symbols
+   --  is changed). Until 2026-12-29 each lookup of a typemap asked afresh what the same type is in full, for each
+   --  parameter of each function and each method of typemap: three tenths of the time of a long run.
+   --
+   --  The environment variable 'SWIG4ADA_KEPT_ANSWERS' says otherwise: 'off' has the core keep its answers as it did,
+   --  until the outermost call which asked returns, and 'check' has it work each answer which it takes out again in
+   --  that way, and say where the two differ, with their numbers at the end. The second is how a change to what an
+   --  answer depends on is tried: nothing which is written may differ for it.
+   --
+   is
+      answers_Last      : C.int with Import, Convention => C, External_Name => "Swig_symbol_answers_last";
+      answers_Checked   : C.int with Import, Convention => C, External_Name => "Swig_symbol_answers_checked";
+      answers_Differing : C.int with Import, Convention => C, External_Name => "Swig_symbol_answers_differing";
+
+      the_Variable : constant String := "SWIG4ADA_KEPT_ANSWERS";
+      Asked        : constant String := (if ada.Environment_Variables.exists (the_Variable) then ada.Environment_Variables.Value (the_Variable)
+                                                                                           else "");
+   begin
+      answers_Last := (if    Asked = "off"   then 0
+                       elsif Asked = "check" then 2
+                       else                       1);
+
+      do_base_Top (swigMod.Language.Pointer (Self), the_Node);
+
+      answers_Last := 0;
+
+      if Asked = "check"
+      then
+         ada.Text_IO.put_Line (ada.Text_IO.standard_Error,
+                               "swig4ada: of the kept answers which were taken," & answers_Checked'Image
+                               & " were worked out again, and" & answers_Differing'Image & " differ.");
+      end if;
+   end walk_the_Tree;
+
+
+
    procedure keep_the_shape_of_ignored_Bases
    --
    --  A class which the interface file ignores ('%ignore Base;') is not handed on by the core. Where a class which is
@@ -1706,7 +1746,7 @@ begin
    --   As each node is processed, the base 'top' will call the relevant
    --   specialised operation in our 'ada_Language' package.
    --
-   do_base_Top (swigMod.Language.Pointer (Self), the_Node);
+   walk_the_Tree;
 
    Logger.locate (File => Attribute (the_Node, "inputfile"),     -- A warning of the steps which follow, which is
                   Line => 1);                                    -- about no declaration, names the interface file.

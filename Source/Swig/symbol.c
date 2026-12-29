@@ -206,6 +206,10 @@ static Hash *current_symtab = 0; /* Current symbol table node */
 static Hash *symtabs = 0;        /* Hash of all symbol tables by fully-qualified name */
 static Hash *global_scope = 0;   /* Global scope */
 
+/* swig4ada: set by whatever changes a table of symbols, for the answers which are kept from one question to the next ('keep_answer'
+ * below): a new function which enters, removes or moves a symbol or a scope sets it too. */
+static int symbols_are_changed = 0;
+
 static int use_inherit = 1;
 
 /* common attribute keys, to avoid calling find_key all the times */
@@ -306,6 +310,7 @@ void Swig_symbol_print_csymbols(void) {
  * ----------------------------------------------------------------------------- */
 
 void Swig_symbol_init(void) {
+  symbols_are_changed = 1;     /* swig4ada */
 
   current = NewHash();
   current_symtab = NewHash();
@@ -330,6 +335,7 @@ void Swig_symbol_init(void) {
  * ----------------------------------------------------------------------------- */
 
 void Swig_symbol_setscopename(const_String_or_char_ptr name) {
+  symbols_are_changed = 1;     /* swig4ada */
   String *qname;
   /* assert(!Getattr(current_symtab,"name")); */
   Setattr(current_symtab, "name", name);
@@ -422,6 +428,7 @@ String *Swig_symbol_qualified_language_scopename(Symtab *n) {
 Symtab *Swig_symbol_newscope(void) {
   Hash *n;
   Hash *hsyms, *h;
+  symbols_are_changed = 1;     /* swig4ada */
 
   hsyms = NewHash();
   h = NewHash();
@@ -509,6 +516,7 @@ Symtab *Swig_symbol_current(void) {
  * ----------------------------------------------------------------------------- */
 
 void Swig_symbol_alias(const_String_or_char_ptr aliasname, Symtab *s) {
+  symbols_are_changed = 1;     /* swig4ada */
   String *qname = Swig_symbol_qualifiedscopename(current_symtab);
   if (qname) {
     Printf(qname, "::%s", aliasname);
@@ -539,6 +547,7 @@ void Swig_symbol_alias(const_String_or_char_ptr aliasname, Symtab *s) {
 void Swig_symbol_inherit(Symtab *s) {
   int i, ilen;
   List *inherit = Getattr(current_symtab, "inherit");
+  symbols_are_changed = 1;     /* swig4ada */
   if (!inherit) {
     inherit = NewList();
     Setattr(current_symtab, "inherit", inherit);
@@ -612,6 +621,7 @@ static int is_an_enum_which_is_named_ahead(Node *n, Node *c) {
 void Swig_symbol_cadd(const_String_or_char_ptr name, Node *n) {
   Node *append = 0;
   Node *cn;
+  symbols_are_changed = 1;     /* swig4ada */
   /* There are a few options for weak symbols.  A "weak" symbol
      is any symbol that can be replaced by another symbol in the C symbol
      table.  An example would be a forward class declaration.  A forward
@@ -864,6 +874,7 @@ static Node *symbol_add(const_String_or_char_ptr symname, Node *n) {
   int pn = 0;
   int u1 = 0, u2 = 0;
   String *name, *overname;
+  symbols_are_changed = 1;     /* swig4ada */
 
   /* See if the node has a name.  If so, we place in the C symbol table for this
      scope. We don't worry about overloading here---the primary purpose of this
@@ -1777,6 +1788,7 @@ Symtab *Swig_symbol_cscope(const_String_or_char_ptr name, Symtab *symtab) {
  * ----------------------------------------------------------------------------- */
 
 void Swig_symbol_remove(Node *n) {
+  symbols_are_changed = 1;     /* swig4ada */
   Symtab *symtab;
   String *symname;
   Node *symprev;
@@ -2265,18 +2277,41 @@ void Swig_symbol_keys_worked_out(void) {
  * added meanwhile. The functions below ask each other for the same names again and again: a chain of aliases in a class took twice
  * the time for each two links more ('using B = W<A>; using C = B::type;', a minute for twenty). What such a call notes beside its answer
  * is kept with it. Not kept is what is found while a class looks in its bases, or while a scope is sought which it asked for, as either
- * may be another later. */
+ * may be another later.
+ *
+ * A module which walks the tree once the tables of symbols are whole says so ('Swig_symbol_answers_last', which no header declares),
+ * and the answers are then kept from one question to the next, until a table of symbols is changed ('symbols_are_changed'). A typemap
+ * is sought for each parameter of each function, by each of its methods and for each form of the type, and each lookup asked afresh
+ * what the same type is in full: three tenths of the time of a long run. The whole of Swig_symbol_type_qualify() is then an answer
+ * too. What a lookup that is under way has an answer depend on is then in the key ('lookups_by_scope', 'depth_of_the_lookup').
+ * With 2 each answer which is taken is worked out again, as it was before answers were kept for longer, and one which differs
+ * is reported: the check of a change to what an answer depends on. */
 static Hash *answers = 0;
 static int answers_depth = 0;
+int Swig_symbol_answers_last = 0;
+int Swig_symbol_answers_checked = 0;       /* How many were worked out again, with 2, */
+int Swig_symbol_answers_differing = 0;     /* and how many of those were not what was kept. */
 
 static String *answer_key(const char *kind, const SwigType *type, Symtab *st) {
+  const int lasting = Swig_symbol_answers_last != 0;
   if (lookups_in_bases || !(Strstr(type, "::") || Strstr(type, "<(")))
     return 0;
-  return NewStringf("%s %p %p %s", kind, st ? st : current_symtab, Swig_symbol_hiding_parameters, type);
+  return NewStringf("%s %p %p %d %d %s", kind, st ? st : current_symtab, Swig_symbol_hiding_parameters, lasting && lookups_by_scope,
+                    lasting ? depth_of_the_lookup : 0, type);
+}
+
+/* Whether what is kept may be taken: within an outermost call, as ever, and by the next one where a module has the answers last and
+   no table of symbols was changed since they were begun. What holds no more is forgotten. */
+static int answers_hold(void) {
+  if (answers && !answers_depth && (symbols_are_changed || !Swig_symbol_answers_last)) {
+    Delete(answers);
+    answers = 0;
+  }
+  return answers != 0;
 }
 
 static SwigType *kept_answer(const String *key) {
-  Hash *kept = key && answers_depth ? Getattr(answers, key) : 0;
+  Hash *kept = key && answers_hold() ? Getattr(answers, key) : 0;
   if (!kept)
     return 0;
   if (GetFlag(kept, "unworked"))
@@ -2292,8 +2327,11 @@ static SwigType *keep_answer(const String *key, const SwigType *type, Symtab *st
   SwigType *answer;
   if (!key)
     return ask(type, st);
-  if (!answers_depth++)
+  if (!answers_hold()) {
     answers = NewHash();
+    symbols_are_changed = 0;
+  }
+  answers_depth++;
   is_not_worked_out = 0;
   answer = ask(type, st);
   if (cut_short == scopes_cut_short) {
@@ -2308,10 +2346,65 @@ static SwigType *keep_answer(const String *key, const SwigType *type, Symtab *st
     answer = Copy(answer);
   }
   is_not_worked_out |= unworked;
-  if (!--answers_depth) {
+  if (!--answers_depth && (symbols_are_changed || !Swig_symbol_answers_last)) {
     Delete(answers);
     answers = 0;
   }
+  return answer;
+}
+
+/* Works an answer which was taken out again, as it was worked out before answers were kept for longer, and says where the two differ.
+   'kind' is null for an answer which was not kept at all until then. Everything which the asking notes is put back. */
+static void check_the_answer(const String *key, const SwigType *answer, const char *kind, const SwigType *type, Symtab *st,
+                             SwigType *(*ask)(const SwigType *, Symtab *)) {
+  static int checking = 0;
+  Hash *held = answers, *kept = Getattr(answers, key);
+  const int depth = answers_depth, changed = symbols_are_changed, mode = Swig_symbol_answers_last;
+  const int unworked = is_not_worked_out, followed = Swig_symbol_aliases_followed, cut_short = scopes_cut_short;
+  String *key_as_it_was;
+  SwigType *anew;
+  if (checking)
+    return;
+  checking = 1;
+  answers = 0;
+  answers_depth = 0;
+  Swig_symbol_answers_last = 0;
+  is_not_worked_out = 0;
+  key_as_it_was = kind ? answer_key(kind, type, st) : 0;
+  anew = keep_answer(key_as_it_was, type, st, ask);
+  if (cut_short == scopes_cut_short) {     /* One which was cut short says nothing. */
+    Swig_symbol_answers_checked++;
+    if (!Equal(anew, answer) || !is_not_worked_out != !GetFlag(kept, "unworked")
+        || (followed != Swig_symbol_aliases_followed) != (GetFlag(kept, "followed") != 0)) {
+      Swig_symbol_answers_differing++;
+      Printf(stderr, "swig4ada: a kept answer differs: %s: kept '%s'%s%s, now '%s'%s%s\n", key, answer,
+             GetFlag(kept, "unworked") ? " (not worked out)" : "", GetFlag(kept, "followed") ? " (an alias followed)" : "", anew,
+             is_not_worked_out ? " (not worked out)" : "", followed != Swig_symbol_aliases_followed ? " (an alias followed)" : "");
+    }
+  }
+  Delete(anew);
+  Delete(key_as_it_was);
+  Delete(answers);
+  answers = held;
+  answers_depth = depth;
+  symbols_are_changed |= changed;
+  Swig_symbol_answers_last = mode;
+  is_not_worked_out = unworked;
+  Swig_symbol_aliases_followed = followed;
+  scopes_cut_short = cut_short;
+  checking = 0;
+}
+
+/* The answer of one kind for a type: the one which is kept, or what 'ask' gives, which is then kept. One of a kind which 'lasting_alone'
+   says is an answer only where a module has the answers last. */
+static SwigType *answer_of(const char *kind, int lasting_alone, const SwigType *type, Symtab *st, SwigType *(*ask)(const SwigType *, Symtab *)) {
+  String *key = lasting_alone && !Swig_symbol_answers_last ? 0 : answer_key(kind, type, st);
+  SwigType *answer = kept_answer(key);
+  if (!answer)
+    answer = keep_answer(key, type, st, ask);
+  else if (Swig_symbol_answers_last == 2)
+    check_the_answer(key, answer, lasting_alone ? 0 : kind, type, st, ask);
+  Delete(key);
   return answer;
 }
 
@@ -2410,12 +2503,7 @@ static SwigType *symbol_template_qualified(const SwigType *e, Symtab *st) {
 }
 
 static SwigType *symbol_template_qualify(const SwigType *e, Symtab *st) {     /* swig4ada */
-  String *key = answer_key("qualified", e, st);
-  SwigType *kept = kept_answer(key);
-  if (!kept)
-    kept = keep_answer(key, e, st, symbol_template_qualified);
-  Delete(key);
-  return kept;
+  return answer_of("qualified", 0, e, st, symbol_template_qualified);
 }
 
 /* Symbol lookup check function that rejects constructor nodes, including the using
@@ -2438,7 +2526,13 @@ static Node *symbol_no_constructor(Node *n) {
  * Note: Does not resolve a constructor if passed in as the 'type'.
  * ----------------------------------------------------------------------------- */
 
-SwigType *Swig_symbol_type_qualify(const SwigType *t, Symtab *st) {
+static SwigType *symbol_type_qualified(const SwigType *t, Symtab *st);
+
+SwigType *Swig_symbol_type_qualify(const SwigType *t, Symtab *st) {     /* swig4ada: an answer, where a module has the answers last. */
+  return answer_of("type", 1, t, st, symbol_type_qualified);
+}
+
+static SwigType *symbol_type_qualified(const SwigType *t, Symtab *st) {
   List *elements;
   String *result = NewStringEmpty();
   int i, len;
@@ -2597,12 +2691,7 @@ static SwigType *Swig_symbol_template_reduce(SwigType *qt, Symtab *ntab) {
 static SwigType *symbol_typedef_reduced(const SwigType *ty, Symtab *tab);
 
 SwigType *Swig_symbol_typedef_reduce(const SwigType *ty, Symtab *tab) {     /* swig4ada */
-  String *key = answer_key("reduced", ty, tab);
-  SwigType *kept = kept_answer(key);
-  if (!kept)
-    kept = keep_answer(key, ty, tab, symbol_typedef_reduced);
-  Delete(key);
-  return kept;
+  return answer_of("reduced", 0, ty, tab, symbol_typedef_reduced);
 }
 
 static SwigType *symbol_typedef_reduced(const SwigType *ty, Symtab *tab) {
