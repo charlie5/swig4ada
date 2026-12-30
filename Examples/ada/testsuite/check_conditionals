@@ -29,7 +29,7 @@
 #  is worked out otherwise than the compiler has it, or is refused.
 #
 
-import os, random, re, shutil, subprocess, sys
+import ast, os, random, re, shutil, subprocess, sys
 
 sys.dont_write_bytecode = True     # No cache of 'the_cases' is left beside the scripts.
 
@@ -373,11 +373,15 @@ for Mode in Modes:
 #  ('-compiler-macros'), an '#include' of a header of that library which the tool does not read defines what G++ has
 #  once it has read that header, from a table which G++ was asked ('Source/Preprocessor/library_macros.h', made by
 #  'make_library_macros.py' beside it). (Until then the tool had none of them, whatever the standard, so a header took
-#  the compiler for one whose library has nothing.) Four things are held.
+#  the compiler for one whose library has nothing.) The table has the library's own macros too ('__GLIBCXX__',
+#  '_GLIBCXX_RELEASE', '_GLIBCXX_VISIBILITY(V)'; the same day), by which a header knows the library for GCC's; some
+#  have parameters, and such a macro is asked by a call of it. Four things are held.
 #
 #  Each header of the table, at each standard: after an '#include' of it the tool has the macros which the table has
-#  for it, each with its text, and no other. The names are sought by a binary search and the sets are packed, so a
-#  header out of its order would be lost with nothing said.
+#  for it, each standing for what its text of the table does, and no other. The tool is given the '#include', and
+#  again a '#define' of each macro of the set, written out from the table, and the two must say the same of every
+#  macro of the table. The names are sought by a binary search and the sets are packed, so a header out of its order
+#  would be lost with nothing said.
 #
 #  What the tool has where an interface file begins: the macros of what every wrapper includes ahead of the code of
 #  the interface, which 'Lib/ada/adahead.swg' says to the preprocessor ('#pragma SWIG included='). The head of a
@@ -387,7 +391,8 @@ for Mode in Modes:
 #
 #  A sample of the headers, at each standard: what the tool has after the '#include' is what G++ has there within a
 #  wrapper, after that head; and each says that it has the header ('__has_include'). So the table is held against
-#  the compiler of this machine.
+#  the compiler of this machine. What a macro stands for is held with the blanks taken out, as the two write them
+#  otherwise.
 #
 #  And where nothing may be defined, or something else is: ahead of the '#include'; in a branch which is not read;
 #  for a file of the name which stands beside the header or in a folder that is given, which is what G++ reads; for
@@ -396,9 +401,14 @@ for Mode in Modes:
 #  which is not well formed, of which the tool says nothing where it passes over it, as it never did.
 #
 #  The table is of one version of GCC, and the tool asks it only where the compiler which built it is of that
-#  version: where the compiler of this machine is of another, the one thing held is that nothing is defined.
+#  version: where the compiler of this machine is of another, the one thing held is that nothing is defined. And the
+#  library's own macros are of one build of the library, which the tool knows by a stamp
+#  ('Source/Preprocessor/library_stamp.h', which a source of C++ of the tool includes): the compiler of this machine
+#  is asked the stamp here as that source asks it, and where its library is another build, the tool is to have none
+#  of the library's own macros, and all is held of the others alone.
 
 Library_table = os.path.join (Root, "Source", "Preprocessor", "library_macros.h")
+Library_stamp = os.path.join (Root, "Source", "Preprocessor", "library_stamp.h")
 Library       = os.path.join (Build, "library")
 Cpp_standards = ["c++98", "c++11", "c++14", "c++17", "c++20", "c++23"]
 One_in        = int (sys.argv [3]) if len (sys.argv) > 3 else 29     # Of the headers which are not named below, one in so many is held against the compiler.
@@ -410,45 +420,86 @@ Well_known    = ["algorithm", "any", "array", "atomic", "bit", "chrono", "csigna
 os.makedirs (Library)
 
 def the_Library_tables ():
-    "The version of GCC whose library the table is of, its macros (each with its text at each standard), its sets and its headers."
+    "The version of GCC whose library the table is of, its macros (each with its parameters and its text at each standard), its sets and its headers."
     Text                     = open (Library_table).read ()
     Macros_part, Rest        = Text.split ("swig4ada_library_sets[]")
     Sets_part,  Headers_part = Rest.split ("swig4ada_library_headers[]")
 
+    def of_C (Literal):
+        return None if Literal == "0" else re.sub (r"\\(.)", r"\1", Literal [1:-1])
+
+    Macros = [[of_C (Each) for Each in re.findall (r'"(?:[^"\\]|\\.)*"|\b0\b', Line)] for Line in Macros_part.splitlines () if Line.startswith ('  {"')]
+
     return (int (re.search (r"^#define SWIG4ADA_LIBRARY_OF_GCC (\d+)$", Text, re.M).group (1)),
-            [(Name, [None if Each == "0" else Each.strip ('"') for Each in Texts.split (", ")])
-             for Name, Texts in re.findall (r'^  \{"(\w+)", \{(.*)\}\},$', Macros_part, re.M)],
+            [(Each [0], Each [1], Each [2:]) for Each in Macros],
             re.findall (r'^  "([0-9a-f]*)",$', Sets_part, re.M),
             [(Name, [int (Each) for Each in Numbers.split (", ")]) for Name, Numbers in re.findall (r'^  \{"([^"]+)", \{([\d, ]+)\}\},$', Headers_part, re.M)])
 
 Library_of, Library_macros, Library_sets, Library_headers = the_Library_tables ()
-Library_names = [Name for Name, Texts in Library_macros]
+
+def the_Stamp_holds ():
+    "Whether the library of the compiler of this machine is the build which the table is of, asked as the tool's own source asks it."
+    Text = '#include <cstddef>\n#include "%s"\n#if defined (__GLIBCXX__) && defined (__GNUC__) && !defined (__clang__) && __GNUC__ == SWIG4ADA_LIBRARY_STAMP_OF_GCC\n' % Library_stamp \
+         + "#define SWIG4ADA_TEXT_OF(...) #__VA_ARGS__\n#define SWIG4ADA_TEXT(...) SWIG4ADA_TEXT_OF(__VA_ARGS__)\n" \
+         + '#define SWIG4ADA_LIBRARY_STAMP(name, text) STAMP SWIG4ADA_TEXT(name) text ;\n#include "%s"\n#endif\n' % Library_stamp
+    Done   = subprocess.run (["g++", "-x", "c++", "-E", "-P", "-"], input = Text, capture_output = True, text = True)
+    Stamps = re.findall (r'STAMP\s+("(?:[^"\\]|\\.)*")\s+("(?:[^"\\]|\\.)*")\s*;', Done.stdout)
+
+    return Done.returncode == 0 and len (Stamps) > 0 and all (Has == Of_the_table for Has, Of_the_table in Stamps)
+
+Library_is_the_build = the_Stamp_holds ()
+
+#  The macros which the tool is to have: those by which the library says what it has, and the library's own where
+#  the library of this machine is the build of the table.
+#
+Library_held_macros = [Each for Each in Library_macros if Library_is_the_build or Each [0].startswith ("__cpp_lib_")]
+Library_names       = [Name for Name, Parameters, Texts in Library_held_macros]
+Library_parameters  = {Name: Parameters for Name, Parameters, Texts in Library_macros}
+Library_texts       = {Name: Texts      for Name, Parameters, Texts in Library_macros}
+Library_plain       = {Name.lstrip ("_"): Name for Name in Library_parameters}     # A name less the underscores ahead of it, which no preprocessor replaces.
+
+def as_Asked (Name):
+    "The macro as a text asks what it stands for: its name, or a call of it with as many arguments as it has parameters."
+    Parameters = Library_parameters [Name]
+    Count      = 0 if Parameters is None else 1 if Parameters == "(...)" else Parameters.count (",") + 1
+
+    return Name if Parameters is None else "%s(%s)" % (Name, ",".join ("swig_%d" % Each for Each in range (1, Count + 1)))
 
 def of_the_Table (Header, Standard):
-    "The macros which the table has for the header at the standard (0 to 5), each with its text."
+    "The macros which the table has for the header at the standard (0 to 5), each with its text: those which the tool is to have."
     Set = Library_sets [dict (Library_headers) [Header] [Standard]]
 
-    return {Library_macros [4 * Place + Bit] [0]: Library_macros [4 * Place + Bit] [1] [Standard]
-            for Place, Digit in enumerate (Set) for Bit in range (4) if int (Digit, 16) & (1 << Bit)}
+    return {Library_macros [4 * Place + Bit] [0]: Library_macros [4 * Place + Bit] [2] [Standard]
+            for Place, Digit in enumerate (Set) for Bit in range (4)
+            if int (Digit, 16) & (1 << Bit) and (Library_is_the_build or Library_macros [4 * Place + Bit] [0].startswith ("__cpp_lib_"))}
 
 def probes (Mark, Names = None):
-    "A line for each macro, with its name less the underscores ahead of it, which no preprocessor replaces, and the name itself, which one may."
-    return "".join ("LIB %s %s %s\n" % (Mark, Name [2:], Name) for Name in (Library_names if Names is None else Names))
+    "A line for each macro, with its name less the underscores ahead of it and the macro as a text asks it, which a preprocessor may replace, up to a word which ends it."
+    return "".join ("LIB %s %s %s SWIG4ADA_END\n" % (Mark, Name.lstrip ("_"), as_Asked (Name)) for Name in (Library_names if Names is None else Names))
 
 def has (Mark, File):
     return "#if __has_include(%s)\nHAS %s 1\n#else\nHAS %s 0\n#endif\n" % (File, Mark, Mark)
 
+Probe  = re.compile (r"^LIB (\S+) (\S+)\s(.*?)\s*SWIG4ADA_END", re.M | re.S)
+Placed = re.compile (r'"%s[^"]*", ?\d+' % re.escape (Library))     # The file and the line which a macro stands for ('__FILE__, __LINE__'), which are those of the text that asks.
+
 def states (Command, Folder = Library):
-    "What a preprocessor gives of the lines which ask: each macro which is defined, with its text, and each answer of a file."
+    """What a preprocessor gives of the lines which ask: each macro which is defined, with what it stands for less the blanks,
+       and each answer of a file. A macro which is not defined is left as it was asked."""
     Done  = subprocess.run (Command, capture_output = True, text = True, env = Environment, cwd = Folder)
     Found = {}
+
+    for Mark, Plain, Text in Probe.findall (Done.stdout):
+        Name = Library_plain.get (Plain)
+        Text = Placed.sub ("FILE,LINE", "".join (Text.split ()))
+
+        if Name is not None and Text != as_Asked (Name):
+            Found ["%s %s" % (Mark, Name)] = Text
 
     for Line in Done.stdout.splitlines ():
         Parts = Line.split ()
 
-        if Line.startswith ("LIB ") and len (Parts) >= 4 and " ".join (Parts [3:]) != "__" + Parts [2]:
-            Found ["%s __%s" % (Parts [1], Parts [2])] = " ".join (Parts [3:])
-        elif Line.startswith ("HAS ") and len (Parts) == 3:
+        if Line.startswith ("HAS ") and len (Parts) == 3:
             Found ["has " + Parts [1]] = Parts [2]
 
     return Found, Done
@@ -500,43 +551,146 @@ def check_the_Library ():
 
         return 1, differences ("a table of GCC %d, and a compiler of GCC %d" % (Library_of, Compiler), Ours, {"has version": "0"}, "what is to be"), False
 
-    #  Each header of the table, at each standard, in one run of the tool for a standard: the macros are undefined
-    #  ahead of each header.
+    #  Each header of the table, at each standard, some at a time: the macros are undefined ahead of each header, and
+    #  each is asked after it. The tool is given the '#include' of each, and again the '#define' of each macro which
+    #  the table has for it, and what it says of the two must be the same.
     #
-    def of_the_Standard (Standard):
-        Names = [Name for Name, Texts in Library_macros if Texts [Standard] is not None]
-        Clear = "".join ("#undef %s\n" % Name for Name in Names)
-        Text  = "".join (Clear + "#include <%s>\n" % Header + probes (str (Index), Names) for Index, (Header, Sets) in enumerate (Library_headers))
-        Ours, Done = states (By_tool + ["-std=" + Cpp_standards [Standard], as_Interface ("table_" + Cpp_standards [Standard].replace ("+", "x"), Text)])
-        Theirs     = {"%d %s" % (Index, Name): Text for Index, (Header, Sets) in enumerate (Library_headers)
-                                                    for Name, Text in of_the_Table (Header, Standard).items ()}
+    Clear  = "".join ("#undef %s\n" % Name for Name, Parameters, Texts in Library_macros)
+    Asking = probes ("x", [Name for Name, Parameters, Texts in Library_macros])
+    At_a_time = 60
 
-        return len (Library_headers) * len (Names), [Each.replace ("'%d " % Index, "'<%s> " % Header) for Index, (Header, Sets) in enumerate (Library_headers)
-                                                     for Each in differences (Cpp_standards [Standard], {Key: Text for Key, Text in Ours.items   () if Key.startswith ("%d " % Index)},
-                                                                                                        {Key: Text for Key, Text in Theirs.items () if Key.startswith ("%d " % Index)}, "the table")]
+    def of_some_Headers (Asked):
+        Standard, First = Asked
+        Headers = Library_headers [First : First + At_a_time]
 
-    with concurrent.futures.ThreadPoolExecutor (len (Cpp_standards)) as Pool:
-        for Count, Wrong_of_it in Pool.map (of_the_Standard, range (len (Cpp_standards))):
+        def said (Kind):
+            Text = "".join (Clear + "SEC %d\n" % (First + Index)
+                            + ("#include <%s>\n" % Header if Kind == "included"
+                               else "".join ("#define %s%s %s\n" % (Name, Library_parameters [Name] or "", Text) for Name, Text in of_the_Table (Header, Standard).items ()))
+                            + Asking
+                            for Index, (Header, Sets) in enumerate (Headers))
+            Done = subprocess.run (By_tool + ["-std=" + Cpp_standards [Standard], as_Interface ("table_%s_%d_%s" % (Cpp_standards [Standard].replace ("+", "x"), First, Kind), Text)],
+                                   capture_output = True, text = True, env = Environment, cwd = Library)
+
+            return [Line if Library not in Line else Placed.sub ("FILE, LINE", Line) for Line in Done.stdout.split ("\n") if Line.startswith (("LIB ", "SEC "))]
+
+        Ours, Theirs = said ("included"), said ("defined")
+        Differing    = []
+
+        if Ours != Theirs:
+            Where = None
+
+            for Our, Their in zip (Ours, Theirs):
+                if Our.startswith ("SEC "):
+                    Where = Library_headers [int (Our.split () [1])] [0]
+                elif Our != Their:
+                    Differing.append ("%s, after <%s>: the tool has '%s', and the table '%s'." % (Cpp_standards [Standard], Where, Our, Their))
+
+            if len (Ours) != len (Theirs) or not Differing:
+                Differing.append ("%s, the headers from <%s>: the tool says %d lines of them, and %d of what the table has." % (Cpp_standards [Standard], Headers [0] [0], len (Ours), len (Theirs)))
+
+        return len (Headers) * len (Library_macros), Differing
+
+    with concurrent.futures.ThreadPoolExecutor (os.cpu_count () or 4) as Pool:
+        for Count, Wrong_of_it in Pool.map (of_some_Headers, [(Standard, First) for Standard in range (len (Cpp_standards)) for First in range (0, len (Library_headers), At_a_time)]):
             Held  += Count
             Wrong += Wrong_of_it
 
+    #  What is held against the compiler. G++ says the definition of each macro which it has ('-dM'), after the head
+    #  of a wrapper and a text, and the tool is given those definitions in the place of the text: what it says of
+    #  each macro after the text itself must be the same. So a macro is held by what it is defined as, and not by
+    #  what the compiler makes of it where it stands in a text, which names macros that are none of the library's
+    #  ('__GLIBC_PREREQ'), and words which the compiler answers there ('__has_builtin').
+    #
+    #  The table has a macro for a header only where G++ has it however the wrapper is compiled. So one which the
+    #  compiler has after the text, and the tool has not, is asked again in each way which the script that makes
+    #  the table asks ('Options' there, and the GNU mode): it is right where one of them has it not, or otherwise.
+    #
+    #  And by what it stands for once everything is replaced, which is what a conditional has of it. The table has
+    #  the macros of the library alone, so a macro whose text names another which the tool has not stands for
+    #  something else to the tool than to the compiler. Those are named here, each with what it names, and no
+    #  other may differ: a macro which comes to (of a later library) is to be looked at, and named or left out of
+    #  the table. ('known-faults-2.md' says what a header sees of each.)
+    #
+    Names_what_the_tool_has_not = {"_GLIBCXX_BUFSIZ":                          "'BUFSIZ', of <stdio.h>",
+                                   "_GLIBCXX_GTHRW":                           "'__gthrw', of the library's own header of threads",
+                                   "_GLIBCXX_HAS_BUILTIN":                     "'__has_builtin', which the tool answers within a conditional alone",
+                                   "_GLIBCXX_USE_BUILTIN_TRAIT":               "'__has_builtin', likewise",
+                                   "_GLIBCXX_NO_OBSOLETE_ISINF_ISNAN_DYNAMIC": "'__GLIBC_PREREQ', of the C library's <features.h>",
+                                   "_GLIBCXX_READ_MEM_BARRIER":                "'__ATOMIC_ACQUIRE', which GCC predefines and '-compiler-macros' has not",
+                                   "_GLIBCXX_WRITE_MEM_BARRIER":               "'__ATOMIC_RELEASE', likewise",
+                                   "_GLIBCXX_USE_TBB_PAR_BACKEND":             "'__has_include (<tbb/tbb.h>)', which the tool answers within a conditional, by its own path",
+                                   "_GLIBCXX_USE_WEAK_REF":                    "'__GXX_WEAK__', which GCC predefines and '-compiler-macros' has not"}
+
+    Script = open (os.path.join (Root, "Source", "Preprocessor", "make_library_macros.py")).read ()
+    Ways   = [["-std=gnu++"]] + ast.literal_eval (re.search (r"^Options = (\[.*?\]\])$", Script, re.M | re.S).group (1))
+    Heads  = {"plain": (the_Head ([], "head_plain"), []), "exceptions": (the_Head (["-cpp-exceptions"], "head_exceptions"), ["-cpp-exceptions"])}
+
+    def of_the_Compiler (Standard, Head, Text, Way = []):
+        "The definition of each macro of the table which G++ has after the head and the text, as it writes it: None where it does not read them."
+        Mode = ["-std=" + (Standard.replace ("c++", "gnu++") if Way == ["-std=gnu++"] else Standard)] + (Way if Way != ["-std=gnu++"] else [])
+        Done = subprocess.run (["g++", "-dM", "-E", "-w", "-x", "c++", "-include", Head] + Mode + ["-"], input = Text, capture_output = True, text = True, env = Environment, cwd = Library)
+
+        if Done.returncode != 0:
+            return None
+
+        Lines = [Line for Line in Done.stdout.splitlines () if Line.startswith ("#define ")]
+
+        return {Name: Line for Name, Line in ((Line.split (" ", 2) [1].split ("(") [0], Line) for Line in Lines) if Name in Library_plain.values ()}
+
+    def as_the_Tool_has (Name, Standard, Options, Text):
+        return states (By_tool + Options + ["-std=" + Standard, as_Interface (Name, Text)]) [0]
+
+    def against_the_Compiler (Where, Name, Standard, Kind, Text):
+        "How many states were held, and those which differ: of the tool after the text, and of the compiler after the head of a wrapper and the text."
+        Head, Options = Heads [Kind]
+        Defined       = of_the_Compiler (Standard, Head, Text)
+
+        if Defined is None:     # The compiler does not read the text at the standard: the table has nothing for it there.
+            return 0, []
+
+        Ours     = as_the_Tool_has (Name, Standard, Options, Text + probes ("held"))
+        Theirs   = as_the_Tool_has (Name + "_compiler", Standard, Options, Clear + "".join (Line + "\n" for Line in Defined.values ()) + probes ("held"))
+        Differ   = []
+        Lacking  = sorted (Each for Each in Theirs if Each not in Ours and Each.split () [1] in Library_names)
+        Wavering = set ()
+
+        for Each in sorted (Ours):
+            if Ours [Each] != Theirs.get (Each):
+                Differ.append ("%s: '%s' is '%s' to the compiler, and '%s' to the tool." % (Where, Each, Theirs.get (Each), Ours [Each]))
+
+        if Lacking:
+            for Way in Ways:
+                Otherwise = of_the_Compiler (Standard, Head, Text, Way)
+
+                if Otherwise is not None:
+                    Wavering |= {Each for Each in Lacking if Otherwise.get (Each.split () [1]) != Defined [Each.split () [1]]}
+
+        for Each in Lacking:
+            if Each not in Wavering:
+                Differ.append ("%s: '%s' is '%s' to the compiler however the wrapper is compiled, and the tool has it not." % (Where, Each, Theirs [Each]))
+
+        Source = os.path.join (Library, Name + "_replaced.cxx")
+
+        with open (Source, "w") as the_File:
+            the_File.write (Text + probes ("held"))
+
+        Replaced = states (By_gxx + ["-std=" + Standard, "-include", Head, Source]) [0]
+        Both     = [Each for Each in sorted (Ours) if Each in Replaced and Each.split () [1] not in Names_what_the_tool_has_not]
+
+        for Each in Both:
+            if Ours [Each] != Replaced [Each]:
+                Differ.append ("%s: '%s' stands for '%s' to the compiler, and for '%s' to the tool." % (Where, Each, Replaced [Each], Ours [Each]))
+
+        return len (Library_names) + len (Both), Differ
+
     #  Where an interface file begins.
     #
-    Heads = {"plain": (the_Head ([], "head_plain"), []), "exceptions": (the_Head (["-cpp-exceptions"], "head_exceptions"), ["-cpp-exceptions"])}
-    First = as_Header ("first", probes ("first"))
-    as_Interface ("first", probes ("first"))
-
     def at_the_Start (Asked):
         Kind, Standard = Asked
-        Head, Options  = Heads [Kind]
-        Ours,   Done   = states (By_tool + Options + ["-std=" + Standard, os.path.join (Library, "first.i")])
-        Theirs, Done   = states (By_gxx + ["-std=" + Standard, "-include", Head, First])
-        Wider,  Done   = states (By_gxx + ["-std=" + Standard.replace ("c++", "gnu++"), "-include", Head, First])
-        Where          = "where an interface file begins, %s%s" % (Standard, " with '-cpp-exceptions'" if Options else "")
 
-        return len (Library_names), (differences (Where, Ours, Theirs)
-                                     + ["%s: '%s' is '%s' to the tool, and '%s' in the GNU mode of the compiler." % (Where, Each, Ours [Each], Wider.get (Each))
-                                        for Each in sorted (Ours) if Wider.get (Each) != Ours [Each]])
+        return against_the_Compiler ("where an interface file begins, %s%s" % (Standard, " with '-cpp-exceptions'" if Kind == "exceptions" else ""),
+                                     "first_%s_%s" % (Kind, Standard.replace ("+", "x")), Standard, Kind, "")
 
     #  A sample of the headers, after the head of a wrapper.
     #
@@ -546,15 +700,20 @@ def check_the_Library ():
     def of_the_Header (Asked):
         Header, Standard = Asked
         Name   = "sample_%s_%s" % (re.sub (r"\W", "_", Header), Standard.replace ("+", "x"))
-        Text   = has ("it", "<%s>" % Header) + "#include <%s>\n" % Header + probes ("after")
-        Theirs, Done = states (By_gxx + ["-std=" + Standard, "-include", Heads ["plain"] [0], as_Header (Name, Text)])
+        Alone  = subprocess.run (["g++", "-std=" + Standard, "-E", "-w", "-x", "c++", "-"], input = "#include <%s>\n" % Header, capture_output = True, text = True, env = Environment)
 
-        if Done.returncode != 0:     # The compiler does not read the header by itself at the standard: the table has nothing for it there.
+        if Alone.returncode != 0:     # The compiler does not read the header by itself at the standard: the table has nothing for it there.
             return 0, []
 
-        Ours, Done = states (By_tool + ["-std=" + Standard, as_Interface (Name, Text)])
+        Count, Differ = against_the_Compiler ("after <%s>, %s" % (Header, Standard), Name, Standard, "plain", "#include <%s>\n" % Header)
 
-        return len (Library_names) + 1, differences ("after <%s>, %s" % (Header, Standard), Ours, Theirs)
+        if Count > 0:
+            Has = as_the_Tool_has (Name + "_has", Standard, [], has ("it", "<%s>" % Header))
+
+            if Has.get ("has it") != "1":
+                Differ.append ("after <%s>, %s: the compiler has the header, and '__has_include' of it is '%s' to the tool." % (Header, Standard, Has.get ("has it")))
+
+        return Count + (1 if Count > 0 else 0), Differ
 
     with concurrent.futures.ThreadPoolExecutor (os.cpu_count () or 4) as Pool:
         for Count, Wrong_of_it in list (Pool.map (at_the_Start, [(Kind, Standard) for Kind in Heads for Standard in Cpp_standards])) \
@@ -642,7 +801,7 @@ def check_the_Library ():
         scene ("library",  Standard, "#include <chrono>\n" + probes ("of_the_library", Asked), ["-compiler-macros"] + Given, Given)
         scene ("read",     Standard, "#include <variant>\n" + probes ("read", Asked), ["-compiler-macros", "-includeall", "-Ifake"], ["-Ifake"])
         scene ("taken",    Standard, "#include <variant>\n" + probes ("taken", ["__cpp_lib_variant"]), ["-compiler-macros", "-Ifake"],
-               Theirs = {"taken __cpp_lib_variant": dict (Library_macros) ["__cpp_lib_variant"] [Cpp_standards.index (Standard)]})
+               Theirs = {"taken __cpp_lib_variant": Library_texts ["__cpp_lib_variant"] [Cpp_standards.index (Standard)]})
         scene ("missing",  Standard, "#include <chrono>\n" + probes ("missing", Asked), ["-compiler-macros", "-includeall", "-ignoremissing"])
         scene ("by_macro", Standard, "#define SWIG4ADA_A_HEADER <optional>\n#include SWIG4ADA_A_HEADER\n" + probes ("by_macro", Asked), ["-compiler-macros"], Quiet = True)
 
@@ -657,6 +816,32 @@ def check_the_Library ():
 
     scene ("in_c", "c17", "#include <stdlib.h>\n#include <math.h>\n#include <stdatomic.h>\n#pragma SWIG included=<version>\n" + probes ("in_c"),
            ["-compiler-macros"], Theirs = {}, Language = "c")
+
+    #  The library's own macros. One which is given to change the library is left as it is given, and the library
+    #  guards its own definition of it, so the compiler has it so too. One which follows how the wrapper is compiled
+    #  is never defined, whatever G++ has of it here. And they are of one build of the library: where the library of
+    #  this machine is another than that of the table, the tool, which this compiler builds, is to define none.
+    #
+    def left_alone (Name, Line, Why):
+        "The tool is to give a line back as it is, after the headers: none of the macros which it names is defined."
+        nonlocal Held, Wrong
+
+        Text = "#include <vector>\n#include <string>\n#include <cmath>\n#include <version>\n" + Line + "\n"
+        Done = subprocess.run (By_tool + ["-std=c++17", as_Interface (Name, Text)], capture_output = True, text = True, env = Environment, cwd = Library)
+        Held += 1
+
+        if Line.split () not in [Each.split () for Each in Done.stdout.splitlines ()]:
+            Wrong.append ("%s: the tool defines a macro of the library %s: it does not give back '%s'." % (Name, Why, Line))
+
+    left_alone ("by_options", "OWN _GLIBCXX_ASSERTIONS _GLIBCXX_EXTERN_TEMPLATE _GLIBCXX_FAST_MATH _GLIBCXX_THROW_OR_ABORT (swig_1) SWIG4ADA_END",
+                "which follows how the wrapper is compiled")
+
+    if Library_is_the_build:
+        scene ("configured", "c++17", "#include <string>\n" + probes ("configured", ["__GLIBCXX__", "_GLIBCXX_RELEASE", "_GLIBCXX_USE_CXX11_ABI", "_GLIBCXX_STRING", "_GLIBCXX_VISIBILITY"]),
+               ["-compiler-macros", "-D_GLIBCXX_USE_CXX11_ABI=0"], ["-D_GLIBCXX_USE_CXX11_ABI=0"])
+    else:
+        left_alone ("not_the_build", "OWN __GLIBCXX__ _GLIBCXX_RELEASE _GLIBCXX_USE_CXX11_ABI _GLIBCXX_VECTOR _GLIBCXX_VISIBILITY (swig_1) SWIG4ADA_END",
+                    "where the library of 'g++' is another build than that of the table (make the table again, 'Source/Preprocessor/make_library_macros.py', and build the tool)")
 
     return Held, Wrong, True
 

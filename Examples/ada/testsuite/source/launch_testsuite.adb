@@ -998,6 +998,7 @@ is
                   &          (if Also_Link   = "" then "" else " -XLINK="        & as_Switches (Also_Link))
                   &          (if Cxx_Options = "" then "" else " -XCXX_OPTIONS=" & Cxx_Options)
                   &          (if Ada_Options = "" then "" else " -XADA_OPTIONS=" & Ada_Options)
+                  &          (if Index (Options, "-compiler-macros") = 0 then "" else " -XWRAPPER_COMPILER=" & (if use_CPP then "g++" else "gcc"))     -- The compiler which built the tool, whose macros the binding was made by.
                   & " && echo 'Running.'"
                   & " && ./tester"
                   & (if not the_Job.check_Classes then ""
