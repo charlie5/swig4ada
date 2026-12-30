@@ -1864,6 +1864,8 @@ Where it is not worked out (the alignment of a structure) a warning says so, and
 a class with a member of that type is one which C++ alone makes.
 A structure whose typedef name states an alignment (<tt>typedef struct { char c; int i; }
 T __attribute__ ((aligned (16)));</tt>) is one which C alone makes.
+An object which <tt>new_Item</tt> makes of one is at an address of that alignment, though
+the size of the structure is no multiple of it.
 </p>
 
 <p>
