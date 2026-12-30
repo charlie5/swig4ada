@@ -13,7 +13,13 @@
 
 %extend Whole
 {
-  Whole (int from_the_interface)   { (void) from_the_interface;   return new Whole; }     /* It makes an object of the class itself. */
+  Whole (int from_the_interface)     /* It makes an object of the class itself, which the object of the caller is a copy of. */
+  {
+    Whole *made = new Whole;
+
+    made->made_by = from_the_interface;
+    return made;
+  }
 }
 
 %include "example.h"

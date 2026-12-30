@@ -616,7 +616,7 @@ def check(Wrapper):
 
             Number = f"the spec passes {len(Parms)} argument{'' if len(Parms) == 1 else 's'}" + (" to the constructor" if is_Constructor else "")
             Giving = f"the spec takes {Saying[Result or 'none']} for the result, and the wrapper does not give it so"
-            Making = "a constructor is given the place of the object, and the wrapper neither takes it first nor returns a class which C++ constructs"
+            Making = "a constructor is given the place of the object, and the wrapper does not take it first and give nothing"
 
             def takes(Index, Parm):
                 return f"the spec passes argument {Index + 1} as {Saying[Parm]}, and the wrapper does not take it so"
@@ -626,14 +626,17 @@ def check(Wrapper):
 
                 Kind     = f"{Function}::result"
 
-                #  A constructor is called with the place of the object ahead of its arguments. Its function takes that
-                #  as its first parameter and gives nothing, or returns a class which C++ constructs, which is given
-                #  the place of its result in the same way.
+                #  A constructor is called with the place of the object ahead of its arguments: its function takes that
+                #  as its first parameter and gives nothing. (Until 2026-12-30 one which returns a class that C++
+                #  constructs was taken too, as this machine gives such a result its place in the same way; the function
+                #  of a constructor which '%extend' adds was so, and the two declarations, which agree in how the call
+                #  is made alone, were what link-time optimisation made a wrong program of. Of one which returns its
+                #  object that alone is said, and its arguments are held as they stand.)
                 #
                 Ahead    = f"({Kind} == 5 ? 1 : 0)" if is_Constructor else "0"
 
                 if is_Constructor:
-                    ask(f"({Kind} == 5 && {Function}::parm <0>::value == 2) || {Kind} == 4", Name, Making)
+                    ask(f"{Kind} == 5 && {Function}::parm <0>::value == 2", Name, Making)
 
                 ask(f"{Function}::count == {len(Parms)} + {Ahead}", Name, f"{Number}, and the wrapper takes another number")
 

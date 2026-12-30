@@ -21,9 +21,9 @@ plain   Ada_same_plain      ()                             { return plain (); }
 made    Ada_same_made       ()                             { return made (); }
 void    Ada_same_quiet      (int a) noexcept               { }
 
-made    ada_new_same_made_0 ()                             { return made (); }      // A constructor which returns the object.
-made    ada_new_same_made_1 (int a, made *b)               { return made (); }
-void    ada_new_same_shape  (shape *self, int a)           { ::new (self) round (); }     // One which is given its place.
+void    ada_new_same_made_0 (made *self)                   { ::new (self) made (); }      // A constructor is given its place, and gives nothing.
+void    ada_new_same_made_1 (made *self, int a, made *b)   { ::new (self) made (); }
+void    ada_new_same_shape  (shape *self, int a)           { ::new (self) round (); }
 void    ada_destruct_made   (made *self)                   { }
 
 
@@ -39,10 +39,11 @@ plain  *Ada_result_an_address   ()                         { return 0; }
 void    Ada_result_none         ()                         { }
 void    Ada_one_more            (int a, int b)             { }
 
-void    ada_new_wrong_no_place  (long a)                   { }                        // Neither takes the place nor returns the object.
+void    ada_new_wrong_no_place  (long a)                   { }                        // Is not given the place.
 plain   ada_new_wrong_plain     (short a)                  { return plain (); }       // Returns what C++ does not construct.
 made   *ada_new_wrong_pointer   (char a)                   { return 0; }
 void    ada_new_wrong_argument  (made *self, long a)       { }
-made    ada_new_wrong_count     (int a, int b)             { return made (); }
+void    ada_new_wrong_count     (made *self, int a, int b) { }
+made    ada_new_wrong_returned  (unsigned a)               { return made (); }        // Returns the object, as the function of a constructor which '%extend' adds did until 2026-12-30.
 
 }

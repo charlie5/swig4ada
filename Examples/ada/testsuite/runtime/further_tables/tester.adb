@@ -95,11 +95,15 @@ begin
       check (other_by_second (Whole.as_Second (by_Cpp))                            = 31,     "An object which C++ makes has it too");
       check (Whole.other (by_Cpp)                                                  = 31,     "where Ada calls it");
 
-      --  A constructor which the interface file adds makes an object of the class itself: by the second base it has
-      --  the function of the class still.
+      --  A constructor which the interface file adds makes an object of the class itself, with 'new', which the object
+      --  of the caller is made a copy of in its place: it has what that constructor gave it, and the override by each
+      --  base, as an object which a constructor of the class makes. (Until 2026-12-30 its function returned the copy,
+      --  an object of the class itself, which had the function of the class by the second base.)
       --
-      check (other_by_whole  (the_Extended'unchecked_Access)                       = 1031,   "An object which a constructor of the interface file makes has the override by the class");
-      check (other_by_second (Whole.as_Second (the_Extended'unchecked_Access))     = 31,     "and the function of the class by its second base, as it was");
+      check (Whole.made_by   (the_Extended'Access)                                 = 5,      "An object which a constructor of the interface file makes is a copy of what that made");
+      check (Whole.made_by   (the_Whole'Access)                                    = 0,      "which one that a constructor of the class makes is not");
+      check (other_by_whole  (the_Extended'unchecked_Access)                       = 1031,   "It has the override by the class");
+      check (other_by_second (Whole.as_Second (the_Extended'unchecked_Access))     = 1031,   "and by its second base");
 
       free_whole (by_Cpp);
 

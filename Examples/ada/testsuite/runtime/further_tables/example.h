@@ -79,9 +79,11 @@ public:
 class Whole : public First, public Second             /* It overrides a function of its second base. */
 {
 public:
-  Whole ()   {}
+  Whole ()   : made_by (0)   {}
 
   int other ()   const override   { return 31; }
+
+  int made_by;                                        /* What the constructor of the interface file was given, and else 0. */
 };
 
 class Triple : public First, public Second, public Third     /* Two further bases, and a constructor with arguments. */

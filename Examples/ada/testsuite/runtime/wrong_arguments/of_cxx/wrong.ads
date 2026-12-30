@@ -79,6 +79,9 @@ is
    function  construct           (a : in C.double) return Made;
    pragma    CPP_Constructor (construct, "ada_new_wrong_count");
 
+   function  construct           (a : in C.unsigned) return Made;
+   pragma    CPP_Constructor (construct, "ada_new_wrong_returned");
+
 
 private
 
