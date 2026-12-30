@@ -35,6 +35,9 @@ is
    --  which a spec imports is taken out. The functions are taken out from the last, so that the places of the
    --  earlier ones hold.
    --
+   --  So is a construction function which was written a second time, to make the stand-in of its class (see
+   --  'bind_constructors_of_abstract_Class'): the first is taken out, whatever imports its symbol.
+   --
    is
       use type C.int;
 
@@ -105,7 +108,8 @@ is
                                                       when of_the_Wrappers => DOH_Pointer (Self.f_Wrappers),
                                                       when of_Ada          => DOH_Pointer (Self.f_Ada));
          begin
-            if         not Imported.contains (Each.Symbol)
+            if         (        Each.is_Replaced     -- A construction function which was written again, for the stand-in of its class.
+                        or else not Imported.contains (Each.Symbol))
               and then Each.Last > Each.First
               and then C.int (Each.Last) <= DohLen (the_Section)
             then

@@ -1137,8 +1137,11 @@ begin
    --
    declare
       Kept          :          a_Modelling;
-      was_Importing : constant C.int := swigMod.ImportMode;
+      was_Importing : constant C.int         := swigMod.ImportMode;
+      outer_Shim    : constant abstract_Shim := Self.Shim;     -- That of a class which this one is declared within.
    begin
+      Self.Shim := (others => <>);     -- The construction functions of this class are kept there as they are written.
+
       begin_the_Model_alone (Self, of_Node => the_Node, Kept => Kept);
 
       if is_of_a_nameless_Import (the_Node)
@@ -1172,6 +1175,8 @@ begin
       end if;
 
       end_the_Model_alone (Self, Kept);
+
+      Self.Shim := outer_Shim;
    end;
 
    --  new ...

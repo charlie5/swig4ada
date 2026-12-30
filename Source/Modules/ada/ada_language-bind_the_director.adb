@@ -658,8 +658,10 @@ is
    --
    is
       the_Symbol : constant unbounded_String := wrapper_Symbol (Self, to_String (the_Name) & "_new");
-      Arguments  : constant unbounded_String := (if the_Base = +the_cpp_Class then the_Constructor.construction_Arguments
-                                                 else                                the_Constructor.construction_Names);     -- Those of the concrete class.
+      Arguments  : constant unbounded_String := (if        the_Base = +the_cpp_Class
+                                                   or else Self.Shim.is_given_what_its_Class_takes     -- The stand-in of a class which is not abstract.
+                                                 then the_Constructor.construction_Arguments
+                                                 else the_Constructor.construction_Names);             -- Those of the concrete class.
    begin
       --  A constructor which '%extend' adds is no member of the class, and makes an object of the class itself: the
       --  director is constructed from that object, which the construction function of the wrapper returns. (Until
@@ -710,6 +712,14 @@ begin
          return;     -- The class is abstract, and has no concrete class to be derived from.
       end if;
 
+      the_Base := Self.Shim.Made;
+
+   elsif Self.Shim.Made /= ""
+   then
+      --  The class has a stand-in, which hands on the calls that C++ makes by a table which no type of Ada replaces
+      --  (see 'bind_constructors_of_abstract_Class'): a type which is derived in Ada from the director overrides those
+      --  functions as one which is derived from the class does.
+      --
       the_Base := Self.Shim.Made;
    else
       the_Base := +the_cpp_Class;

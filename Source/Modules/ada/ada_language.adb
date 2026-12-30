@@ -5927,7 +5927,8 @@ is
          Self.wrapper_Functions.append (a_wrapper_Function' (Symbol  => the_Symbol,
                                                              Section => of_Ada,
                                                              First   => First,
-                                                             Last    => Natural (DohLen (DOH_Pointer (Self.f_Ada)))));
+                                                             Last    => Natural (DohLen (DOH_Pointer (Self.f_Ada))),
+                                                             others  => <>));
       end if;
    end define_a_Constant;
 
@@ -6194,7 +6195,8 @@ is
                   Self.wrapper_Functions.append (a_wrapper_Function' (Symbol  => the_Symbol,
                                                                       Section => of_Ada,
                                                                       First   => First,
-                                                                      Last    => Natural (DohLen (DOH_Pointer (Self.f_Ada)))));
+                                                                      Last    => Natural (DohLen (DOH_Pointer (Self.f_Ada))),
+                                                                      others  => <>));
                end if;
 
                Self.copies_Freed.insert (Key, the_Symbol);

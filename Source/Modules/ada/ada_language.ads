@@ -301,6 +301,8 @@ private
          Section : a_wrapper_Section;
          First   : Natural;               -- Where it begins in the section, counted from nought,
          Last    : Natural;               -- and where what follows it begins.
+
+         is_Replaced : Boolean := False;  -- Another of its symbol was written after it, and stands for it: this one is left out.
       end record;
 
    package wrapper_function_Vectors is new ada.Containers.Vectors (Positive, a_wrapper_Function);
@@ -336,14 +338,33 @@ private
    --  where one is being made, with its constructors and the functions which call them, and the name of the one
    --  which was made last, of the class which is being bound, if one was (from which its director is derived).
    --
+   --  A class which is not abstract has such a class too, its stand-in, where C++ calls a virtual function of it by a
+   --  table which no type of Ada replaces (the same step). Its construction functions are written as the walk meets
+   --  its constructors, each making an object of the class itself, and are kept here ('Constructions'), so that each
+   --  may be written again, to make the stand-in, once the class is whole and is known to have one.
+   --
+   type a_Construction is
+      record
+         Symbol    : unbounded_String;     -- The name of the construction function.
+         Making    : unbounded_String;     -- All of it up to the name of the class which it makes an object of.
+         Arguments : unbounded_String;     -- What the constructor is given.
+         Place     : Natural := 0;         -- Where it is noted among the functions of the wrapper, or 0 where it is not.
+      end record;
+
+   package construction_Vectors is new ada.Containers.Vectors (Positive, a_Construction);
+
    type abstract_Shim is
       record
-         Name         : unbounded_String;
-         Constructors : unbounded_String;
-         Profiles     : unbounded_String;     -- The types of the parameters of each constructor, '(int,char *,)'.
-         Functions    : unbounded_String;
-         Made         : unbounded_String;
-      end record;
+         Name          : unbounded_String;
+         Constructors  : unbounded_String;
+         Profiles      : unbounded_String;     -- The types of the parameters of each constructor, '(int,char *,)'.
+         Functions     : unbounded_String;
+         Made          : unbounded_String;
+
+         Noting        : unbounded_String;     -- What each constructor of the concrete class does, where the class hands calls on.
+         Constructions : construction_Vectors.Vector;
+         is_given_what_its_Class_takes : Boolean := False;     -- 'Made' is the stand-in of a class which is not abstract: its
+      end record;                                              -- constructor takes whatever one of the class does.
 
 
    ---------------------

@@ -196,6 +196,9 @@ begin
       ignored_Code     : unbounded_String;   -- The code which gives a value to each parameter which the caller does not give.
       any_Argument     : Boolean := False;   -- The call of the constructor has an argument so far.
 
+      the_Making       : unbounded_String;   -- A function which makes its object in the place it is given, up to the name of
+      is_made_in_Place : Boolean := False;   -- the class which it makes there, and whether the function is such a one.
+
       function has_hidden_Destructor return Boolean
       --
       --  The construction function returns its object by value, which C++
@@ -404,7 +407,8 @@ begin
                if not takes_what_is_not_Shown
                then
                   append (Self.Shim.Constructors,
-                            "  " & Self.Shim.Name & " (" & the_Parameters & Comma & a_Tag & ") : " & the_Class & " (" & construct_call_Args & ") {}" & NL);
+                            "  " & Self.Shim.Name & " (" & the_Parameters & Comma & a_Tag & ") : " & the_Class & " (" & construct_call_Args & ") {"
+                          & Self.Shim.Noting & "}" & NL);     -- Where the class hands calls on, it notes what its own table has.
                   append (Self.Shim.Profiles, "(" & the_Profile & ")");
                end if;
 
@@ -438,15 +442,19 @@ begin
                is_Hidden  : constant Boolean := is_a_hidden_Tag (Self, +DOH_Pointer (get_Attribute (Self.getCurrentClass, "name")));
                the_Place  : constant String  := "swig_ada_self";
             begin
-               construct_Call := +(  "extern void " & to_String (constructor_Symbol) & " (" & the_Class & " * " & the_Place
+               the_Making     := +(  "extern void " & to_String (constructor_Symbol) & " (" & the_Class & " * " & the_Place
                                    & (if the_Parameters = "" then "" else ",   " & to_String (the_Parameters)) & ")"       & NL
                                    & "{"                                                                                   & NL
-                                   & to_String (ignored_Code)
+                                   & to_String (ignored_Code));
+               construct_Call := +(  to_String (the_Making)
                                    & (if is_Hidden then "  typedef " & the_Class & " swig_ada_class;"                      & NL
                                                    else "")
                                    & "  ::new (" & the_Place & ") " & (if is_Hidden then "swig_ada_class" else the_Class)
                                    & " (" & to_String (construct_call_Args) & ");"                                         & NL
                                    & "}"                                                                                   & NL);
+
+               append (the_Making, "  ::new (" & the_Place & ") ");     -- The stand-in of the class, where it has one, is named after this.
+               is_made_in_Place := True;
             end;
          else
             append (construct_Call,  ")" & NL & "{" & NL);
@@ -565,7 +573,21 @@ begin
                   Self.wrapper_Functions.append (a_wrapper_Function' (Symbol  => constructor_Symbol,
                                                                       Section => of_Ada,
                                                                       First   => First,
-                                                                      Last    => Natural (DohLen (DOH_Pointer (Self.f_Ada)))));
+                                                                      Last    => Natural (DohLen (DOH_Pointer (Self.f_Ada))),
+                                                                      others  => <>));
+               end if;
+
+               --  Where the class comes to have a stand-in, which is known once its members are, the function is written
+               --  again, to make an object of that (see 'bind_constructors_of_abstract_Class'). It is kept for that as
+               --  it makes its object, so one which returns an object, or copies what '%extend' made, stays as it is.
+               --
+               if is_made_in_Place
+               then
+                  Self.Shim.Constructions.append (a_Construction'(Symbol    => constructor_Symbol,
+                                                                  Making    => the_Making,
+                                                                  Arguments => construct_call_Args,
+                                                                  Place     => (if Self.only_the_Model then 0
+                                                                                else Natural (Self.wrapper_Functions.Length))));
                end if;
             end;
          end if;

@@ -8490,6 +8490,8 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 		   String *code;
 		   $$ = new_node("class");
 		   Setattr($$,"kind",$cpptype);
+		   if ($class_virt_specifier_opt)
+		     SetFlag($$,"final");     /* swig4ada: a class which is marked 'final' says so, as a member function does. Upstream drops the word. */
 		   if ($inherit) {
 		     Setattr($$,"baselist", Getattr($inherit,"public"));
 		     Setattr($$,"protectedbaselist", Getattr($inherit,"protected"));

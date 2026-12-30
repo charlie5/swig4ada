@@ -1317,7 +1317,8 @@ begin
                   Self.wrapper_Functions.append (a_wrapper_Function' (Symbol  => +wrapper_Name,
                                                                       Section => of_the_Wrappers,
                                                                       First   => First,
-                                                                      Last    => Natural (DohLen (DOH_Pointer (Self.f_Wrappers)))));
+                                                                      Last    => Natural (DohLen (DOH_Pointer (Self.f_Wrappers))),
+                                                                      others  => <>));
                end if;
             end;
          end if;

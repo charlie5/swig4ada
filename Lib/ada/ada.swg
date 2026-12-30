@@ -1546,6 +1546,58 @@ struct swig_ada_name <Tag, R (*) (const void *, A...), Member, the_Member>
 %}
 
 /* -----------------------------------------------------------------------------
+ * How a virtual function which a type of Ada overrides is reached by a table of its object that the type does not
+ * replace (a fragment, as above). A type of Ada replaces one table of an object, the first; a base class which does not
+ * share it has a table of its own, which C++ fills for the class that it constructs. So the wrapper constructs, in the
+ * place of a class with such a base, a class which is derived from it, its stand-in, and which overrides each such
+ * function by one that hands the call on to whatever the first table of the object has for the function: that of a type
+ * of Ada, where one has put its own there, and else the function of the class.
+ *
+ * - 'swig_ada_place_of' gives the place of a virtual function in the first table of its class, in bytes, from a pointer
+ *   to the member: the first of its two words, less its lowest bits, as the C++ ABI of GCC and of Clang has it (the
+ *   mark of a virtual function is the lowest bit of that word, or of the other on ARM).
+ * - 'swig_ada_entry_of' gives what the first table of an object has at a place.
+ *
+ * A stand-in notes, as it is constructed, what its own table has at the place of each such function, and hands a call on
+ * only where the table of the object has another: GNAT gives the table of a type which overrides nothing what the table
+ * of the object which was constructed has, so the tables differ where the functions do not.
+ *
+ * The stand-in of a class which is not abstract takes whatever a constructor of its class does, for which it needs
+ * C++11: 'SWIG_ADA_RELAY' is defined where it is written, and it is the class itself otherwise.
+ * ----------------------------------------------------------------------------- */
+
+%fragment ("SwigAdaRelay", "header") %{
+#ifdef __cplusplus
+#include <cstring>
+#include <cstddef>
+#if __cplusplus >= 201103L
+#include <utility>
+#define SWIG_ADA_RELAY
+#endif
+
+template <typename Member>
+static inline std::ptrdiff_t swig_ada_place_of (Member the_Member)
+{
+  std::ptrdiff_t parts [2];
+
+  (void) sizeof (char [sizeof (Member) == sizeof (parts) ? 1 : -1]);     /* A pointer to a member function is two words. */
+  std::memcpy (parts, &the_Member, sizeof parts);
+  return parts [0] & ~(std::ptrdiff_t) (sizeof (void *) - 1);
+}
+
+static inline const void *swig_ada_entry_of (const void *the_Object, std::ptrdiff_t the_Place)
+{
+  const char *the_Table;
+  const void *the_Entry;
+
+  std::memcpy (&the_Table, the_Object,            sizeof the_Table);     /* Each is read as bytes, as neither is of the type */
+  std::memcpy (&the_Entry, the_Table + the_Place, sizeof the_Entry);     /* which the compiler gave it.                     */
+  return the_Entry;
+}
+#endif
+%}
+
+/* -----------------------------------------------------------------------------
  * The local of a wrapper which is of a type that an alias within a scope gives, where the alias is a reference, an array
  * or a constant of a type which the interface does not show ('namespace a { using R = inner::J &; }'): the core cannot
  * name that type from outside the scope ('a::inner::J' or '::inner::J'), and names the local through the alias, by these
