@@ -1358,6 +1358,50 @@ inline int ta_size_of (int which)
 }
 
 
+// The structure of a typedef which states an alignment after its name is of a size which need be no multiple of that
+// alignment, and C++ alone makes it. G++ 16 compiles no 'new' of such a type from C++20 ("size of array element is not
+// a multiple of its alignment"), so the wrapper has the compiler say whether the size is such a one, and asks its
+// storage then as that 'new' would ask it. (Until 2026-12-30 the wrapper wrote 'new T ()' of each, and did not
+// compile: that of '<pthread.h>' did not, for its '__pthread_unwind_buf_t'.)
+
+typedef struct { long kept [13]; }     Tu_unwound __attribute__ ((__aligned__));          // Of 104 bytes, aligned to sixteen.
+typedef struct { long kept [14]; }     Tu_whole   __attribute__ ((__aligned__));          // Of 112, a multiple: 'new' makes it.
+typedef struct { char c;   int i; }    Tu_small   __attribute__ ((aligned (16)));         // Of 8, aligned to sixteen.
+typedef struct { char c;   int i; }    Tu_wide    __attribute__ ((aligned (64)));         // Of 8, aligned to sixty-four: to more than 'new' gives by itself.
+
+inline long tu_unwound_sum   (const Tu_unwound *u)     { long sum = 0;   for (int i = 0; i < 13; i++)   sum += u->kept [i];   return sum; }
+inline long tu_whole_sum     (const Tu_whole   *w)     { long sum = 0;   for (int i = 0; i < 14; i++)   sum += w->kept [i];   return sum; }
+inline int  tu_small_sum     (const Tu_small   *s)     { return s->c + s->i; }
+inline int  tu_wide_sum      (const Tu_wide    *w)     { return w->c + w->i; }
+
+inline int  tu_unwound_aside (const Tu_unwound *u)     { return (int) ((unsigned long) u % alignof (Tu_unwound)); }     // How far it is from a place of its alignment.
+inline int  tu_whole_aside   (const Tu_whole   *w)     { return (int) ((unsigned long) w % alignof (Tu_whole)); }
+inline int  tu_small_aside   (const Tu_small   *s)     { return (int) ((unsigned long) s % alignof (Tu_small)); }
+inline int  tu_wide_aside    (const Tu_wide    *w)     { return (int) ((unsigned long) w % alignof (Tu_wide)); }
+
+inline int tu_size_of (int which)
+{
+  switch (which)
+  {
+    case  1: return (int) sizeof (Tu_unwound);
+    case  2: return (int) sizeof (Tu_whole);
+    case  3: return (int) sizeof (Tu_small);
+    default: return (int) sizeof (Tu_wide);
+  }
+}
+
+inline int tu_alignment_of (int which)
+{
+  switch (which)
+  {
+    case  1: return (int) alignof (Tu_unwound);
+    case  2: return (int) alignof (Tu_whole);
+    case  3: return (int) alignof (Tu_small);
+    default: return (int) alignof (Tu_wide);
+  }
+}
+
+
 // Members whose names differ by their case alone, which are one name of Ada: the later of two is prefixed, as is a
 // member of the name of a base class of its record. (Until 2026-12-18 each was declared by its name, and the spec did
 // not compile.)

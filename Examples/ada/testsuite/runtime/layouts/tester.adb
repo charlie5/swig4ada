@@ -96,6 +96,10 @@ with
      layouts.Ta_made,
      layouts.Ta_either,
      layouts.Ta_packed,
+     layouts.Tu_unwound,
+     layouts.Tu_whole,
+     layouts.Tu_small,
+     layouts.Tu_wide,
      layouts.Pk_switch,
      layouts.Std_both,
      layouts.Std_using,
@@ -1699,6 +1703,46 @@ begin
       check (ta_packed_sum (the_Packed'unchecked_Access) = interfaces.C.double (Character'Pos ('c') + Character'Pos ('d')) + 1.5 + 1.5 + 2.5 + 3.5 + 78.0,
                                                                    "and C++ reads what Ada wrote into it");
    end Typedefs_which_state_an_Alignment;
+
+   --  The structure of a typedef which states an alignment after its name is of a size which need be no multiple of
+   --  that alignment, and C++ alone makes it: the wrapper asks its storage itself where 'new' does not make it. (Until
+   --  2026-12-30 the wrapper wrote 'new T ()' of each, which G++ 16 does not compile from C++20.)
+   --
+   Structures_whose_Size_is_no_Multiple_of_their_Alignment :
+   declare
+      use type interfaces.C.long;
+
+      the_Unwound : constant Tu_unwound.Pointer := Tu_unwound.new_Item;
+      the_Whole   : constant Tu_whole  .Pointer := Tu_whole  .new_Item;
+      the_Small   : constant Tu_small  .Pointer := Tu_small  .new_Item;
+      the_Wide    : constant Tu_wide   .Pointer := Tu_wide   .new_Item;
+   begin
+      check (    tu_size_of (1) = 104 and tu_alignment_of (1) = 16
+             and tu_size_of (2) = 112 and tu_alignment_of (2) = 16
+             and tu_size_of (3) =   8 and tu_alignment_of (3) = 16
+             and tu_size_of (4) =   8 and tu_alignment_of (4) = 64,
+                                                                   "a structure whose typedef states an alignment after its name is of a size which is no multiple of it");
+      check (    tu_unwound_aside (the_Unwound) = 0 and tu_whole_aside (the_Whole) = 0
+             and tu_small_aside   (the_Small)   = 0 and tu_wide_aside  (the_Wide)  = 0,
+                                                                   "an object of one which C++ makes for Ada is at a place of its alignment");
+      check (    tu_unwound_sum (the_Unwound) = 0 and tu_whole_sum (the_Whole) = 0
+             and tu_small_sum   (the_Small)   = 0 and tu_wide_sum  (the_Wide)  = 0,
+                                                                   "and is made as 'new T ()' makes it, with nothing in it");
+
+      Tu_unwound.kept (the_Unwound).all := 7;
+      Tu_whole  .kept (the_Whole)  .all := 8;
+      Tu_small  .i    (the_Small)  .all := 9;
+      Tu_wide   .i    (the_Wide)   .all := 10;
+
+      check (    tu_unwound_sum (the_Unwound) = 7 and tu_whole_sum (the_Whole) = 8
+             and tu_small_sum   (the_Small)   = 9 and tu_wide_sum  (the_Wide)  = 10,
+                                                                   "and C++ reads what Ada wrote into a member of each");
+
+      Tu_wide   .delete (the_Wide);         --  Each is given back to the operator which its storage was asked of, which
+      Tu_small  .delete (the_Small);        --  AddressSanitizer holds.
+      Tu_whole  .delete (the_Whole);
+      Tu_unwound.delete (the_Unwound);
+   end Structures_whose_Size_is_no_Multiple_of_their_Alignment;
 
    --  Members whose names differ by their case alone are one name of Ada: the later of two is prefixed, as is a
    --  member of the name of a base class of its record, which is a component too. (Until 2026-12-18 each was
