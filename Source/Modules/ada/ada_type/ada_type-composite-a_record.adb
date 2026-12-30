@@ -606,6 +606,22 @@ is
 
 
 
+   procedure is_aligned_by_its_Typedef (Self : access Item)
+   is
+   begin
+      Self.is_aligned_by_its_Typedef := True;
+   end is_aligned_by_its_Typedef;
+
+
+
+   function is_aligned_by_its_Typedef (Self : access Item) return Boolean
+   is
+   begin
+      return Self.is_aligned_by_its_Typedef;
+   end is_aligned_by_its_Typedef;
+
+
+
    procedure is_of_C (Self : access Item)
    is
    begin

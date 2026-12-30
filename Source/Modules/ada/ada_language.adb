@@ -6435,8 +6435,9 @@ is
    --  What the core's parser notes on the node of a class of the pragmas and the attributes which change its layout
    --  (see 'cparse_pack' and 'cparse_attribute' of 'parser.y'): its packing ("ada:pack": that which held at its
    --  closing brace) and the alignment which an attribute states of it ("ada:align"), both in bytes, that an
-   --  attribute packs it ("ada:packed"), and that one places a member of it as the layout engine does not
-   --  ("ada:unfollowed").
+   --  attribute packs it ("ada:packed"), that one places a member of it as the layout engine does not
+   --  ("ada:unfollowed"), and that it has no name but that of a typedef which states an alignment
+   --  ("ada:typedef_aligned").
    --
    --  GCC does not pack a member which is a reference, and the model does not tell a reference from a pointer: a
    --  class which an attribute packs, and which has one, is not followed.
@@ -6474,6 +6475,11 @@ is
                  and then has_a_reference_Member (the_Class))
       then
          the_c_Class.layout_is_not_Followed;
+      end if;
+
+      if Attribute (the_Class, "ada:typedef_aligned") /= ""
+      then
+         the_c_Class.is_aligned_by_its_Typedef;
       end if;
    end note_what_is_said_of_its_Layout;
 

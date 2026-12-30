@@ -1481,6 +1481,86 @@ static T *swig_ada_new_asked (A&&... a)
 %}
 
 /* -----------------------------------------------------------------------------
+ * How an object is made of a class which has no name but that of a typedef which states an alignment (two fragments,
+ * as above): 'typedef struct { long kept [13]; } T __attribute__ ((aligned (16)));' is of 104 bytes and is aligned to
+ * sixteen, so its size is no multiple of its alignment, as that of no other type is. G++ 16 does not compile a 'new'
+ * of such a type from C++20 ("size of array element is not a multiple of its alignment"), where G++ compiled it until
+ * then and Clang does. The wrapper asks the storage of the operator which 'new T' asks, so that 'delete' gives it back
+ * to the one which it asks, and makes the object in it: such a class declares no 'operator new' of its own, as a class
+ * with no name declares no function. The size and the alignment are asked where the class is named, and never of the
+ * parameter of a template, which Clang gives the class without the alignment of its typedef. The function of the
+ * wrapper is written so within '#if __cplusplus >= 201103L', and with 'new' otherwise.
+ * ----------------------------------------------------------------------------- */
+
+%fragment ("SwigAdaStorage", "header") %{
+#if defined (__cplusplus) && __cplusplus >= 201103L
+#include <new>
+/* The storage of an object of a class of this size and alignment: that of the aligned operator, where the class is
+   aligned to more than 'new' gives by itself and the compiler has that operator, as 'new' and 'delete' of the class
+   then ask it. It is given back where it is not kept, as it is not where the constructor of a member throws. */
+struct swig_ada_storage
+{
+  void  *place;
+  size_t alignment;     /* That which the aligned operator was asked, or 0. */
+
+#if defined (__cpp_aligned_new)
+  swig_ada_storage (size_t the_Size, size_t the_Alignment)
+    : place     (the_Alignment > __STDCPP_DEFAULT_NEW_ALIGNMENT__ ? ::operator new (the_Size, std::align_val_t (the_Alignment))
+                                                                  : ::operator new (the_Size)),
+      alignment (the_Alignment > __STDCPP_DEFAULT_NEW_ALIGNMENT__ ? the_Alignment : 0) {}
+
+  ~swig_ada_storage ()
+  {
+    if      (place == 0)       return;
+    else if (alignment != 0)   ::operator delete (place, std::align_val_t (alignment));
+    else                       ::operator delete (place);
+  }
+#else
+  swig_ada_storage (size_t the_Size, size_t)
+    : place (::operator new (the_Size)), alignment (0) {}
+
+  ~swig_ada_storage ()
+  {
+    if (place != 0)   ::operator delete (place);
+  }
+#endif
+
+  void *kept ()
+  {
+    void *the_Place = place;
+
+    place = 0;
+    return the_Place;
+  }
+
+  swig_ada_storage (const swig_ada_storage &)            = delete;
+  swig_ada_storage &operator= (const swig_ada_storage &) = delete;
+};
+#endif
+%}
+
+%fragment ("SwigAdaStoredByDefault", "header", fragment="SwigAdaStorage") %{
+#if defined (__cplusplus) && __cplusplus >= 201103L
+/* Makes an object of a class in that storage by its default constructor, where C++ gives it one, as
+   'swig_ada_new_by_default' does of another class: where it does not, no object is made, an exception is pending
+   (see 'swig.Exceptions'), and the pointer is null. */
+template <typename T, typename Made = decltype (::new ((void *) 0) T ())>
+static T *swig_ada_stored_by_default (swig_ada_storage &the_Storage, int)
+{
+  ::new (the_Storage.place) T ();
+  return static_cast<T *> (the_Storage.kept ());
+}
+
+template <typename T>
+static T *swig_ada_stored_by_default (swig_ada_storage &, long)
+{
+  SWIG_AdaThrowException (SWIG_AdaException, "C++ gives this class no default constructor, so 'new_Item' makes no object of it.");
+  return 0;
+}
+#endif
+%}
+
+/* -----------------------------------------------------------------------------
  * How the function of a class is called with no dispatching, where the wrapper cannot name it: one which the class
  * declares private or protected, or which is of a class that is not public (a fragment, as above). Such a function
  * overrides one which Ada inherits by its name, and a type of Ada which overrides it in turn may call that of its parent:

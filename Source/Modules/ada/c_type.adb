@@ -2607,6 +2607,23 @@ is
 
 
 
+   procedure is_aligned_by_its_Typedef (Self : access Item)
+   is
+   begin
+      Self.my.is_aligned_by_its_Typedef := True;
+   end is_aligned_by_its_Typedef;
+
+
+
+   function is_aligned_by_its_Typedef (Self : access Item) return Boolean
+   is
+   begin
+      return          Self.my.c_type_Kind = c_Class
+             and then Self.my.is_aligned_by_its_Typedef;
+   end is_aligned_by_its_Typedef;
+
+
+
    procedure has_an_ineligible_Copy (Self : access Item)
    is
    begin

@@ -1563,14 +1563,19 @@ void cparse_attribute(String *text, int is_alignas) {
 /* Called where a class ends, with what it declares: an alignment which an attribute of a typedef states of the
    name which the typedef gives the class ('typedef struct { ... } T __attribute__ ((aligned (16)));') makes a type
    which is aligned so and is of the size of the class, as a class which states its own alignment is not. The Ada
-   module does not lay such a type out: the class is noted as one whose layout is not followed. */
-static void swig4ada_take_typedef_alignment_of_class(Node *the_class) {
+   module does not lay such a type out: the class is noted as one whose layout is not followed. Where the class has no
+   name of its own, the name which the typedef gives it is the one by which the wrapper makes an object of it, and that
+   type may be of a size which is no multiple of its alignment: it is noted as aligned by its typedef. */
+static void swig4ada_take_typedef_alignment_of_class(Node *the_class, int has_no_name) {
   int i;
   int stated = swig4ada_typedef_all;
   for (i = 0; i < SWIG4ADA_TYPEDEF_NAMES; i++)
     stated = stated || swig4ada_typedef_own[i];
-  if (stated && the_class)
+  if (stated && the_class) {
     SetFlag(the_class, "ada:unfollowed");
+    if (has_no_name)
+      SetFlag(the_class, "ada:typedef_aligned");
+  }
   swig4ada_forget_typedef_alignment();
 }
 
@@ -8591,7 +8596,7 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 		   String *scpname = 0;
 		   if ($storage_after_definition) $storage_class = $storage_after_definition;     /* swig4ada */
 		   $$ = currentOuterClass;
-		   swig4ada_take_typedef_alignment_of_class($$);     /* swig4ada */
+		   swig4ada_take_typedef_alignment_of_class($$, 0);     /* swig4ada */
 		   currentOuterClass = Getattr($$, "nested:outer");
 		   nscope_inner = Getattr($$, "nested:innerscope");
 		   nscope = Getattr($$, "nested:nscope");
@@ -8833,7 +8838,7 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 	       (void)$node;
 	       if ($storage_after_definition) $storage_class = $storage_after_definition;     /* swig4ada */
 	       $$ = currentOuterClass;
-	       swig4ada_take_typedef_alignment_of_class($$);     /* swig4ada */
+	       swig4ada_take_typedef_alignment_of_class($$, 1);     /* swig4ada: the class has no name of its own. */
 	       currentOuterClass = Getattr($$, "nested:outer");
 	       if (!currentOuterClass)
 		 inclass = 0;

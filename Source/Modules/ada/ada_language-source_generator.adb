@@ -9464,18 +9464,38 @@ is
                         --  class leaves to the compiler. (Until 2026-12-23 the wrapper made the object, and did not compile
                         --  where C++ makes none.)
                         --
+                        --  A class which has no name but that of a typedef which states an alignment may be of a size which
+                        --  is no multiple of that alignment, and G++ 16 compiles no 'new' of such a type from C++20: the
+                        --  wrapper asks the storage of an object of it as 'new' would, and makes the object in it
+                        --  ('swig_ada_storage', of 'ada.swg'), naming the class where it asks the size and the alignment, as
+                        --  the parameter of a template is the class without the alignment of its typedef to Clang. (Until
+                        --  2026-12-30 the wrapper of '<pthread.h>' did not compile, for its '__pthread_unwind_buf_t'.)
+                        --
                         declare
-                           is_Asked : constant Boolean :=          Each.construction_Function = ""
-                                                          and then not Each.construction_is_Asked
-                                                          and then the_Record.has_an_unknown_Base;
-                           the_Call : constant String  := the_Class & " (" & to_String (Each.construction_Arguments) & ");";
+                           is_Asked    : constant Boolean :=          Each.construction_Function = ""
+                                                             and then not Each.construction_is_Asked
+                                                             and then the_Record.has_an_unknown_Base;
+                           is_Stored   : constant Boolean :=          Each.construction_Function = ""
+                                                             and then not is_Asked
+                                                             and then the_Record.is_aligned_by_its_Typedef;
+                           the_Call    : constant String  := the_Class & " (" & to_String (Each.construction_Arguments) & ");";
+                           the_Storage : constant String  :=   "  swig_ada_storage the_Storage (sizeof (" & the_Class & "), alignof (" & the_Class & "));" & NL
+                                                             & NL;
                         begin
                            if Each.construction_is_Asked
                            then
                               swig_Core.Binding.Swig_fragment_emit (to_Doh ("SwigAdaNewByDefault"));
+
+                              if is_Stored
+                              then
+                                 swig_Core.Binding.Swig_fragment_emit (to_Doh ("SwigAdaStoredByDefault"));
+                              end if;
                            elsif is_Asked
                            then
                               swig_Core.Binding.Swig_fragment_emit (to_Doh ("SwigAdaNewAsked"));
+                           elsif is_Stored
+                           then
+                              swig_Core.Binding.Swig_fragment_emit (to_Doh ("SwigAdaStorage"));
                            end if;
 
                            append (the_Allocators,   macro_put_Aside (the_Class)
@@ -9485,7 +9505,22 @@ is
                                                    & (if Each.construction_Function /= ""     -- A constructor which '%extend' adds makes its object with 'new' itself.
                                                       then   "  return " & to_String (Each.construction_Function) & " (" & to_String (Each.construction_Arguments) & ");"
                                                       elsif Each.construction_is_Asked     -- The compiler alone knows whether C++ can make one.
-                                                      then   "  return swig_ada_new_by_default< " & the_Class & " > ();"
+                                                      then  (if is_Stored
+                                                             then   "#if __cplusplus >= 201103L"                                                     & NL
+                                                                  & the_Storage
+                                                                  & "  return swig_ada_stored_by_default< " & the_Class & " > (the_Storage, 0);"     & NL
+                                                                  & "#else"                                                                          & NL
+                                                                  & "  return swig_ada_new_by_default< " & the_Class & " > ();"                      & NL
+                                                                  & "#endif"
+                                                             else   "  return swig_ada_new_by_default< " & the_Class & " > ();")
+                                                      elsif is_Stored
+                                                      then   "#if __cplusplus >= 201103L"                                                            & NL
+                                                           & the_Storage
+                                                           & "  ::new (the_Storage.place) " & the_Call                                               & NL
+                                                           & "  return static_cast< " & the_Class & " * > (the_Storage.kept ());"                    & NL
+                                                           & "#else"                                                                                 & NL
+                                                           & "  return new " & the_Call                                                              & NL
+                                                           & "#endif"
                                                       elsif is_Asked
                                                       then   "#if __cplusplus >= 201103L"                                                            & NL
                                                            & "  return swig_ada_new_asked< " & the_Class & " > (" & to_String (Each.construction_Arguments) & ");" & NL

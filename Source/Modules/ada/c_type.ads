@@ -632,6 +632,15 @@ is
    --  between, an object of another size than its type of Ada has. What is of such a type is left out by the prune
    --  step. A pointer to an enumeration which is never defined is none ('is_an_undefined_Enumeration').
 
+   procedure is_aligned_by_its_Typedef           (Self : access Item);
+   function  is_aligned_by_its_Typedef           (Self : access Item) return Boolean;
+   --
+   --  The class has no name of its own, and the typedef which names it states an alignment after that name
+   --  ('typedef struct { long kept [13]; } T __attribute__ ((aligned (16)));'): the type is of the size of the class
+   --  and is aligned as the typedef says, so its size may be no multiple of its alignment, as that of no other type
+   --  is. Its layout is not followed, and the wrapper asks the storage of an object of it itself (G++ 16 compiles no
+   --  'new' of a type of such a size from C++20).
+
    procedure layout_is_not_Followed              (Self : access Item);
    function  layout_is_not_Followed              (Self : access Item) return Boolean;
    --
@@ -784,6 +793,7 @@ private
                is_Packed                                 : Boolean := False;
                stated_Alignment                          : Natural := 0;
                layout_is_not_Followed                    : Boolean := False;
+               is_aligned_by_its_Typedef                 : Boolean := False;
                has_an_ineligible_Copy                    : Boolean := False;
                cpp_Name                                  : unbounded_String;
                has_lost_Layout                           : Boolean := False;
