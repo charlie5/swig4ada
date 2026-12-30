@@ -120,11 +120,14 @@ standard library, GNU libstdc++).
 functions.
 <li>Of several base classes which have virtual functions, the first is the parent of
 the Ada type. The others are reached through a function (see
-<a href="#Ada_inheritance">Inheritance</a>), and a function which overrides one of theirs
-cannot be overridden again in Ada for every caller: C++ calls the function of Ada where it has
-the object by the class, and that of the class where it has it by such a base. A class which
-is abstract by a pure function of such a base has no <tt>construct</tt>, and no type is
-derived from it in Ada (see <a href="#Ada_deriving">Deriving from a C++ class in Ada</a>).
+<a href="#Ada_inheritance">Inheritance</a>). A function of one of them which the class
+overrides may be overridden again in Ada, and C++ then calls the function of Ada by that base
+too, but for some shapes of class and of function, which
+<a href="#Ada_deriving">Deriving from a C++ class in Ada</a> lists: for those C++ calls the
+function of Ada where it has the object by the class, and that of the class where it has it
+by such a base. A class which is abstract by a pure function of such a base, and which does
+not declare that function again, has no <tt>construct</tt>, and no type is derived from it
+in Ada.
 <li>Directors are not needed for most virtual functions: a C++ class with virtual
 functions is derived from directly in Ada. A director is made only for a function which
 Ada cannot override so (see <a href="#Ada_directors">Directors</a>).
@@ -4625,12 +4628,57 @@ the parent of its Ada type. A base class which is not that parent, and has virtu
 has a table of its own in the object, by which C++ calls the
 functions which that base declares, and which stays as C++ made it.
 A function of such a base which the class overrides is among the functions of the class
-too, and a type of Ada may override it there: C++ then calls the function of Ada where it
-has the object by the class, and still that of the class where it has it by the base.
-And an abstract class has no <tt>construct</tt> where a function which it leaves pure is
-one which C++ calls by such a table (<tt>class Both : public First, public Second</tt>,
-where <tt>Second</tt> declares <tt>virtual int other () = 0;</tt> and <tt>Both</tt> does not
-define it, or declares it pure again): no type of Ada could define that function.
+too, and a type of Ada may override it there.
+So that C++ calls the function of Ada by the base as well, the wrapper file holds a class
+which is derived from the class (<tt>ada_relay_&lt;class&gt;</tt>), and it is that which
+<tt>construct</tt> makes: it overrides the function by one which calls whatever the first
+table of the object has for it, the function of an Ada type or else that of the class.
+</p>
+
+<div class="code"><pre>
+struct Second { virtual int other () const; ... };
+struct Whole : First, Second { int other () const override; ... };
+
+int other_by (const Second *s) { return s-&gt;other (); }
+</pre></div>
+
+<div class="targetlang"><pre>
+type Entire is new shapes.Whole.Item with null record;
+
+overriding
+function other (Self : access Entire) return Interfaces.C.int;     -- Which 'other_by' calls too.
+pragma Convention (CPP, other);
+</pre></div>
+
+<p>
+Nothing of the binding shows that class; it adds no member, and a class with no such base
+has none.
+For these it is not made, or does not serve, and C++ calls the function of Ada where it has
+the object by the class and that of the class where it has it by such a base:
+</p>
+
+<ul>
+<li>a class with a virtual base, and a class which is <tt>final</tt>;
+<li>a function which is <tt>final</tt> or private, which takes <tt>...</tt>, which is a
+conversion operator, which is declared for an lvalue, an rvalue or a volatile object alone
+(<tt>f () &amp;</tt>, <tt>f () &amp;&amp;</tt>, <tt>f () volatile</tt>), or which takes or
+returns a type that the interface does not show;
+<li>a function which a class between the two hides, by one of its name which takes as many
+parameters;
+<li>the destructor;
+<li>an object which a constructor of the interface file made (<tt>%extend</tt>);
+<li>a wrapper which is compiled as C++98 or C++03, where the class is not abstract.
+</ul>
+
+<p>
+An abstract class has its <tt>construct</tt> where each function which it leaves pure, and
+which C++ calls by such a table, is one that it declares again
+(<tt>class Both : public First, public Second</tt>, where <tt>Second</tt> declares
+<tt>virtual int other () = 0;</tt> and <tt>Both</tt> declares
+<tt>int other () override = 0;</tt>): a type of Ada defines the function, and C++ calls
+that by <tt>Second</tt> too.
+Where the class does not declare it, it has no <tt>construct</tt>: the function is none of
+those of the class, and no type of Ada could define it.
 Warning 861 says so of the class, and the compiler refuses a type which is derived from it in
 Ada (<tt>CPP constructor required for parent type "Item"</tt>). It says that where it
 compiles the type; a check of the spec alone (<tt>-gnatc</tt>) does not.
@@ -4700,8 +4748,8 @@ derived from it is constructed by them, as from
 any class. A function which the class inherits from a base is in its director too, so that a class
 derived from one with a director may have one of its own. A class which is not so marked,
 and the other virtual functions of one which is, are overridden in Ada as before; so are a
-class whose base SWIG has never been shown, and one with a virtual base, which have no
-director.
+class whose base SWIG has never been shown, one with a virtual base, and one which is
+<tt>final</tt>, which have no director.
 </p>
 
 <p>
