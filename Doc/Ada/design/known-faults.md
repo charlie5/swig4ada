@@ -25,7 +25,6 @@ These compile and link, and do the wrong thing.
   - a function which is `final`, which takes `...`, which is of an lvalue, an rvalue or a volatile object alone, which is a conversion operator, which is private (`renderInternal` of TagLib's `Matroska::Tag`, of its private base), or which takes or returns a type that the interface does not show;
   - a function which a class between hides by one of its name that takes as many parameters;
   - the destructor: one which a type of Ada overrides is called by the class and by the parent, never by a further base;
-  - an object which a constructor of the interface file made (`%extend`), which is of the class itself;
   - a wrapper which is compiled as C++98 or C++03, where the class is not abstract;
   - and a class which is abstract by a pure function of such a base which it does not declare again has no `construct` still, with warning 861 (`virtual-functions-3.md`, its last section): the function has no place in the first table for a type of Ada to fill.
   It was not tried on another machine than x86-64.
