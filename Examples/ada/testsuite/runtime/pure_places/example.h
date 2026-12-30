@@ -175,8 +175,10 @@ public:
 };
 
 /* A pure function which C++ calls by the table of a base class that is not the parent of the Ada type. No type of
-   Ada replaces that table, so none can define the function, and the class which is abstract by it has no
-   construction function: the compiler then refuses a type which is derived from it in Ada ('underivable'). */
+   Ada replaces that table, so none can define the function where the class has no place for it among its own, and
+   the class which is abstract by it has no construction function: the compiler then refuses a type which is derived
+   from it in Ada ('underivable'). Where the class declares the function again it has such a place, and the class
+   which the wrapper makes for it hands the call of the second base on to what that place holds. */
 class Lead                                  /* The first base, with whose table a type of Ada is made. */
 {
 public:
@@ -202,7 +204,8 @@ public:
   int lead ()   const override   { return 81; }
 };
 
-class Sided_again : public Lead, public Side     /* It declares 'side' pure again, which then has a place there too. */
+class Sided_again : public Lead, public Side     /* It declares 'side' pure again, which then has a place there too: */
+                                                 /* a type of Ada defines it for both tables.                       */
 {
 public:
   int lead ()   const override   { return 82; }

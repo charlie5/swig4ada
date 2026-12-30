@@ -5,8 +5,10 @@
    nothing, and has the definition of C++ ('Places').
 
    And pure virtual functions of a second base class, which C++ calls by the table of that base: the class which is
-   abstract by one has no construction function, with warning 861, so that the compiler refuses a type of Ada which
-   is derived from it ('underivable'). */
+   abstract by one, and does not declare it again, has no construction function, with warning 861, so that the
+   compiler refuses a type of Ada which is derived from it ('underivable'). One which declares the function pure
+   again has a place for it in its own table, which a type of Ada defines: the wrapper hands the call of the second
+   base on to that ('Anew' of 'Places'; the case 'further_tables' has the rest of it). */
 
 %module pure_places
 

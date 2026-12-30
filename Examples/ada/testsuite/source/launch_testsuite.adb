@@ -2836,6 +2836,7 @@ begin
            Cxx_Options => "-faccess-control");
       run ("covariant_places");             -- Functions whose result C++ must adjust to that of the function which they override: each has a place of its own.
       run ("pure_places");                  -- Pure functions whose place is held: a class which defines one overrides the place holder, and a type of Ada which is derived from it has the definition of C++.
+      run ("further_tables");               -- Functions which C++ calls by the table of a further base class: a type of Ada overrides each for every base, by a class which the wrapper makes in the place of its class.
       run ("string_forms",                  -- Subprograms which take and return a string of C, each with a form which takes and returns a 'String', in a package body.
            Options => "-thicken");
       run ("string_forms_thrown",           -- The same with '-cpp-exceptions': an exception of C++ passes through such a form, and its message is read as a 'String'.

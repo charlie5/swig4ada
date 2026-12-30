@@ -9,6 +9,7 @@ with
      pure_places.Scale.Director,
      pure_places.Pair,
      pure_places.Whole_sided,
+     pure_places.Sided_again,
      pure_places.Led,
      pure_places.Joined,
      interfaces.C;
@@ -24,6 +25,9 @@ package Places
 --  'Whole' and 'Leader' are of a class with a second base class. One is derived from a class which defines a pure
 --  function of that base, which C++ calls by the table of the base, and the other from a class which is abstract by
 --  a function of its parent alone, which it defines.
+--
+--  'Anew' is of a class which declares the pure function of its second base again: it defines the function, and
+--  C++'s call by the table of that base reaches its definition, by the class which the wrapper makes.
 --
 --  'Joint' is declared and never made: that it compiles says that its parent, which is abstract by a function of a
 --  virtual base that the first table is shared with, has its construction function still. (No object of it is
@@ -105,6 +109,13 @@ is
    overriding
    function lead (Self : access Leader) return int;
    pragma Convention (CPP, lead);
+
+
+   type Anew is new Sided_again.Item with null record;       -- One of a second base, which the class declares pure again.
+
+   overriding
+   function side (Self : access Anew) return int;
+   pragma Convention (CPP, side);
 
 
    type Joint is new Joined.Item with null record;           -- One of a virtual base which the first table is shared with.

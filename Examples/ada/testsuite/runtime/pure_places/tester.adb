@@ -12,6 +12,7 @@ with
      pure_places.Scale,
      pure_places.Sided,
      pure_places.Whole_sided,
+     pure_places.Sided_again,
      pure_places.Led,
      pure_places.Lead,
      pure_places.Sided_unseen,
@@ -42,7 +43,8 @@ procedure Tester
 --  type is derived from a class which defines it, and C++'s call by that table reaches the definition of C++. The
 --  class which is abstract by it has no construction function, so the compiler refuses a type which is derived from
 --  it, which the launcher holds too ('underivable', in the same step); a class which is abstract by a function of
---  its parent alone has one, though it has a second base.
+--  its parent alone has one, though it has a second base. And so has a class which declares the function of its
+--  second base pure again: a type of Ada defines it, for the table of that base too.
 --
 is
    use pure_places,
@@ -159,6 +161,7 @@ begin
    declare
       the_Whole  : aliased Places.Whole  := (Whole_sided.construct with null record);
       the_Leader : aliased Places.Leader := (Led.construct with null record);
+      the_Anew   : aliased Places.Anew   := (Sided_again.construct with null record);
    begin
       check (sided_by (Sided.as_Side (the_Whole'unchecked_Access)) = 83,    "C++ calls, by the table of a second base, its definition of a function which that base declares pure");
       check (aside_by (Sided.as_Side (the_Whole'unchecked_Access)) = 90,    "and the function of that base which is not pure");
@@ -170,8 +173,13 @@ begin
       check (apart_by (Led.as_Apart (the_Leader'unchecked_Access)) = 91,    "whose function C++ calls by its own table");
       check (Led.drawn (the_Leader'Access) = 6,                             "and whose members are where C++ put them");
 
+      check (sided_by (Sided_again.as_Side (the_Anew'unchecked_Access)) = 92,   "a class which declares the function pure again is made whole by a type of Ada, whose definition C++ calls by the table of the second base");
+      check (aside_by (Sided_again.as_Side (the_Anew'unchecked_Access)) = 90,   "as it calls the function of that base which is not pure");
+      check (led_by (the_Anew'unchecked_Access) = 82,                           "and, by the first table, the function of the class");
+
       Whole_sided.destruct_0 (Whole_sided.Item (the_Whole));
       Led        .destruct_0 (Led        .Item (the_Leader));
+      Sided_again.destruct_0 (Sided_again.Item (the_Anew));
    end of_a_second_Base;
 
 

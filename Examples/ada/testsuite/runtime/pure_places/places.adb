@@ -101,6 +101,15 @@ is
 
 
    overriding
+   function side (Self : access Anew) return int
+   is
+      pragma Unreferenced (Self);
+   begin
+      return 92;
+   end side;
+
+
+   overriding
    function root (Self : access Joint) return int
    is
       pragma Unreferenced (Self);
