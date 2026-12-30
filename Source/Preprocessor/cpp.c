@@ -1252,10 +1252,23 @@ static String *plain_spelling(String *name) {
    header of the table for one which is there, as an '#include' of it now gives what G++'s gives; '__has_include_next'
    is as it was. And '#pragma SWIG included=<new>' says that the wrapper has included a header where the pragma
    stands, in code which the preprocessor is not shown: 'Lib/ada/adahead.swg' says so what every wrapper includes
-   ahead of the code of the interface file, as G++ has the macros of that too when it comes to a header there. */
+   ahead of the code of the interface file, as G++ has the macros of that too when it comes to a header there.
+
+   The library's own macros are defined in the same way and at the same places ('__GLIBCXX__', '_GLIBCXX_RELEASE',
+   '_GLIBCXX_USE_CXX11_ABI', '_GLIBCXX_VISIBILITY(V)', and the guard of each header, '_GLIBCXX_VECTOR'; 2026-12-30),
+   by which a header knows that the library is GCC's, and of which version and configuration: with none of them a
+   header took the library for another, or for none (147 headers of this system name one, 44 of them Boost's). Some have
+   parameters, which the table has as G++ writes them. The set of a header at a standard has a macro only where G++
+   has it there however the wrapper is compiled: in the GNU mode of the standard and with the options which do not
+   change the language ('-O2', '-fno-exceptions', '-fsanitize=address', ...; the script names them), so
+   '_GLIBCXX_ASSERTIONS', which follows '-O2', is never defined. These macros are those of one build of the library
+   (its date, and what its 'configure' found), where those above are of a version: they are defined only where the
+   library of the compiler which built the tool is that build (Swig_library_is_that_of_the_table() of
+   Modules/main.cxx, by library_stamp.h, which is made with the table). */
 
 typedef struct {
   const char *name;
+  const char *parameters;   /* As G++ writes them ('(a,b)'), and null for a macro which has none. */
   const char *texts[6];     /* What it stands for at each standard of C++, from C++98 to C++23, and null where no header defines it. */
 } swig4ada_library_macro;
 
@@ -1280,6 +1293,7 @@ typedef struct {
 extern String *Swig_include_place(const_String_or_char_ptr name, int sysfile, const_String_or_char_ptr current);
 extern String *Swig_include_place_given(const_String_or_char_ptr name);
 extern int Swig_file_is_there(const_String_or_char_ptr path);
+extern int Swig_library_is_that_of_the_table(void);     /* Of 'Modules/main.cxx', which is of C++, and so has read the library. */
 
 static int compare_library_names(const void *name, const void *entry) {
   return strcmp((const char *)name, ((const swig4ada_library_header *)entry)->name);
@@ -1324,19 +1338,29 @@ static int is_in_the_library(String *place, const_String_or_char_ptr name) {
   return found;
 }
 
-/* Defines each macro which G++ has once it has read the header, at the standard of the text, and which is not defined. */
+/* Whether the macro is one by which the library says what it has ('__cpp_lib_optional'), which are of a version of
+   GCC: any other of the table is the library's own, of one build of it. */
+static int says_what_the_library_has(const char *name) {
+  return strncmp(name, "__cpp_lib_", 10) == 0;
+}
+
+/* Defines each macro which G++ has once it has read the header, at the standard of the text, and which is not defined:
+   one of the library's own only where the library is the build which the table is of. */
 static void define_the_macros_of(const swig4ada_library_header *header) {
+  static int is_the_build = -1;
   int standard = standard_of_the_library();
   const char *set = swig4ada_library_sets[header->sets[standard]];
   Hash *symbols = Getattr(cpp, kpp_symbols);
   size_t digit;
+  if (is_the_build < 0)
+    is_the_build = Swig_library_is_that_of_the_table();
   for (digit = 0; set[digit]; digit++) {
     int four = set[digit] <= '9' ? set[digit] - '0' : set[digit] - 'a' + 10;
     int bit;
     for (bit = 0; bit < 4; bit++) {
       const swig4ada_library_macro *macro = swig4ada_library_macros + digit * 4 + bit;
-      if ((four & (1 << bit)) && macro->texts[standard] && !Getattr(symbols, macro->name)) {
-        String *definition = NewStringf("%s %s", macro->name, macro->texts[standard]);
+      if ((four & (1 << bit)) && macro->texts[standard] && (is_the_build || says_what_the_library_has(macro->name)) && !Getattr(symbols, macro->name)) {
+        String *definition = NewStringf("%s%s %s", macro->name, macro->parameters ? macro->parameters : "", macro->texts[standard]);
         Hash *defined = Preprocessor_define(definition, 0);
         if (defined)
           Setattr(defined, "ada:platform", "1");

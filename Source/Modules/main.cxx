@@ -24,7 +24,10 @@
 #endif
 #endif
 
+#include <cstddef>  // swig4ada: a header of the C++ library, which defines the macros of its build ('Swig_library_is_that_of_the_table').
+
 #include "swigmod.h"
+#include "library_stamp.h"  // swig4ada: the version of GCC which the stamp of the library is of.
 
 #include "swigwarn.h"
 #include "cparse.h"
@@ -232,6 +235,41 @@ extern "C" int Swig_file_is_of_library(const_String_or_char_ptr file) {
       return 1;
   }
   return 0;
+}
+
+/* swig4ada: whether the C++ library of the compiler which built the tool is the build of GCC's which the table of
+   the preprocessor is of ('Source/Preprocessor/library_macros.h'; 2026-12-30). The library's own macros
+   ('__GLIBCXX__', '_GLIBCXX_USE_CXX11_ABI', ...) are those of one build of it: its date, what its 'configure' found
+   of the system, and what its distribution chose. 'library_stamp.h', which is made with the table, names each macro
+   of the configuration which is one number, one text of a string or nothing however the library is read, with that
+   text: where this source, which has read a header of the library, has each of them so, the library is taken for
+   that of the table, and the preprocessor defines its own macros ('define_the_macros_of' of 'cpp.c'). A macro which
+   this library has not is its own name here, and so differs. The stamp is asked only of GCC of the version which it
+   is of, so a compiler of another version, which may have one of these names for something that '#' does not take,
+   compiles this as it compiled it without; and another library than GCC's has none of them. No header declares the
+   function, as none declares 'Swig_file_is_of_library'. */
+extern "C" int Swig_library_is_that_of_the_table(void) {
+#if defined(__GLIBCXX__) && defined(__GNUC__) && !defined(__clang__) && __GNUC__ == SWIG4ADA_LIBRARY_STAMP_OF_GCC
+#define SWIG4ADA_TEXT_OF(...) #__VA_ARGS__
+#define SWIG4ADA_TEXT(...) SWIG4ADA_TEXT_OF(__VA_ARGS__)
+#define SWIG4ADA_LIBRARY_STAMP(name, text) {SWIG4ADA_TEXT(name), text},
+  static const struct {
+    const char *has;
+    const char *of_the_table;
+  } stamps[] = {
+#include "library_stamp.h"
+  };
+#undef SWIG4ADA_LIBRARY_STAMP
+#undef SWIG4ADA_TEXT
+#undef SWIG4ADA_TEXT_OF
+  for (size_t i = 0; i < sizeof(stamps) / sizeof(stamps[0]); i++) {
+    if (strcmp(stamps[i].has, stamps[i].of_the_table) != 0)
+      return 0;
+  }
+  return 1;
+#else
+  return 0;
+#endif
 }
 
 /* swig4ada: the library where it stands beside the tool itself, or 0 where it does not, or where that is the folder
