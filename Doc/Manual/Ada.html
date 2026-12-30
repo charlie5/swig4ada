@@ -509,6 +509,36 @@ A wrapper file includes a few headers of the library itself, ahead of the code o
 interface file (<tt>&lt;new&gt;</tt>, <tt>&lt;utility&gt;</tt>, <tt>&lt;type_traits&gt;</tt>),
 so the macros of those are defined from the start, as G++ has them when it comes to a header
 there.
+</p>
+
+<p>
+The macros by which GCC's library says which library it is are defined in the same way and at
+the same places: <tt>__GLIBCXX__</tt> (its date), <tt>_GLIBCXX_RELEASE</tt> (its version),
+those of how it was built (<tt>_GLIBCXX_USE_CXX11_ABI</tt>, <tt>_GLIBCXX_HOSTED</tt>,
+<tt>_GLIBCXX_HAVE_...</tt>), those by which a header declares what the library declares
+(<tt>_GLIBCXX_VISIBILITY (default)</tt>, <tt>_GLIBCXX_BEGIN_NAMESPACE_VERSION</tt>), and the
+guard of each of its headers (<tt>_GLIBCXX_VECTOR</tt>).
+A header which asks one (<tt>#ifdef __GLIBCXX__</tt>, by which Boost and many another library
+choose what they declare) then takes the branch which G++ takes.
+A macro which follows how the wrapper file is compiled is not defined, as the module is not
+told that: <tt>_GLIBCXX_ASSERTIONS</tt> and <tt>_GLIBCXX_EXTERN_TEMPLATE</tt> (which G++ has
+without <tt>-O2</tt> alone), <tt>_GLIBCXX_FAST_MATH</tt>, <tt>_GLIBCXX_THROW_OR_ABORT</tt>
+(which follows <tt>-fno-exceptions</tt>), and what the GNU mode of a standard alone has.
+<tt>-D</tt> defines one.
+A macro which is given to the compiler to change the library
+(<tt>-D_GLIBCXX_USE_CXX11_ABI=0</tt>, <tt>-D_GLIBCXX_DEBUG</tt>) is given to the module by
+<tt>-D</tt> too, and is left as it is given; the other macros of the library which it changes
+are as they are without it.
+A macro of the library is defined as the library defines it, and a few of them by a macro which
+the module does not have: <tt>_GLIBCXX_USE_WEAK_REF</tt> is <tt>__GXX_WEAK__</tt>, which GCC
+predefines and <tt>-compiler-macros</tt> does not define, so a conditional which asks its
+value has 0 where G++ has 1, and <tt>-D__GXX_WEAK__=1</tt> gives it.
+These macros are those of one build of the library (its date, and what was found of the system
+when it was built), where those above are of a version of GCC: the module defines them only
+where the compiler which built the module has that very library, and none of them otherwise.
+</p>
+
+<p>
 The code of an interface file may include more ahead of a header, in a block which the
 preprocessor is not shown. The interface file then says so, where the block stands:
 </p>
@@ -529,9 +559,8 @@ The pragma defines what an <tt>#include</tt> of the header would at its place, a
 without <tt>-compiler-macros</tt>.
 The table is that of the library of GCC 16: a module which another version of GCC built
 defines none of these macros, as none was defined before, until
-<tt>Source/Preprocessor/make_library_macros.py</tt> has made the table with that compiler.
-What the library says of itself by other macros (<tt>__GLIBCXX__</tt>,
-<tt>_GLIBCXX_RELEASE</tt>) is not defined.
+<tt>Source/Preprocessor/make_library_macros.py</tt> has made the table with that compiler,
+which takes some four minutes.
 </p>
 
 <p>
