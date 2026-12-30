@@ -45,9 +45,11 @@ before it is set (at some 1.4 times the time of a run), build with `-XSwig4ada_B
 Installs to /usr/local.
 
 With Alire: the repository is the crate 'swig4ada' ('alire.toml'), which builds the same project. The crate depends on
-Alire's 'libgmp' and on the crate of the support packages; the PCRE2 library and cBound's 'gmp' project are no
-crates of Alire yet, and are found as above. The crate is declared for Linux, where it has been built (Arch, Debian 13
-and Ubuntu); cBound's 'gmp' needs GMP 6.3.0 or later, which Fedora 40 and CentOS Stream 10 have not.
+Alire's 'libgmp', on the PCRE2 library ('libpcre2') and on the crates 'cbound_gmp' (cBound's 'gmp') and
+'swig4ada_support'. The last three are submitted to Alire's community index and are not in it yet (2026-12-30): until
+they are, Alire says that they are missing, and builds where the PCRE2 library and the two projects are found as
+above. The crate is declared for Linux, where it has been built (Arch, Debian 13 and Ubuntu); cBound's 'gmp' needs GMP
+6.3.0 or later, which Fedora 40 and CentOS Stream 10 have not.
 
 - $ alr build                                 ~ Builds 'ada-build/swig4ada', with GNAT 12 or later.
 - $ alr exec -- swig4ada -ada -c++ foo.i      ~ Runs it, here or in a crate which depends on this one.
