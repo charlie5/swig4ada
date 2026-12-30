@@ -198,6 +198,7 @@ begin
 
       the_Making       : unbounded_String;   -- A function which makes its object in the place it is given, up to the name of
       is_made_in_Place : Boolean := False;   -- the class which it makes there, and whether the function is such a one.
+      the_Arguments    : unbounded_String;   -- What such a function gives the constructor of the class.
 
       function has_hidden_Destructor return Boolean
       --
@@ -421,8 +422,7 @@ begin
                                    & "}"                                                                                   & NL);
             end;
 
-         elsif         extend_Function = ""
-               and then is_a_cpp_constructed_Class (Self, Self.getCurrentClass)
+         elsif is_a_cpp_constructed_Class (Self, Self.getCurrentClass)
          then
             --  The function has the profile of a constructor of C++, as that of an abstract class has: it is given the
             --  place of its object, ahead of what the constructor takes, and makes the object there. Ada calls it so
@@ -437,11 +437,22 @@ begin
             --  The place is named as no parameter of the interface is. A class whose name is hidden is written with its
             --  keyword, which is given a name here, as it is where an object is returned.
             --
+            --  A constructor which '%extend' adds is a function of the wrapper which makes its object with 'new': the
+            --  object of the caller is made as a copy of that one, which is deleted then ('swig_ada_made_by_new' of the
+            --  library). Until 2026-12-30 its function returned the copy ('extern Whole ada_new_Whole_Whole__SWIG_1
+            --  (int)'), which Ada called as a constructor all the same: the two agree in how the call is made on this
+            --  machine, and not in what they declare, and link-time optimisation, which reads what each declares, left
+            --  the object unmade.
+            --
             declare
                the_Class  : constant String  := to_String (Self.current_lStr);
                is_Hidden  : constant Boolean := is_a_hidden_Tag (Self, +DOH_Pointer (get_Attribute (Self.getCurrentClass, "name")));
                the_Place  : constant String  := "swig_ada_self";
             begin
+               the_Arguments := (if extend_Function = ""
+                                 then construct_call_Args
+                                 else   "*swig_ada_made_by_new< " & the_Class & " > ("
+                                      & extend_Function & " (" & construct_call_Args & ")).object");
                the_Making     := +(  "extern void " & to_String (constructor_Symbol) & " (" & the_Class & " * " & the_Place
                                    & (if the_Parameters = "" then "" else ",   " & to_String (the_Parameters)) & ")"       & NL
                                    & "{"                                                                                   & NL
@@ -450,7 +461,7 @@ begin
                                    & (if is_Hidden then "  typedef " & the_Class & " swig_ada_class;"                      & NL
                                                    else "")
                                    & "  ::new (" & the_Place & ") " & (if is_Hidden then "swig_ada_class" else the_Class)
-                                   & " (" & to_String (construct_call_Args) & ");"                                         & NL
+                                   & " (" & to_String (the_Arguments) & ");"                                               & NL
                                    & "}"                                                                                   & NL);
 
                append (the_Making, "  ::new (" & the_Place & ") ");     -- The stand-in of the class, where it has one, is named after this.
@@ -461,7 +472,8 @@ begin
             append (construct_Call,  ignored_Code);
 
             if extend_Function /= ""
-            then   -- The function makes its object with 'new'. The object is copied, and then deleted.
+            then   -- The function makes its object with 'new'. The object is copied, and then deleted. (Of a class which C++
+                   -- does not construct: its function returns the structure, as Ada imports it.)
                append (construct_Call,    "  " & Self.current_lStr & " * made = " & extend_Function & " (" & construct_call_Args & ");" & NL
                                         & "  " & Self.current_lStr & "   the_object (*made);"                                           & NL
                                         & "  delete made;"                                                                             & NL
@@ -568,6 +580,12 @@ begin
                                                    & construct_Call & NL
                                                    & put_back_the_Macro (Self.getCurrentClass));
 
+               if         is_made_in_Place
+                 and then extend_Function /= ""
+               then
+                  Swig_fragment_emit (to_Doh ("SwigAdaMadeByNew"));     -- Asked for here, so that a wrapper which has no use of it is as it was.
+               end if;
+
                if not Self.only_the_Model
                then
                   Self.wrapper_Functions.append (a_wrapper_Function' (Symbol  => constructor_Symbol,
@@ -579,13 +597,13 @@ begin
 
                --  Where the class comes to have a stand-in, which is known once its members are, the function is written
                --  again, to make an object of that (see 'bind_constructors_of_abstract_Class'). It is kept for that as
-               --  it makes its object, so one which returns an object, or copies what '%extend' made, stays as it is.
+               --  it makes its object, so one which returns an object stays as it is.
                --
                if is_made_in_Place
                then
                   Self.Shim.Constructions.append (a_Construction'(Symbol    => constructor_Symbol,
                                                                   Making    => the_Making,
-                                                                  Arguments => construct_call_Args,
+                                                                  Arguments => the_Arguments,
                                                                   Place     => (if Self.only_the_Model then 0
                                                                                 else Natural (Self.wrapper_Functions.Length))));
                end if;

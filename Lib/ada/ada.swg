@@ -1598,6 +1598,30 @@ static inline const void *swig_ada_entry_of (const void *the_Object, std::ptrdif
 %}
 
 /* -----------------------------------------------------------------------------
+ * What a constructor which an interface file adds ('%extend') has made with 'new', held while the object of the caller
+ * is made as a copy of it in the place which Ada gives, and deleted then, whether the copy is made or throws (a
+ * fragment, as above). The function of such a constructor is so one which makes its object in its place, as that of
+ * every other constructor is, and returns nothing.
+ * ----------------------------------------------------------------------------- */
+
+%fragment ("SwigAdaMadeByNew", "header") %{
+#ifdef __cplusplus
+template <class T>
+struct swig_ada_made_by_new
+{
+  T *object;
+
+  explicit swig_ada_made_by_new (T *the_Object) : object (the_Object) {}
+  ~swig_ada_made_by_new () { delete object; }
+
+private:
+  swig_ada_made_by_new (const swig_ada_made_by_new &);
+  swig_ada_made_by_new &operator= (const swig_ada_made_by_new &);
+};
+#endif
+%}
+
+/* -----------------------------------------------------------------------------
  * The local of a wrapper which is of a type that an alias within a scope gives, where the alias is a reference, an array
  * or a constant of a type which the interface does not show ('namespace a { using R = inner::J &; }'): the core cannot
  * name that type from outside the scope ('a::inner::J' or '::inner::J'), and names the local through the alias, by these

@@ -663,14 +663,19 @@ is
                                                  then the_Constructor.construction_Arguments
                                                  else the_Constructor.construction_Names);             -- Those of the concrete class.
    begin
-      --  A constructor which '%extend' adds is no member of the class, and makes an object of the class itself: the
-      --  director is constructed from that object, which the construction function of the wrapper returns. (Until
-      --  2026-11-27 the director called a constructor of those parameters, which the class has not.)
+      --  A constructor which '%extend' adds is no member of the class, and makes an object of the class itself, with
+      --  'new': the director is constructed as a copy of that object, which is deleted then, as the construction
+      --  function of the class makes its own ('swig_ada_made_by_new' of the library; until 2026-12-30 that function
+      --  returned the copy, and the director was constructed from what it returned). (Until 2026-11-27 the director
+      --  called a constructor of those parameters, which the class has not.)
       --
       if the_Constructor.construction_is_Added
       then
+         Swig_fragment_emit (to_Doh ("SwigAdaMadeByNew"));
+
          append (Constructors,   "  " & the_Name & " (" & the_Constructor.construction_Parameters & ") : "
-                               & the_Base & " (" & the_Constructor.constructor_Symbol & " (" & the_Constructor.construction_Names & ")) {}" & NL);
+                               & the_Base & " (*swig_ada_made_by_new< " & the_Constructor.construction_Class & " > ("
+                               & the_Constructor.construction_Function & " (" & the_Constructor.construction_Arguments & ")).object) {}" & NL);
       else
          append (Constructors,   "  " & the_Name & " (" & the_Constructor.construction_Parameters & ") : "
                                & the_Base & " (" & Arguments & ") {}" & NL);

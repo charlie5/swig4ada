@@ -1020,8 +1020,9 @@ is
    --  The stand-in has one constructor, which takes whatever a constructor of the class does and gives it on. That is
    --  C++11: with an earlier standard the name of the stand-in is the class itself, and all is as it was.
    --
-   --  A constructor which '%extend' adds makes its object itself, of the class, and so does a class which is no more
-   --  than its members: neither is written again.
+   --  A constructor which '%extend' adds makes an object of the class itself, with 'new', which the stand-in is made a
+   --  copy of, as the object of the class was. A class which is no more than its members returns its object, and is
+   --  not written again.
    --
    is
       the_Stand_in : unbounded_String;

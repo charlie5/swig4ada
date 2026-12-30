@@ -377,6 +377,22 @@ template <typename T> T SwigValueInit() {
 SWIGINTERN std::vector< int > *new_std_vector_Sl_int_Sg___SWIG_2(size_t n){                                  // Made by a function, as the element type may have no default constructor.
                 return swig_ada_new_sized< std::vector< int > > (n);
             }
+
+#ifdef __cplusplus
+template <class T>
+struct swig_ada_made_by_new
+{
+  T *object;
+
+  explicit swig_ada_made_by_new (T *the_Object) : object (the_Object) {}
+  ~swig_ada_made_by_new () { delete object; }
+
+private:
+  swig_ada_made_by_new (const swig_ada_made_by_new &);
+  swig_ada_made_by_new &operator= (const swig_ada_made_by_new &);
+};
+#endif
+
 SWIGINTERN int const &std_vector_Sl_int_Sg__get(std::vector< int > *self,int i){
                 int size = int(self->size());
                 if (i>=0 && i<size)
@@ -632,12 +648,9 @@ extern "C" void ada_destruct_std__vector__int__ (std::vector< int > * self)
 }
 
 
-extern std::vector< int >    ada_new_int_vector_int_vector__SWIG_2(size_t   n)
+extern void ada_new_int_vector_int_vector__SWIG_2 (std::vector< int > * swig_ada_self,   size_t   n)
 {
-  std::vector< int > * made = new_std_vector_Sl_int_Sg___SWIG_2 (n);
-  std::vector< int >   the_object (*made);
-  delete made;
-  return the_object;
+  ::new (swig_ada_self) std::vector< int > (*swig_ada_made_by_new< std::vector< int > > (new_std_vector_Sl_int_Sg___SWIG_2 (n)).object);
 }
 
 
