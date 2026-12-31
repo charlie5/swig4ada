@@ -9,8 +9,8 @@
    The macros of the compiler itself ('__GNUC__') are at the end of the table, each marked as one, and are defined
    where the tool is asked for those too ('-compiler-macros', since 2026-12-20): a header which is told that GCC
    compiles it takes to GCC's extensions, of which the parser does not read every one. Those of what the compiler was
-   asked to do ('__OPTIMIZE__', '__SSE2__', '__PIC__') are not in the table, nor is a name which a program may use
-   ('linux', 'unix', 'i386').
+   asked to do ('__OPTIMIZE__', '__AVX2__', '__PIC__') are not in the table, nor is a name which a program may use
+   ('linux', 'unix', 'i386'); those of what every compile for the processor has ('__SSE2__') are, since 2027-01-01.
 
    The limits of the types are among them by the names which the two headers of the compiler give them as well
    ('INT_MAX' of '<limits.h>', 'UINTPTR_MAX' of '<stdint.h>'): a header includes one of the two and then asks ('#if
@@ -473,6 +473,29 @@ static const a_Macro the_Macros [] =
   OWN (__GCC_CONSTRUCTIVE_SIZE)
   OWN (__GCC_DESTRUCTIVE_SIZE)
   OWN_OF_CPP (__GXX_WEAK__)
+
+  /* What the processor has, where every compile for it has that: the vector unit of x86-64 and its older one, that
+     the real numbers are worked out in the first, and the instructions which save its state. A header chooses by one
+     what it declares and which of its files it reads (Boost's 'uuid/detail/config.hpp' takes 'uuid_x86.ipp' where
+     '__SSE2__' is defined and 'uuid_uint128.ipp' where it is not, and simde's 'simde-f16.h' has '_Float16' for its
+     real of 16 bits where it is, and a structure where it is not, by which the wrapper of its 'x86/sse2.h' did not
+     compile). 110 headers of this system outside the C++ library test one. Measured on 2027-01-01 with G++ 16.2:
+     '-march=native', '-mavx2' and '-march=x86-64-v3' add to the seven and take none away, and one goes only with an
+     option which takes a part of the processor away ('-mno-sse', '-mno-sse2', '-mno-mmx', '-mno-fxsr',
+     '-mgeneral-regs-only'), with '-mfpmath=387' and with '-m32', so they follow no option which a wrapper for x86-64
+     is ordinarily compiled with. What a compile has only where it is told a later processor ('__SSE3__', '__AVX__',
+     '__AVX2__') stays out of the table. On another processor the compiler has none of the seven, and none is defined;
+     Clang has six of them, and not '__MMX_WITH_SSE__'. (They were left out until vector types were types which are
+     not known, the same day: what they open in a header is of those, '__m128' and its like, which were bound as
+     their elements.) */
+
+  OWN (__SSE__)
+  OWN (__SSE2__)
+  OWN (__SSE_MATH__)
+  OWN (__SSE2_MATH__)
+  OWN (__MMX__)
+  OWN (__MMX_WITH_SSE__)
+  OWN (__FXSR__)
 
   { 0, 0, of_the_Platform }
 };
