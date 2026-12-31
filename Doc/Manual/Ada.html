@@ -380,9 +380,15 @@ out is checked.</td>
 <tr>
 <td>-std=c++20</td>
 <td>An option of SWIG's own, as <tt>-std=c++23</tt> is. Give it where the wrapper file is
-compiled as C++20 or later: a class with a constructor which is <tt>= default</tt> is then laid
-out otherwise as a base class. If the two differ, the checks of the layout say so when the
-wrapper file is compiled.</td>
+compiled as C++20 or later, as G++ 16 compiles it where it is given no standard (G++ up to 15
+then compiles as C++17): a character <tt>u8'c'</tt> is then a <tt>char8_t</tt>, which has no
+sign, and with <tt>-compiler-macros</tt> the macros are those of that standard.
+To GCC up to 15, a class with a constructor which is <tt>= default</tt> or <tt>= delete</tt>
+is laid out otherwise as a base class in C++20 than before it, which GCC 16 no longer does:
+the module lays such a class out as the compiler which built the module does, so with the
+option it differs only where that was GCC 15 or earlier.
+If the module and the compiler of the wrapper file differ in this, the checks of the layout say
+so when the wrapper file is compiled.</td>
 </tr>
 
 <tr>
