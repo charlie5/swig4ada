@@ -1789,6 +1789,17 @@ static void swig4ada_note_the_name(int token, int before, int before_that) {
   }
 }
 
+/* swig4ada: what the name which was read last is ('swig4ada_kind_of'), and nothing where a point or an arrow selects it
+   ('D ().MaxLanes ()', 'p->size ()'): the name of a member is of the class of what stands ahead of it, which the scanner does not know,
+   and not of the scope, where another declaration may have the name. (Until 2027-01-01 it was sought in the scope: with a function
+   'MaxLanes (D)' beside it, as Highway has, the '(' of 'Vec128<T, Repartition<T, D> ().MaxLanes ()>' was that of a call of that
+   function, which no rule takes after a member, and its 'ops/x86_128-inl.h' ended at a syntax error.) */
+static int swig4ada_kind_of_the_last_name(void) {
+  if (swig4ada_last_name.before == PERIOD || swig4ada_last_name.before == ARROW)
+    return 0;
+  return swig4ada_kind_of(swig4ada_last_name.text);
+}
+
 /* swig4ada: whether a '<' is a comparison, by the token ahead of it: after a value it is, and after a name it is where that names a
    value and no template, or where no '>' closes it, or, within a value, where a name or a number follows that '>'. After a member of
    what names a parameter of the template which is being declared it is too, where no 'template' stands ahead of the member and it is
@@ -1808,7 +1819,7 @@ static int swig4ada_is_less_than(int before) {
   case ID:
     if (swig4ada_last_name.is_template)
       return 0;
-    kind = (swig4ada_in_a_value > 0 || Scanner_stands_in_arguments(scan)) ? swig4ada_kind_of(swig4ada_last_name.text) : 0;
+    kind = (swig4ada_in_a_value > 0 || Scanner_stands_in_arguments(scan)) ? swig4ada_kind_of_the_last_name() : 0;
     if (kind & SWIG4ADA_TEMPLATE)
       return 0;
     if (kind == SWIG4ADA_VALUE)
@@ -1830,8 +1841,10 @@ static int swig4ada_is_a_call(int before) {
   int holds, follows, kind, callee = SWIG4ADA_TYPE;
   if (Scanner_stands_in_a_template(scan, 1) != 1)
     return 0;
+  if (before == ID && (swig4ada_last_name.before == PERIOD || swig4ada_last_name.before == ARROW))
+    return 0;     /* After the name of a member it is that of a call, which the grammar has as one by itself ('exprmem LPAREN'). */
   if (before == ID || before == GREATERTHAN)
-    callee = swig4ada_kind_of(swig4ada_last_name.text);
+    callee = swig4ada_kind_of_the_last_name();
   else if (!swig4ada_is_a_type_word(before))
     return 0;
   name = NewStringEmpty();
@@ -2000,7 +2013,7 @@ int yylex(void) {
 	     && before != CONST_QUAL && before != VOLATILE
 	     && (Scanner_is_an_operator(scan, before == ID || before == GREATERTHAN ? 1 : before == RPAREN && closed_after ? 2 : 0)
 		 || (before == ID && swig4ada_last_name.before != TYPENAME && Scanner_is_followed_by_a_bracket(scan)
-		     && Scanner_stands_in_a_template(scan, 0) == 1 && swig4ada_kind_of(swig4ada_last_name.text) == SWIG4ADA_VALUE))) {
+		     && Scanner_stands_in_a_template(scan, 0) == 1 && swig4ada_kind_of_the_last_name() == SWIG4ADA_VALUE))) {
     token = token == LAND ? LAND_OPERATOR : token == STAR ? STAR_OPERATOR : AND_OPERATOR;
   } else if (token == LESSTHAN && before == TEMPLATE) {
     Scanner_opens_parameters(scan);
