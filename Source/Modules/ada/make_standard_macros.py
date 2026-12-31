@@ -12,7 +12,10 @@
 #  out are '__cplusplus' and '__STDC_VERSION__', which the core defines from the standard, and '__STRICT_ANSI__', of
 #  the modes of ISO C alone, as the tool is told the standard and not the mode (GCC defines each of the others alike in
 #  '-std=c++20' and '-std=gnu++20'). A macro is of the compiler itself where its name is of GCC's ('__cpp_',
-#  '__GXX_', '__GNUC_'), and is defined for '-compiler-macros' alone; any other is of the platform and the standard.
+#  '__GXX_', '__GNUC_', and '__GCC_ATOMIC_' since 2027-01-01, when 'platform_macros.cxx' was given the compiler's
+#  macros of atomic operations: the one of them which follows the standard, '__GCC_ATOMIC_CHAR8_T_LOCK_FREE', was of
+#  the platform until then, and the only one of them which the tool defined), and is defined for '-compiler-macros'
+#  alone; any other is of the platform and the standard.
 #  The script fails where a macro which 'platform_macros.cxx' names differs between standards, as it belongs here then,
 #  and where a macro which is taken has parameters.
 #
@@ -35,7 +38,7 @@ Compilers = {"c": "gcc", "c++": "g++"}
 
 Left_out  = {"__cplusplus", "__STDC_VERSION__", "__STRICT_ANSI__"}
 
-Of_the_compiler = re.compile (r"^(__cpp_|__GXX_|__GNUC_)")
+Of_the_compiler = re.compile (r"^(__cpp_|__GXX_|__GNUC_|__GCC_ATOMIC_)")
 
 
 def the_Definitions (Language, Standard):

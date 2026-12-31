@@ -7,13 +7,13 @@
 
 static const swig4ada_standard_macro swig4ada_standard_macros[] = {
   {"__CHAR8_TYPE__", 0, 0, {0, 0, 0, 0, 0, "unsigned char"}},
-  {"__GCC_ATOMIC_CHAR8_T_LOCK_FREE", 0, 0, {0, 0, 0, 0, 0, "2"}},
+  {"__GCC_ATOMIC_CHAR8_T_LOCK_FREE", 0, 1, {0, 0, 0, 0, 0, "2"}},
   {"__GNUC_GNU_INLINE__", 0, 1, {"1", "1", 0, 0, 0, 0}},
   {"__GNUC_STDC_INLINE__", 0, 1, {0, 0, "1", "1", "1", "1"}},
   {"__STDC_UTF_16__", 0, 0, {0, 0, 0, "1", "1", "1"}},
   {"__STDC_UTF_32__", 0, 0, {0, 0, 0, "1", "1", "1"}},
   {"__CHAR8_TYPE__", 1, 0, {0, 0, 0, 0, "unsigned char", "unsigned char"}},
-  {"__GCC_ATOMIC_CHAR8_T_LOCK_FREE", 1, 0, {0, 0, 0, 0, "2", "2"}},
+  {"__GCC_ATOMIC_CHAR8_T_LOCK_FREE", 1, 1, {0, 0, 0, 0, "2", "2"}},
   {"__GNUC_GNU_INLINE__", 1, 1, {"1", 0, 0, 0, 0, 0}},
   {"__GNUC_STDC_INLINE__", 1, 1, {0, "1", "1", "1", "1", "1"}},
   {"__GXX_CONSTEXPR_ASM__", 1, 1, {0, "1", "1", "1", "1", "1"}},

@@ -427,6 +427,53 @@ static const a_Macro the_Macros [] =
 
   OWN_OF_CPP (_GNU_SOURCE)
 
+  /* What it has for atomic operations: the orders of memory which its builtins take, which of its types are free of
+     locks, and which widths its older builtins swap. A header chooses by one how it declares its atomic types (grpc's
+     'support/port_platform.h' takes its 'atm_gcc_atomic.h' where '__ATOMIC_RELAXED' is defined, and 'atm_gcc_sync.h'
+     where it is not), and the C++ library names two in its own macros ('_GLIBCXX_READ_MEM_BARRIER'). 83 headers of
+     this system test one. None follows an option of the compile: measured on 2027-01-01 with G++ 16.2 against 24
+     options and standards ('-O2', '-Os', '-ffast-math', '-fPIC', '-pthread', '-fopenmp', two sanitizers, '-mavx2',
+     '-mavx512f', '-march=native', '-mno-sse2', '-m32' and others), and in C as in C++. Not among them:
+     '__GCC_ATOMIC_CHAR8_T_LOCK_FREE', which the compiler has from C++20 and C23 alone ('standard_macros.h'), and
+     '__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16', which it has where it is told a processor ('-mcx16', '-march='). */
+
+  OWN (__ATOMIC_RELAXED)
+  OWN (__ATOMIC_CONSUME)
+  OWN (__ATOMIC_ACQUIRE)
+  OWN (__ATOMIC_RELEASE)
+  OWN (__ATOMIC_ACQ_REL)
+  OWN (__ATOMIC_SEQ_CST)
+  OWN (__ATOMIC_HLE_ACQUIRE)
+  OWN (__ATOMIC_HLE_RELEASE)
+  OWN (__GCC_ATOMIC_BOOL_LOCK_FREE)
+  OWN (__GCC_ATOMIC_CHAR_LOCK_FREE)
+  OWN (__GCC_ATOMIC_CHAR16_T_LOCK_FREE)
+  OWN (__GCC_ATOMIC_CHAR32_T_LOCK_FREE)
+  OWN (__GCC_ATOMIC_WCHAR_T_LOCK_FREE)
+  OWN (__GCC_ATOMIC_SHORT_LOCK_FREE)
+  OWN (__GCC_ATOMIC_INT_LOCK_FREE)
+  OWN (__GCC_ATOMIC_LONG_LOCK_FREE)
+  OWN (__GCC_ATOMIC_LLONG_LOCK_FREE)
+  OWN (__GCC_ATOMIC_POINTER_LOCK_FREE)
+  OWN (__GCC_ATOMIC_TEST_AND_SET_TRUEVAL)
+  OWN (__GCC_HAVE_SYNC_COMPARE_AND_SWAP_1)
+  OWN (__GCC_HAVE_SYNC_COMPARE_AND_SWAP_2)
+  OWN (__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4)
+  OWN (__GCC_HAVE_SYNC_COMPARE_AND_SWAP_8)
+
+  /* The version of its ABI of C++, by which a header tells what a class is laid out as and how a name is mangled, the
+     sizes by which it keeps objects of two threads apart or together ('std::hardware_destructive_interference_size'),
+     and that it has weak symbols, which the C++ library asks ('_GLIBCXX_USE_WEAK_REF'). Of the same measurement: the
+     first differs between compilers (1019 of G++ 14, 1020 of 15, 1021 of 16) and follows '-fabi-version=' alone, and
+     the last, which the compiler has for C++ alone, follows '-fno-weak' alone. Those which an ordinary compile is
+     given an option for stay out of the table: '__NO_INLINE__' ('-O2'), '__DEPRECATED' ('-Wno-deprecated'),
+     '__GCC_IEC_559' ('-ffast-math') and '__FLT_EVAL_METHOD__' ('-mfpmath='). */
+
+  OWN (__GXX_ABI_VERSION)
+  OWN (__GCC_CONSTRUCTIVE_SIZE)
+  OWN (__GCC_DESTRUCTIVE_SIZE)
+  OWN_OF_CPP (__GXX_WEAK__)
+
   { 0, 0, of_the_Platform }
 };
 
