@@ -2754,6 +2754,7 @@ begin
       run ("template_arguments");  -- Arguments of a template which are values, in every way of writing one.
       run ("named_constants");     -- Constants, lengths and casts which name what several scopes declare by one name.
       run ("layouts");             -- Unions, bit-fields and structures within structures.
+      run ("vector_types");        -- Vector types of the compiler ('vector_size'), of which what is of one is left out, and what stands beside it is bound.
       run ("strings");             -- Strings of the C++ standard library.
       run ("directives");          -- Directives which change a binding.
       run ("derived_layouts");     -- Classes whose members lie in the unused tail of a base class.
