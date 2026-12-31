@@ -970,7 +970,16 @@ void cparse_pragma(String *text) {
    "ada:align_as", for the Ada module to work out. An alias of C++ is a typedef in this ('using loose = long
    __attribute__ ((aligned (1)));'): the scanner tells of 'using' as it tells of 'typedef', and the rule of an
    alias takes what was stated. (Until 2026-12-18 neither was read, and a structure with a member of such a type
-   failed its check of layout.) */
+   failed its check of layout.)
+
+   'vector_size (n)' makes a vector type of the compiler of what it is stated of: 'typedef float v4sf __attribute__
+   ((vector_size (16)));' is of 16 bytes, aligned to 16, which the compiler passes in a register, and is no 'float'.
+   A typedef, or an alias, is given "ada:vector" by the same places as its alignment ('swig4ada_typedef_..._vector'),
+   and any other declaration within which it is stated (a variable, a member, or a function which takes or returns
+   one) is given it by the action which gives a name its label ('swig4ada_vector_stated', kept as the labels are,
+   and given to each name of the declaration, as one ahead of the names is of them all). The Ada module has no type
+   for one, and leaves out what is of it. (Until 2027-01-01 the attribute was passed over, and such a typedef was
+   bound as its element: libyuv's 'row.h' has thirteen.) */
 #define SWIG4ADA_TYPEDEF_NAMES 16
 static int swig4ada_typedef_open = 0;
 static int swig4ada_typedef_depth = 0;
@@ -982,12 +991,18 @@ static String *swig4ada_typedef_pending_as = 0;
 static String *swig4ada_typedef_all_as = 0;
 static String *swig4ada_typedef_own_as[SWIG4ADA_TYPEDEF_NAMES];
 static String *swig4ada_last_aligned_as = 0;
+static int swig4ada_typedef_pending_vector = 0;
+static int swig4ada_typedef_all_vector = 0;
+static int swig4ada_typedef_own_vector[SWIG4ADA_TYPEDEF_NAMES];
+static int swig4ada_vector_stated = 0;     /* Of a declaration which is no typedef. */
 
 static void swig4ada_forget_typedef_alignment(void) {
   int i;
   swig4ada_typedef_pending = 0;
   swig4ada_typedef_all = 0;
   swig4ada_typedef_name = 0;
+  swig4ada_typedef_pending_vector = 0;
+  swig4ada_typedef_all_vector = 0;
   Delete(swig4ada_typedef_pending_as);
   swig4ada_typedef_pending_as = 0;
   Delete(swig4ada_typedef_all_as);
@@ -996,6 +1011,7 @@ static void swig4ada_forget_typedef_alignment(void) {
     swig4ada_typedef_own[i] = 0;
     Delete(swig4ada_typedef_own_as[i]);
     swig4ada_typedef_own_as[i] = 0;
+    swig4ada_typedef_own_vector[i] = 0;
   }
 }
 
@@ -1067,6 +1083,7 @@ static void swig4ada_forget_asm_labels(void) {
     swig4ada_asm_own[i] = 0;
   }
   swig4ada_asm_ended = 0;
+  swig4ada_vector_stated = 0;     /* See 'cparse_attribute'. */
 }
 
 void cparse_asm_label(String *text) {
@@ -1162,6 +1179,8 @@ static void swig4ada_take_asm_labels(Node *first) {
       SetFlag(each, "ada:register");
     else if (swig4ada_asm_ended <= 1 && name < SWIG4ADA_TYPEDEF_NAMES && swig4ada_asm_own[name])
       Setattr(each, "ada:asm", swig4ada_asm_own[name]);
+    if (swig4ada_vector_stated && swig4ada_asm_ended <= 1)
+      SetFlag(each, "ada:vector");     /* A vector type of the compiler was stated within the declaration. */
     if (swig4ada_atomic_seen == 2)
       SetFlag(each, "ada:atomic");
     if (swig4ada_declares_inline())
@@ -1173,6 +1192,15 @@ static void swig4ada_take_asm_labels(Node *first) {
     swig4ada_atomic_seen = 0;
   if (swig4ada_inline_seen == 2 || swig4ada_inline_braces)
     swig4ada_inline_seen = 0;
+}
+
+/* A constructor is the declaration of no 'c_decl', so its own action gives it what its parameters stated of a vector
+   type of the compiler ('Edge (float x __attribute__ ((vector_size (16))));'), which would else be given to the
+   member that follows it. */
+static void swig4ada_take_vector_of_constructor(Node *n) {
+  if (n && swig4ada_vector_stated && swig4ada_asm_ended <= 1)
+    SetFlag(n, "ada:vector");
+  swig4ada_vector_stated = 0;
 }
 static Node *swig4ada_closed_class = 0;
 static int swig4ada_closed_enum = 0;
@@ -1378,6 +1406,14 @@ void cparse_token_seen(int is_class_key) {
     swig4ada_typedef_pending = 0;
     swig4ada_typedef_pending_as = 0;
   }
+  if (swig4ada_typedef_pending_vector) {
+    /* Likewise of 'vector_size': of the name before it, or of each name which the typedef declares. */
+    if ((is_class_key == 4 || is_class_key == 5) && swig4ada_typedef_name < SWIG4ADA_TYPEDEF_NAMES)
+      swig4ada_typedef_own_vector[swig4ada_typedef_name] = 1;
+    else
+      swig4ada_typedef_all_vector = 1;
+    swig4ada_typedef_pending_vector = 0;
+  }
   if (is_class_key == 3) {
     swig4ada_typedef_open = 1;
     swig4ada_typedef_depth = open_classes;
@@ -1428,6 +1464,7 @@ void cparse_attribute(String *text, int is_alignas) {
   int packed = 0;
   int aligned = 0;
   int unfollowed = 0;
+  int vector = 0;           /* 'vector_size' is stated. */
   int last_aligned = 0;     /* The last alignment which is stated, which is that of a typedef: -1 where it is no number. */
 
   Delete(swig4ada_last_aligned_as);
@@ -1500,10 +1537,24 @@ void cparse_attribute(String *text, int is_alignas) {
                    || (length == 20 && strncmp(word, "scalar_storage_order", 20) == 0)
                    || (length == 17 && strncmp(word, "no_unique_address", 17) == 0) || (length == 21 && strncmp(word, "__no_unique_address__", 21) == 0)) {
           unfollowed = 1;     /* Another layout, or another order of the bytes, than the module works out. */
+        } else if ((length == 11 && strncmp(word, "vector_size", 11) == 0) || (length == 15 && strncmp(word, "__vector_size__", 15) == 0)) {
+          vector = 1;
         }
       } else {
         c++;
       }
+    }
+  }
+
+  if (vector) {
+    /* A vector type of the compiler: of a typedef, which is told of with its alignment, or of another declaration,
+       which is told of with its labels. What else the attribute states is taken as ever, below. */
+    if (swig4ada_typedef_open && (swig4ada_open_bodies ? Len(swig4ada_open_bodies) : 0) == swig4ada_typedef_depth) {
+      swig4ada_typedef_pending_vector = 1;
+    } else {
+      if (swig4ada_asm_ended)
+	swig4ada_forget_asm_labels();     /* What was kept is of a declaration which has ended. */
+      swig4ada_vector_stated = 1;
     }
   }
 
@@ -1595,6 +1646,8 @@ static void swig4ada_take_typedef_alignment(Node *first, String *storage) {
 	SetInt(each, "ada:align", swig4ada_typedef_all);
       else if (swig4ada_typedef_all < 0)
 	Setattr(each, "ada:align_as", swig4ada_typedef_all_as);
+      if (swig4ada_typedef_all_vector || (name < SWIG4ADA_TYPEDEF_NAMES && swig4ada_typedef_own_vector[name]))
+	SetFlag(each, "ada:vector");
     }
   }
   swig4ada_forget_typedef_alignment();
@@ -1727,6 +1780,7 @@ static void swig4ada_open_class(Node *the_class) {
   if (swig4ada_const_ahead)
     SetFlag(the_class, "ada:const");
   swig4ada_const_ahead = 0;
+  swig4ada_vector_stated = 0;     /* One which the head of the class states ('struct is_vec<T __attribute__ ((vector_size (8)))>') is of no member. */
   if (swig4ada_leading_packed)
     SetFlag(the_class, "ada:packed");
   if (swig4ada_leading_aligned)
@@ -9933,6 +9987,7 @@ cpp_constructor_decl : storage_class type LPAREN parms RPAREN ctor_end {
 	      } else {
 		$$ = 0;
               }
+	      swig4ada_take_vector_of_constructor($$);     /* swig4ada */
 	      Delete($storage_class);
               }
               ;

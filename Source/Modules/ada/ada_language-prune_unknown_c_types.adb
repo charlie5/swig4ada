@@ -221,10 +221,15 @@ is
 
    function is_not_Known (the_Type : in c_Type.view) return String
    --
-   --  What a warning says of a type for which a declaration is left out: that it is not known, or that Ada would
-   --  reach through it an enumeration whose size is not known ('reaches_no_known_Size' of 'c_Type').
+   --  What a warning says of a type for which a declaration is left out: that it is not known, that Ada would
+   --  reach through it an enumeration whose size is not known ('reaches_no_known_Size' of 'c_Type'), or that it is
+   --  a vector type of the compiler, or a pointer to one ('is_a_Vector_of_the_Compiler', 2027-01-01).
    --
    is (if    the_Type.reaches_no_known_Size then "leads to an enumeration whose size is not known"
+       elsif the_Type.is_a_Vector_of_the_Compiler
+                                               then "is a vector type of the compiler, for which Ada has no type"
+       elsif the_Type.leads_to_a_Vector_of_the_Compiler
+                                               then "leads to a vector type of the compiler, for which Ada has no type"
        elsif derives_from_One (the_Type)       then "is derived from a class which is not known"
        else                                         "is not known");
 
@@ -393,7 +398,8 @@ is
          begin
             if i /= no_Index
             then
-               if          (for all Letter of to_String (Each.Name) => Letter not in '*' | '[' | '&')      -- Not a pointer to, or an array of, such a type,
+               if          not Each.is_a_Vector_with_no_Name                                              -- Not the vector type which a member states itself, of which its member tells,
+                 and then (for all Letter of to_String (Each.Name) => Letter not in '*' | '[' | '&')      -- nor a pointer to, or an array of, such a type,
                  and then not smart_Pointer (SwigType_Pointer (to_Doh (to_String (Each.Name)))).is_One     -- which would say the same again, nor a smart
                  and then not (         Each.c_type_Kind = function_Pointer                                -- pointer, of which a member is kept as storage,
                                and then (for some Letter of to_String (Each.Name) => Letter = '('))        -- nor a pointer to a function which no typedef

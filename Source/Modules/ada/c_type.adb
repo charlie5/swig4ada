@@ -53,6 +53,8 @@ is
                                             asked_Name             => <>,
                                             undefined_Name         => <>,
                                             is_a_Class_to_the_Compiler => False,
+                                            is_a_Vector_of_the_Compiler => False,
+                                            is_a_Vector_with_no_Name    => False,
                                             is_defined_Constant    => False,
                                             alignment_is_not_Known => False,
                                             length_is_not_Known    => False,
@@ -91,6 +93,8 @@ is
                                             asked_Name             => <>,
                                             undefined_Name         => <>,
                                             is_a_Class_to_the_Compiler => False,
+                                            is_a_Vector_of_the_Compiler => False,
+                                            is_a_Vector_with_no_Name    => False,
                                             is_defined_Constant    => False,
                                             alignment_is_not_Known => False,
                                             length_is_not_Known    => False,
@@ -485,6 +489,54 @@ is
    begin
       return Self.ultimate_base_Type.c_type_Kind in opaque_Struct | incomplete_Class;
    end is_declared_and_not_Defined;
+
+
+
+   procedure a_Vector_of_the_Compiler_is (Self : access Item;   Now : in Boolean;   with_no_Name : in Boolean := False)
+   is
+   begin
+      Self.my.is_a_Vector_of_the_Compiler := Now;
+      Self.my.is_a_Vector_with_no_Name    := Now and with_no_Name;
+   end a_Vector_of_the_Compiler_is;
+
+
+
+   function is_a_Vector_with_no_Name (Self : access Item) return Boolean
+   is
+   begin
+      return Self.my.is_a_Vector_with_no_Name;
+   end is_a_Vector_with_no_Name;
+
+
+
+   function is_a_Vector_of_the_Compiler (Self : access Item) return Boolean
+   is
+   begin
+      return Self.ultimate_base_Type.my.is_a_Vector_of_the_Compiler;
+   end is_a_Vector_of_the_Compiler;
+
+
+
+   function leads_to_a_Vector_of_the_Compiler (Self : access Item) return Boolean
+   is
+      the_Base : constant c_Type.view := Self.ultimate_base_Type;
+   begin
+      case the_Base.my.c_type_Kind
+      is
+         when type_Pointer =>
+            return          the_Base.my.accessed_Type /= null
+                   and then (        the_Base.my.accessed_Type.is_a_Vector_of_the_Compiler
+                             or else the_Base.my.accessed_Type.leads_to_a_Vector_of_the_Compiler);
+
+         when array_Type =>
+            return          the_Base.my.element_Type /= null
+                   and then (        the_Base.my.element_Type.is_a_Vector_of_the_Compiler
+                             or else the_Base.my.element_Type.leads_to_a_Vector_of_the_Compiler);
+
+         when others =>
+            return False;
+      end case;
+   end leads_to_a_Vector_of_the_Compiler;
 
 
 

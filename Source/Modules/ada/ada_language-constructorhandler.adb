@@ -142,6 +142,18 @@ begin
       end if;
    end;
 
+   if get_Attribute (the_Node, "ada:vector") /= null
+   then   -- A parameter of it states a vector type of the compiler, for which Ada has no type ('stated_Vector' of the module body).
+      if get_Attribute (the_Node, "defaultargs") = null     -- Said once, of the form of all its arguments.
+      then
+         warn (not_Bound,   "Unable to bind a constructor of class '" & Attribute (Self.getCurrentClass, "name")
+                          & "', as it takes a vector type of the compiler, for which Ada has no type.");
+      end if;
+
+      unindent_Log;
+      return SWIG_OK;
+   end if;
+
    if copies_what_cannot_be (the_Node, Self.getCurrentClass)
    then   -- The copy constructor which C++ would make, of a class which holds what cannot be copied: there is none.
       warn (not_Bound,   "Unable to bind the copy constructor of class '" & Attribute (Self.getCurrentClass, "name")

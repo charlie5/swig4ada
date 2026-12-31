@@ -215,6 +215,25 @@ is
    --
    --  True for such a class, and for an array of them: an object of the type holds one.
 
+   procedure a_Vector_of_the_Compiler_is (Self : access Item;   Now : in Boolean;   with_no_Name : in Boolean := False);
+   function  is_a_Vector_of_the_Compiler (Self : access Item) return Boolean;
+   function  is_a_Vector_with_no_Name    (Self : access Item) return Boolean;
+   --
+   --  True for a type which is not known because it is a vector type of the compiler, as it is or through its
+   --  typedefs ('typedef float v4sf __attribute__ ((vector_size (16)));', and '__m128' where the compiler's own
+   --  header is read): 16 bytes or more of its element, aligned to as many, which the compiler passes in a register.
+   --  Ada has no type for one, so it is a type which is not known ('Unknown'), and what is of it is left out as
+   --  what is of any such type is: this says why, for the warning. (Until 2027-01-01 the attribute was passed over,
+   --  and such a typedef was bound as its element, with nothing said.)
+   --
+   --  One 'with_no_Name' is the type which the model has for a member that states the attribute itself ('float v
+   --  __attribute__ ((vector_size (16)));'): no typedef names it, and its name is the module's own, so no warning
+   --  tells of the type, as the one of its member does.
+
+   function  leads_to_a_Vector_of_the_Compiler (Self : access Item) return Boolean;
+   --
+   --  True for a pointer to such a type, and for an array of them, at any depth: not known for the same reason.
+
    procedure a_Class_to_the_Compiler_is  (Self : access Item;   Now : in Boolean);
    function  is_a_Class_to_the_Compiler  (Self : access Item) return Boolean;
    --
@@ -767,6 +786,8 @@ private
          asked_Name        :        unbounded_String;                      -- See the function.
          undefined_Name    :        unbounded_String;                      -- See the function.
          is_a_Class_to_the_Compiler : Boolean := False;      -- Of a class which is declared and not defined (see the function).
+         is_a_Vector_of_the_Compiler : Boolean := False;     -- Of a type which is not known (see the function).
+         is_a_Vector_with_no_Name    : Boolean := False;     -- Such a one which no typedef names.
          is_defined_Constant :      Boolean    := False;
          alignment_is_not_Known :   Boolean    := False;     -- A typedef states one which is not worked out.
          length_is_not_Known    :   Boolean    := False;     -- An array type of which a dimension is not worked out.

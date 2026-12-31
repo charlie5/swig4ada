@@ -2796,6 +2796,42 @@ is
 
 
 
+   function stated_Vector (Self : access Item;   the_Node : in Node_Pointer) return SwigType_Pointer
+   --
+   --  The type of a member within whose declaration a vector type of the compiler is stated ('float v __attribute__
+   --  ((vector_size (16)));', which the parser notes on the node as "ada:vector": 'swig4ada_vector_stated' of
+   --  'parser.y'), and null where none is. It is one type which is not known, by the name '__vector', whatever the
+   --  elements are: the member is then left out, with the record of its class, as a member of a typedef of such a
+   --  type is ('make_it_a_Vector_of_the_Compiler' of the typedef handler). The core has the member as of its element.
+   --
+   is
+      use type DOH_Pointer;
+
+      Name : constant String := "__vector";
+   begin
+      if get_Attribute (the_Node, "ada:vector") = null
+      then
+         return null;
+      end if;
+
+      if not Self.swig_type_Map_of_c_type.contains (+Name)
+      then
+         declare
+            the_Vector : constant c_Type.view := c_Type.new_unknown_Type;
+         begin
+            the_Vector.nameSpace_is (Self.current_c_Namespace);
+            the_Vector.Name_is      (+Name);
+            the_Vector.a_Vector_of_the_Compiler_is (True, with_no_Name => True);
+
+            Self.register (the_Vector, doh_swigType (to_Doh (Name)));
+         end;
+      end if;
+
+      return SwigType_Pointer (to_Doh (Name));
+   end stated_Vector;
+
+
+
    overriding
    function cDeclaration (Self : access Item;
                           N    : in     Node_Pointer) return C.int
@@ -2804,10 +2840,35 @@ is
    --  imported class is (see 'begin_the_Model_alone'): a function is of the 'Binding' package of its module, whose
    --  context it is part of, and the value of a constant variable may be named by a declaration of this module.
    --
+   --  A declaration within which a vector type of the compiler is stated, and which is no typedef, is left out here
+   --  (2027-01-01; "ada:vector", see 'stated_Vector'): a function which takes or returns one, as the node does not
+   --  say which of its types it is of, and a variable which is no member of an object. A member is handed on, as
+   --  its class is to lose its record, and a typedef is the typedef handler's.
+   --
    is
+      use type C.int;
+      use type DOH_Pointer;
+
       Kept   : a_Modelling;
       Status : C.int;
+
+      Storage       : constant String  := Attribute (N, "storage");
+      is_a_Function : constant Boolean :=          get_Attribute (N, "decl") /= null
+                                          and then SwigType_isfunction (SwigType_Pointer (get_Attribute (N, "decl"))) /= 0;
    begin
+      if         get_Attribute (N, "ada:vector") /= null
+        and then ada.Strings.fixed.Index (Storage, "typedef") = 0
+        and then (        is_a_Function
+                  or else Self.c_class_Stack.is_Empty
+                  or else ada.Strings.fixed.Index (Storage, "static") /= 0)
+      then
+         locate (doh_Node (N));
+         warn (not_Bound,   "Unable to bind the " & (if is_a_Function then "function" else "variable") & " '" & Attribute (N, "name")
+                          & "', as " & (if is_a_Function then "it takes or returns" else "it is of")
+                          & " a vector type of the compiler, for which Ada has no type.");
+         return SWIG_OK;
+      end if;
+
       begin_the_Model_alone (Self, of_Node => N, Kept => Kept);
       Status := swigMod.Language.item (Self.all).cDeclaration (N);
       end_the_Model_alone (Self, Kept);
@@ -4813,9 +4874,11 @@ is
       --
       as_an_Array        : constant SwigType_Pointer := standard_Array (Self, SwigType_Pointer (get_Attribute (the_Node, "type")),
                                                                         Symtab_Pointer (get_Attribute (the_Node, "sym:symtab")));
-      swig_Type          :          SwigType_Pointer := (if as_an_Array /= null
-                                                         then as_an_Array
-                                                         else SwigType_Pointer (doh_Copy (doh_Item (get_Attribute (the_Node, "type")))));
+      swig_Type          :          SwigType_Pointer := (if    stated_Vector (Self, the_Node) /= null
+                                                         then  stated_Vector (Self, the_Node)     -- A vector type of the compiler, which is not known.
+                                                         elsif as_an_Array /= null
+                                                         then  as_an_Array
+                                                         else  SwigType_Pointer (doh_Copy (doh_Item (get_Attribute (the_Node, "type")))));
       swig_Type_is_array : constant Boolean          := SwigType_isArray   (swig_Type) /= 0;
       is_Pointer         : constant Boolean          := SwigType_isPointer (swig_Type) /= 0;
       variable_Name      : constant unbounded_String := +Attribute (the_Node, "sym:name");
@@ -6321,7 +6384,11 @@ is
                                                              and then get_Attribute (in_Scope, "symtab") /= null
                                                            then Symtab_Pointer (get_Attribute (in_Scope, "symtab"))
                                                            else Symtab_Pointer (get_Attribute (the_Node, "sym:symtab"))));
-      if as_an_Array /= null
+      if stated_Vector (Self, the_Node) /= null
+      then
+         the_swig_Type := stated_Vector (Self, the_Node);     -- A vector type of the compiler, as the member handler has it.
+
+      elsif as_an_Array /= null
       then
          the_swig_Type := as_an_Array;
 

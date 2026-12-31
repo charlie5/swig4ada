@@ -390,6 +390,57 @@ is
       end if;
    end name_as_Chosen;
 
+   procedure make_it_a_Vector_of_the_Compiler
+   --
+   --  A typedef which makes a vector type of the compiler ('typedef float v4sf __attribute__ ((vector_size (16)));',
+   --  which the parser notes as "ada:vector": 'cparse_attribute' of 'parser.y') is entered as a type which is not
+   --  known, so that what is of it is left out as what is of any such type is: a function which takes or returns
+   --  one, a variable, and a member, with the record of its class. Ada has no type for one: it is of 16 bytes or
+   --  more, aligned to as many, and the compiler passes it in a register, where it passes an array or a record of
+   --  as many elements otherwise. The core still takes the name for one of its element, which the module does not
+   --  ask of a name that is entered. (Until 2027-01-01 the attribute was passed over, and the typedef was a subtype
+   --  of its element, with nothing said: a structure which holds one failed its check of layout, a function which
+   --  takes one had a wrapper which does not compile, and a union whose other members have the size passed, wrong,
+   --  as OpenCL's 'cl_float4' would with '__SSE__' defined. libyuv's 'row.h' has thirteen such typedefs.)
+   --
+   is
+      the_Vector : constant c_Type.view := c_Type.new_unknown_Type;
+   begin
+      the_Vector.nameSpace_is (Self.current_c_Namespace);
+      the_Vector.a_Vector_of_the_Compiler_is (True);
+
+      if Self.c_class_Stack.is_Empty
+      then
+         the_Vector.Name_is (+Attribute (the_Node, "name"));
+         Self.register (the_Vector, the_doh_type_Name);
+      else
+         --  One which a class declares is entered by the name of its class, and by its whole scope, which is how
+         --  the core names it wherever a declaration names it ('simd::Around::s8'): a member or a parameter of any
+         --  other typedef of a class is of the type which the core says that it stands for, and this one stands for
+         --  its element to the core.
+         --
+         declare
+            by_its_Class : constant String := to_String (Self.current_c_Class.Name) & "::" & String'(+the_doh_type_Name);
+            its_Scope    : constant String := +doh_Item (Swig_symbol_qualified (the_Node));
+            its_Whole    : constant String := its_Scope & "::" & String'(+the_doh_type_Name);
+         begin
+            the_Vector.Name_is (+by_its_Class);
+            Self.register (the_Vector, doh_SwigType (to_Doh (by_its_Class)));
+
+            if         its_Scope /= ""
+              and then its_Whole /= by_its_Class
+              and then not Self.swig_type_Map_of_c_type.contains (+its_Whole)
+            then
+               enter_the_Type (Self, +its_Whole, the_Vector);
+            end if;
+         end;
+      end if;
+
+      Self.prior_c_Declaration := the_Vector.all'Access;
+   end make_it_a_Vector_of_the_Compiler;
+
+
+
    function is_of_a_standard_Class return Boolean
    --
    --  True for a typedef of a class of the C++ standard library ('std::vector<T>::const_reference'). The core must
@@ -436,6 +487,10 @@ begin
               and then ada.Strings.fixed.Index (String'(+the_doh_type_Name), "<(") /= 0)
    then
       dlog (+"Skipping typedef.");
+
+   elsif get_Attribute (the_Node, "ada:vector") /= null
+   then
+      make_it_a_Vector_of_the_Compiler;
 
    elsif C."/=" (SwigType_ismemberpointer (SwigType_Pointer (get_Attribute (the_Node, "type"))), 0)
    then
