@@ -179,6 +179,8 @@ begin
                                                                                           "and those which are classes");
       check (no_value (the_Place) = 5   and nor_this (the_Place'unchecked_Access, 10) = 16,
                                                                                           "but a function whose parameter has no name is a function");
+      check (after_the_members = 7   and after_the_members (3) = 3,                       "what follows a member which is called in an argument, beside a declaration of its name");
+      check (more (5) = 5   and spare = 9,                                                "and those declarations of the scope");
       check (after_them_all = 99,                                                         "what follows them all is bound");
    end what_follows_them;
 

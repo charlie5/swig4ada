@@ -7,6 +7,7 @@ with
      compiler_macros.Cm_typed,
      compiler_macros.Cm_counted,
      compiler_macros.Cm_apart,
+     compiler_macros.Cm_chosen,
 
      interfaces.C,
 
@@ -109,6 +110,22 @@ begin
       check (Cm_apart.Item'Object_Size / 8 = Integer (size_of_apart),      "a class which is laid out by them is the one which GCC compiles");
       check (apart_sum (the_Apart'unchecked_Access) = 71,                  "whose members C++ reads where Ada wrote them");
    end Its_ABI_and_its_weak_symbols;
+
+
+   What_the_processor_has :
+   declare
+      the_Chosen : aliased Cm_chosen.Item;
+   begin
+      check (CM_VECTOR_UNIT = compiled_vector_unit,                        "what the processor has of its vector unit is told of as the compiler has it");
+      check (CM_OLDER_UNIT = compiled_older_unit,                          "and so is its older unit, and that its state is saved");
+      check (CM_LATER_UNIT = 0 and compiled_later_unit = 0,                "what a compile has only where it is told a later processor is not told of");
+
+      the_Chosen.value := 2.5;
+      the_Chosen.after := char'Val (4);
+
+      check (Cm_chosen.Item'Object_Size / 8 = Integer (size_of_chosen),    "a class which a header shapes by the processor's unit is the one which GCC compiles");
+      check (chosen_sum (the_Chosen'unchecked_Access) = 6.5,               "whose members C++ reads where Ada wrote them");
+   end What_the_processor_has;
 
 
    What_is_told_of_the_compiler :

@@ -174,4 +174,29 @@ template <class T> struct Wrapped {};
 Wrapped<decltype (a_pointer<int ()> ())> *the_wrapped ();
 
 
+/* A member which is called in an argument, where the scope has a declaration of its name: the brackets are those of that call, and
+   the name of the member is not sought in the scope (Highway's 'Vec128<T, Repartition<T, D> ().MaxLanes ()>' beside its
+   'MaxLanes (D)', at which a run ended, 2027-01-01). Nor did a run read a member which is called with an argument, or with an
+   operator after the call. The value of such an argument is not worked out, so what is of such a type is left out, and told of. */
+
+struct Lane_tag                      { constexpr int lanes () const { return 4; }   constexpr int more (int n) const { return 4 + n; }   int spare = 2; };
+template <class T> struct Lanes_for  { constexpr int lanes () const { return sizeof (T); } };
+
+template <class D> constexpr int lanes (D)      { return 7; }     /* Of the names of the members, in the scope: a template of a function, */
+constexpr int                    more (int n)   { return n; }     /* a function                                                          */
+const int                        spare = 9;                       /* and a constant.                                                     */
+
+template <class D>          int by_a_member   (D d, Number<D ().lanes ()> n)              { return n.value (); }
+template <class D, class T> int by_a_template (D d, Number<Lanes_for<T> ().lanes ()> n)   { return n.value (); }
+inline int of_a_member      (Number<Lane_tag ().lanes ()> n)                              { return n.value (); }
+inline int with_an_argument (Number<Lane_tag ().more (2)> n)                              { return n.value (); }
+inline int and_a_sum        (Number<Lane_tag ().lanes () + 1> n)                          { return n.value (); }
+inline int and_a_product    (Number<Lane_tag ().lanes () * (2)> n)                        { return n.value (); }
+inline int of_two           (Number<Lane_tag ().more (2) + Lane_tag ().more (1)> n)       { return n.value (); }
+inline int by_an_arrow      (Lane_tag *t, Number<sizeof (t->spare)> n)                    { return n.value (); }
+struct Of_lanes : Number<Lane_tag ().lanes ()> {};
+struct Of_more  : Number<Lane_tag ().more (2) + 1> {};
+inline int after_the_members (int n = Lane_tag ().more (2) + more (1))                    { return n; }
+
+
 inline int after_them_all ()  { return 99; }

@@ -44,6 +44,7 @@ begin
    check (CC_LOCK_FREE = compiled_lock_free and compiled_lock_free > 0,  "which of its types are free of locks, and a width which its older builtins swap, are told of");
    check (CC_ABI = compiled_abi and compiled_abi >= 1002,                "the version of the ABI of C++ is told of in C, as GCC has it there");
    check (CC_WEAK = 0 and compiled_weak = 0,                             "and that it has weak symbols is not, as GCC has that for C++ alone");
+   check (CC_UNITS = compiled_units,                                     "what the processor has of its vector units is told of in C, as GCC has it there");
 
    Checks.finish;
 end Tester;

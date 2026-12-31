@@ -56,6 +56,15 @@ typedef struct { int lock;   int count;   int waiting;   char after; }   cc_coun
 #define CC_WEAK  0
 #endif
 
+/* What the processor has, where every compile for it has that, is told of in C as in C++ (2027-01-01). */
+
+#if defined __SSE__ && defined __SSE2__ && defined __SSE_MATH__ && defined __SSE2_MATH__ && defined __MMX__ && defined __MMX_WITH_SSE__ && defined __FXSR__
+#define CC_UNITS  (1000000 * __SSE__ + 100000 * __SSE2__ + 10000 * __SSE_MATH__ + 1000 * __SSE2_MATH__ + 100 * __MMX__ + 10 * __MMX_WITH_SSE__ + __FXSR__)
+#else
+#define CC_UNITS  0
+#endif
+
+static int compiled_units     (void)                      { return CC_UNITS; }
 static int atomic_by_builtins (void)                      { return CC_ATOMIC_BY_BUILTINS; }
 static int size_of_counted    (void)                      { return sizeof (cc_counted); }
 static int counted_sum        (const cc_counted *c)       { return (int) c->count + c->after; }

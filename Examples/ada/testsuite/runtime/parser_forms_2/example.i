@@ -53,3 +53,4 @@ Wrapped<decltype (a_pointer<int ()> ())> *the_wrapped ()  { return 0; }
 %template (Getter_int)    Getter<int Place::*>;
 %template (One_template)  Templates<Plain>;
 %template (Templates_3)   Templates<Plain, Kind, Is_small>;
+%template (by_a_tag)      by_a_member<Lane_tag>;

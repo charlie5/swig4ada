@@ -162,6 +162,44 @@ inline int size_of_apart    ()                                        { return s
 inline int apart_sum        (const Cm_apart *a)                       { return a->first + a->second + a->after; }
 
 
+/* What the processor has, where every compile for it has that (2027-01-01): the vector unit of x86-64 and its older one. A
+   header chooses by one what it declares: simde's 'simde-f16.h' has '_Float16' for its real of 16 bits where '__SSE2__' is
+   defined and a structure where it is not, and Boost's 'uuid' reads another file. Each is told of as the compiler which built
+   the tool has it, so on a processor which has none of them none is. What a compile has only where it is told a later
+   processor ('-mavx512f') is not told of. What such a branch then declares of the processor's vectors is left out, as a vector
+   type is one which is not known (the case 'vector_types'). */
+
+#if defined __SSE__ && defined __SSE2__ && defined __SSE_MATH__ && defined __SSE2_MATH__
+#define CM_VECTOR_UNIT  (1000 * __SSE__ + 100 * __SSE2__ + 10 * __SSE_MATH__ + __SSE2_MATH__)
+#else
+#define CM_VECTOR_UNIT  0
+#endif
+
+#if defined __MMX__ && defined __MMX_WITH_SSE__ && defined __FXSR__
+#define CM_OLDER_UNIT  (100 * __MMX__ + 10 * __MMX_WITH_SSE__ + __FXSR__)
+#else
+#define CM_OLDER_UNIT  0
+#endif
+
+#ifdef __AVX512F__
+#define CM_LATER_UNIT  1
+#else
+#define CM_LATER_UNIT  0
+#endif
+
+#ifdef __SSE2__
+struct Cm_chosen { double value;   char after; };     // The shape which a header has for the processor's unit,
+#else
+struct Cm_chosen { float value;   char after; };      // and the one which it has without.
+#endif
+
+inline int    compiled_vector_unit ()                                 { return CM_VECTOR_UNIT; }
+inline int    compiled_older_unit  ()                                 { return CM_OLDER_UNIT; }
+inline int    compiled_later_unit  ()                                 { return CM_LATER_UNIT; }
+inline int    size_of_chosen       ()                                 { return sizeof (Cm_chosen); }
+inline double chosen_sum           (const Cm_chosen *c)               { return c->value + c->after; }
+
+
 /* What else G++ defines of itself: that it is the compiler of C++, and all of the C library. */
 
 #if defined __GNUG__ && defined _GNU_SOURCE
