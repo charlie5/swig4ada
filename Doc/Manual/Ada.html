@@ -268,7 +268,8 @@ So are forms of C and C++ at which SWIG 4.5.1 itself ends with a syntax error: a
 which is a value (<tt>enum { less = M &lt; Y };</tt>), a comparison, a call, a cast, an
 <tt>&amp;&amp;</tt>, a product or the type of a constant function in the arguments of a template
 (<tt>Holds&lt;sizeof (T) &lt; 4&gt;</tt>, <tt>Holds&lt;is_set () || a&gt;</tt>,
-<tt>Array&lt;T, Rows * Columns&gt;</tt>), a default of a template's parameter which is a pointer or a
+<tt>Array&lt;T, Rows * Columns&gt;</tt>), a member which is called there
+(<tt>Array&lt;T, Shape ().rows () + 1&gt;</tt>), a default of a template's parameter which is a pointer or a
 reference (<tt>class P = T *</tt>), a value in round brackets (<tt>const int size (10);</tt>,
 which is a constant of Ada), <tt>noexcept</tt> after the type of a function, a lambda in a
 default argument or another value, a
@@ -406,8 +407,9 @@ result on before C++17.</td>
 <td>Define the macros by which GCC tells what it is (<tt>__GNUC__</tt>,
 <tt>__GNUC_MINOR__</tt>, and in C++ <tt>__EXCEPTIONS</tt>, <tt>__GXX_RTTI</tt> and
 <tt>_GNU_SOURCE</tt>), what it has for atomic operations (<tt>__ATOMIC_RELAXED</tt>,
-<tt>__GCC_ATOMIC_INT_LOCK_FREE</tt>) and the version of its ABI of C++
-(<tt>__GXX_ABI_VERSION</tt>), and those of <tt>-platform-macros</tt>, each as the compiler
+<tt>__GCC_ATOMIC_INT_LOCK_FREE</tt>), the version of its ABI of C++
+(<tt>__GXX_ABI_VERSION</tt>) and what every compile for the processor has
+(<tt>__SSE2__</tt>), and those of <tt>-platform-macros</tt>, each as the compiler
 which built SWIG has it, and answer the operators of GCC's own (<tt>__has_attribute</tt>,
 <tt>__has_builtin</tt>, <tt>__has_feature</tt>, <tt>__has_extension</tt>).
 By default none is defined.</td>
@@ -517,14 +519,34 @@ It defines the version of GCC's ABI of C++ too (<tt>__GXX_ABI_VERSION</tt>), the
 which GCC keeps the objects of two threads apart or together
 (<tt>__GCC_DESTRUCTIVE_SIZE</tt>, <tt>__GCC_CONSTRUCTIVE_SIZE</tt>), and in C++ that GCC has
 weak symbols (<tt>__GXX_WEAK__</tt>).
-None of these follows an option which the wrapper file is ordinarily compiled with.
+And it defines what the processor has, where every compile for that processor has it: on
+x86-64 its vector unit (<tt>__SSE__</tt>, <tt>__SSE2__</tt>, and <tt>__SSE_MATH__</tt> and
+<tt>__SSE2_MATH__</tt>, as the real numbers are worked out there), its older one
+(<tt>__MMX__</tt>, <tt>__MMX_WITH_SSE__</tt>) and <tt>__FXSR__</tt>.
+A header which chooses by one what it declares, or which of its files it reads
+(<tt>#if defined (__GNUC__) &amp;&amp; defined (__SSE2__)</tt>), is then read as GCC compiles
+it.
+What such a branch declares of the processor's vector types (<tt>__m128</tt>,
+<tt>__m128i</tt>) is left out, with a warning: the compiler's own header of them
+(<tt>&lt;xmmintrin.h&gt;</tt>) stands in a folder of the compiler, which is read where
+<tt>-I</tt> names it, and a vector type is one which is not known wherever it is declared
+(see <a href="#Ada_variables">Variables and constants</a>).
+On another processor GCC has none of the seven, and none is defined.
+None of these follows an option which the wrapper file is ordinarily compiled with: one of the
+seven of the processor goes only with an option which takes a part of the processor away
+(<tt>-mno-sse</tt>, <tt>-mno-sse2</tt>, <tt>-mno-mmx</tt>, <tt>-mno-fxsr</tt>,
+<tt>-mgeneral-regs-only</tt>), with <tt>-mfpmath=387</tt> and with <tt>-m32</tt>,
+and an interface file whose wrapper is compiled so takes one away ahead of its headers
+(<tt>#undef __SSE2__</tt>).
 Not defined are the macros which do follow one, as the module is not told how the wrapper file
 is compiled: <tt>__OPTIMIZE__</tt> and <tt>__NO_INLINE__</tt> (<tt>-O2</tt>),
 <tt>__DEPRECATED</tt>, <tt>__GCC_IEC_559</tt> (<tt>-ffast-math</tt>), <tt>__PIC__</tt>,
 <tt>__FLT_EVAL_METHOD__</tt>, <tt>__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16</tt>
-(<tt>-mcx16</tt>, <tt>-march</tt>) and those of what the processor has (<tt>__SSE2__</tt>,
-<tt>__AVX__</tt>).
-<tt>-D</tt> defines one (<tt>-D__SSE2__=1</tt>).
+(<tt>-mcx16</tt>, <tt>-march</tt>) and those of what a later processor has, which a compile
+has where it is told of one (<tt>__SSE3__</tt>, <tt>__AVX__</tt>, <tt>__AVX2__</tt>;
+<tt>-march</tt>, <tt>-mavx2</tt>).
+<tt>-D</tt> defines one (<tt>-D__AVX2__=1</tt>).
+(Until 2027-01-01 the seven were not defined either.)
 </p>
 
 <p>
