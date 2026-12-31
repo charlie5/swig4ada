@@ -81,6 +81,7 @@ begin
       check (lm_value (the_Seen'unchecked_Access) = 7,                                        "and C++ reads its member");
 
       check (LM_ASSERTIONS = 0,                                                               "a macro which follows how the wrapper is compiled is not defined");
+      check (LM_WEAK       = compiled_weak       and compiled_weak       = 1,                 "a macro of the library which names one that the compiler predefines stands for what the compiler has");
    end The_macros_of_the_library_itself;
 
 

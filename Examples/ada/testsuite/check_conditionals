@@ -610,17 +610,17 @@ def check_the_Library ():
     #  the macros of the library alone, so a macro whose text names another which the tool has not stands for
     #  something else to the tool than to the compiler. Those are named here, each with what it names, and no
     #  other may differ: a macro which comes to (of a later library) is to be looked at, and named or left out of
-    #  the table. ('known-faults-2.md' says what a header sees of each.)
+    #  the table. ('known-faults-2.md' says what a header sees of each.) (Until 2027-01-01 there were nine: three
+    #  name a macro which GCC predefines, '__ATOMIC_ACQUIRE', '__ATOMIC_RELEASE' and '__GXX_WEAK__', which the tool
+    #  has had with '-compiler-macros' since, so '_GLIBCXX_READ_MEM_BARRIER', '_GLIBCXX_WRITE_MEM_BARRIER' and
+    #  '_GLIBCXX_USE_WEAK_REF' are held against the compiler as every other is.)
     #
     Names_what_the_tool_has_not = {"_GLIBCXX_BUFSIZ":                          "'BUFSIZ', of <stdio.h>",
                                    "_GLIBCXX_GTHRW":                           "'__gthrw', of the library's own header of threads",
                                    "_GLIBCXX_HAS_BUILTIN":                     "'__has_builtin', which the tool answers within a conditional alone",
                                    "_GLIBCXX_USE_BUILTIN_TRAIT":               "'__has_builtin', likewise",
                                    "_GLIBCXX_NO_OBSOLETE_ISINF_ISNAN_DYNAMIC": "'__GLIBC_PREREQ', of the C library's <features.h>",
-                                   "_GLIBCXX_READ_MEM_BARRIER":                "'__ATOMIC_ACQUIRE', which GCC predefines and '-compiler-macros' has not",
-                                   "_GLIBCXX_WRITE_MEM_BARRIER":               "'__ATOMIC_RELEASE', likewise",
-                                   "_GLIBCXX_USE_TBB_PAR_BACKEND":             "'__has_include (<tbb/tbb.h>)', which the tool answers within a conditional, by its own path",
-                                   "_GLIBCXX_USE_WEAK_REF":                    "'__GXX_WEAK__', which GCC predefines and '-compiler-macros' has not"}
+                                   "_GLIBCXX_USE_TBB_PAR_BACKEND":             "'__has_include (<tbb/tbb.h>)', which the tool answers within a conditional, by its own path"}
 
     Script = open (os.path.join (Root, "Source", "Preprocessor", "make_library_macros.py")).read ()
     Ways   = [["-std=gnu++"]] + ast.literal_eval (re.search (r"^Options = (\[.*?\]\])$", Script, re.M | re.S).group (1))

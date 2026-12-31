@@ -27,6 +27,44 @@ static int size_of_chosen (void)                          { return sizeof (struc
 static int chosen_sum     (const struct cc_chosen *c)     { return (int) c->wide + c->bytes [2] + c->after; }
 
 
+/* What GCC has for atomic operations, which it has in C as in C++ (2027-01-01): a header takes its builtins where the orders of
+   memory which they take are named (grpc's 'port_platform.h' takes its 'atm_gcc_atomic.h' so, and 'atm_gcc_sync.h' otherwise),
+   and numbers its own orders by them. The version of the ABI of C++ is told of in C too, as GCC has it there, and that it has
+   weak symbols is not, as GCC has that for C++ alone. */
+
+#if defined __GNUC__ && defined __ATOMIC_RELAXED
+typedef struct { volatile long count;   char after; }             cc_counted;
+#define CC_ATOMIC_BY_BUILTINS  1
+#define CC_ORDERS              (__ATOMIC_RELAXED + 10 * __ATOMIC_CONSUME + 100 * __ATOMIC_ACQUIRE + 1000 * __ATOMIC_RELEASE + 10000 * __ATOMIC_ACQ_REL + 100000 * __ATOMIC_SEQ_CST)
+#define CC_LOCK_FREE           (__GCC_ATOMIC_INT_LOCK_FREE + 10 * __GCC_ATOMIC_LLONG_LOCK_FREE + 100 * __GCC_ATOMIC_POINTER_LOCK_FREE + 1000 * __GCC_HAVE_SYNC_COMPARE_AND_SWAP_8)
+#else
+typedef struct { int lock;   int count;   int waiting;   char after; }   cc_counted;
+#define CC_ATOMIC_BY_BUILTINS  0
+#define CC_ORDERS              -1
+#define CC_LOCK_FREE           -1
+#endif
+
+#ifdef __GXX_ABI_VERSION
+#define CC_ABI  __GXX_ABI_VERSION
+#else
+#define CC_ABI  0
+#endif
+
+#ifdef __GXX_WEAK__
+#define CC_WEAK  1
+#else
+#define CC_WEAK  0
+#endif
+
+static int atomic_by_builtins (void)                      { return CC_ATOMIC_BY_BUILTINS; }
+static int size_of_counted    (void)                      { return sizeof (cc_counted); }
+static int counted_sum        (const cc_counted *c)       { return (int) c->count + c->after; }
+static int compiled_orders    (void)                      { return CC_ORDERS; }
+static int compiled_lock_free (void)                      { return CC_LOCK_FREE; }
+static int compiled_abi       (void)                      { return CC_ABI; }
+static int compiled_weak      (void)                      { return CC_WEAK; }
+
+
 /* The name of what is declared for the linker, as the C library gives it to GCC alone ('__REDIRECT' of <sys/cdefs.h>): to another
    compiler it defines a macro of the name, and the function which is called is another. */
 

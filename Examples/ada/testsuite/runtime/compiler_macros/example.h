@@ -82,6 +82,86 @@ inline int both_are_told   ()                                         { return C
 inline int typed_after     (const Cm_typed *t)                        { return t->after; }
 
 
+/* What GCC has for atomic operations (2027-01-01): a header takes the builtins of the compiler for its atomic type where the
+   compiler names the orders of memory which they take, and a lock where it does not (wolfSSL's 'wc_port.h', grpc's
+   'port_platform.h'); numbers its own orders by them (MariaDB's 'gcc_builtins.h'); and asks which types are free of locks
+   (Boost's 'caps_gcc_atomic.hpp'). */
+
+#if defined __GNUC__ && defined __ATOMIC_RELAXED
+typedef volatile int Cm_count;
+struct Cm_counted { Cm_count count;   char after; };
+#define CM_ATOMIC_BY_BUILTINS  1
+#else
+struct Cm_counted { long lock;   int count;   int waiting;   char after; };
+#define CM_ATOMIC_BY_BUILTINS  0
+#endif
+
+#ifdef __ATOMIC_SEQ_CST
+enum Cm_order { cm_relaxed = __ATOMIC_RELAXED,   cm_consume = __ATOMIC_CONSUME,   cm_acquire = __ATOMIC_ACQUIRE,
+                cm_release = __ATOMIC_RELEASE,   cm_acq_rel = __ATOMIC_ACQ_REL,   cm_seq_cst = __ATOMIC_SEQ_CST };
+#define CM_HLE         (__ATOMIC_HLE_ACQUIRE + __ATOMIC_HLE_RELEASE)
+#define CM_LOCK_FREE   (  __GCC_ATOMIC_BOOL_LOCK_FREE         +       10 * __GCC_ATOMIC_CHAR_LOCK_FREE   +      100 * __GCC_ATOMIC_CHAR16_T_LOCK_FREE  \
+                        +     1000 * __GCC_ATOMIC_CHAR32_T_LOCK_FREE  +    10000 * __GCC_ATOMIC_WCHAR_T_LOCK_FREE  +   100000 * __GCC_ATOMIC_SHORT_LOCK_FREE  \
+                        +  1000000 * __GCC_ATOMIC_INT_LOCK_FREE       + 10000000 * __GCC_ATOMIC_LONG_LOCK_FREE     + 100000000 * __GCC_ATOMIC_LLONG_LOCK_FREE)
+#define CM_OF_POINTERS (__GCC_ATOMIC_POINTER_LOCK_FREE + 10 * __GCC_ATOMIC_TEST_AND_SET_TRUEVAL)
+#else
+enum Cm_order { cm_relaxed = 10,   cm_consume,   cm_acquire,   cm_release,   cm_acq_rel,   cm_seq_cst };
+#define CM_HLE         -1
+#define CM_LOCK_FREE   -1
+#define CM_OF_POINTERS -1
+#endif
+
+#if defined __GCC_HAVE_SYNC_COMPARE_AND_SWAP_1 && defined __GCC_HAVE_SYNC_COMPARE_AND_SWAP_2 && defined __GCC_HAVE_SYNC_COMPARE_AND_SWAP_4 && defined __GCC_HAVE_SYNC_COMPARE_AND_SWAP_8
+#define CM_SWAPS_EACH_WIDTH  1
+#else
+#define CM_SWAPS_EACH_WIDTH  0
+#endif
+
+inline int atomic_by_builtins ()                                      { return CM_ATOMIC_BY_BUILTINS; }
+inline int size_of_counted    ()                                      { return sizeof (Cm_counted); }
+inline int counted_sum        (const Cm_counted *c)                   { return c->count + c->after; }
+inline int order_of           (int n)                                 { static const Cm_order all [] = { cm_relaxed, cm_consume, cm_acquire, cm_release, cm_acq_rel, cm_seq_cst };   return all [n]; }
+inline int compiled_hle       ()                                      { return CM_HLE; }
+inline int compiled_lock_free ()                                      { return CM_LOCK_FREE; }
+inline int compiled_pointers  ()                                      { return CM_OF_POINTERS; }
+inline int swaps_each_width   ()                                      { return CM_SWAPS_EACH_WIDTH; }
+
+
+/* The version of its ABI of C++, by which a header says what it was built for (the signature of wxWidgets' 'build.h', which a
+   program is held against as it starts), that it has weak symbols, and the size by which it keeps the objects of two threads
+   apart, which lays out a class. */
+
+#if defined __GXX_ABI_VERSION && __GXX_ABI_VERSION >= 1002
+#define CM_ABI  __GXX_ABI_VERSION
+#elif defined __GNUG__
+#define CM_ABI  __GNUC__
+#else
+#define CM_ABI  0
+#endif
+
+#if __GXX_WEAK__
+#define CM_WEAK  1
+#else
+#define CM_WEAK  0
+#endif
+
+#ifdef __GCC_DESTRUCTIVE_SIZE
+#define CM_KEPT_APART   __GCC_DESTRUCTIVE_SIZE
+#define CM_NEARBY  __GCC_CONSTRUCTIVE_SIZE
+#else
+#define CM_KEPT_APART   48
+#define CM_NEARBY  48
+#endif
+
+struct Cm_apart { char first;   char between [CM_KEPT_APART - 1];   char second;   char rest [CM_NEARBY];   char after; };
+
+inline int compiled_abi     ()                                        { return CM_ABI; }
+inline int compiled_weak    ()                                        { return CM_WEAK; }
+inline int compiled_apart   ()                                        { return 1000 * CM_KEPT_APART + CM_NEARBY; }
+inline int size_of_apart    ()                                        { return sizeof (Cm_apart); }
+inline int apart_sum        (const Cm_apart *a)                       { return a->first + a->second + a->after; }
+
+
 /* What else G++ defines of itself: that it is the compiler of C++, and all of the C library. */
 
 #if defined __GNUG__ && defined _GNU_SOURCE

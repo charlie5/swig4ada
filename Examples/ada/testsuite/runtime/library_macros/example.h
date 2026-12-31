@@ -194,6 +194,17 @@ struct Lm_seen { char none; };
 #define LM_ASSERTIONS 0
 #endif
 
+/* A macro of the library whose text names one which the compiler predefines ('_GLIBCXX_USE_WEAK_REF' is '__GXX_WEAK__', and
+   '_GLIBCXX_READ_MEM_BARRIER' names '__ATOMIC_ACQUIRE') stands for what the compiler has, as the tool has had those with
+   '-compiler-macros' since 2027-01-01. Until then the first was 0 to the tool, and 1 to G++. */
+
+#if _GLIBCXX_USE_WEAK_REF
+#define LM_WEAK 1
+#else
+#define LM_WEAK 0
+#endif
+
+inline int  compiled_weak       ()                 { return LM_WEAK; }
 inline int  compiled_is_gccs    ()                 { return LM_IS_GCCS; }
 inline long compiled_date       ()                 { return LM_DATE; }
 inline int  compiled_is_another ()                 { return LM_IS_ANOTHER; }

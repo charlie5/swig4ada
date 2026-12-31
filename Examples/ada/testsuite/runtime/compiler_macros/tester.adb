@@ -5,6 +5,8 @@ with
      compiler_macros.Cm_worded,
      compiler_macros.Cm_failure,
      compiler_macros.Cm_typed,
+     compiler_macros.Cm_counted,
+     compiler_macros.Cm_apart,
 
      interfaces.C,
 
@@ -62,6 +64,51 @@ begin
       check (Cm_typed.Item'Object_Size / 8 = Integer (size_of_typed)
              and typed_after (the_Typed'unchecked_Access) = 5,             "and so is one which holds the type of an object");
    end What_GCC_may_be_asked_to_do_without;
+
+
+   What_GCC_has_for_atomic_operations :
+   declare
+      the_Counted : aliased Cm_counted.Item;
+      the_Orders  : constant array (0 .. 5) of Cm_order := [cm_relaxed, cm_consume, cm_acquire, cm_release, cm_acq_rel, cm_seq_cst];
+   begin
+      check (CM_ATOMIC_BY_BUILTINS = atomic_by_builtins
+             and atomic_by_builtins = 1,                                   "a header which takes GCC's builtins for its atomic type, where the orders of memory are named, takes them");
+
+      the_Counted.count := 30;
+      the_Counted.after := char'Val (7);
+
+      check (Cm_counted.Item'Object_Size / 8 = Integer (size_of_counted),  "and its class is the one which GCC compiles");
+      check (counted_sum (the_Counted'unchecked_Access) = 37,              "whose members C++ reads where Ada wrote them");
+
+      for Each in the_Orders'Range
+      loop
+         check (Cm_order'Enum_Rep (the_Orders (Each)) = order_of (int (Each))
+                and order_of (int (Each)) = int (Each),                    "an order of memory has the number which GCC gives it:" & Each'Image);
+      end loop;
+
+      check (CM_HLE = compiled_hle and compiled_hle > 0,                   "and so have the two of its orders which elide a lock");
+      check (CM_LOCK_FREE = compiled_lock_free and compiled_lock_free > 0, "which of its types are free of locks is told of, for nine of them");
+      check (CM_OF_POINTERS = compiled_pointers and compiled_pointers > 0, "and for a pointer, with what a flag which is set holds");
+      check (CM_SWAPS_EACH_WIDTH = swaps_each_width
+             and swaps_each_width = 1,                                     "and the widths which its older builtins swap");
+   end What_GCC_has_for_atomic_operations;
+
+
+   Its_ABI_and_its_weak_symbols :
+   declare
+      the_Apart : aliased Cm_apart.Item;
+   begin
+      check (CM_ABI = compiled_abi and compiled_abi >= 1002,               "the version of the ABI of C++ is that of the compiler which built the tool");
+      check (CM_WEAK = compiled_weak and compiled_weak = 1,                "that it has weak symbols is told of");
+      check (1000 * CM_KEPT_APART + CM_NEARBY = compiled_apart,            "the sizes by which it keeps objects apart and together are told of");
+
+      the_Apart.first  := char'Val (1);
+      the_Apart.second := char'Val (20);
+      the_Apart.after  := char'Val (50);
+
+      check (Cm_apart.Item'Object_Size / 8 = Integer (size_of_apart),      "a class which is laid out by them is the one which GCC compiles");
+      check (apart_sum (the_Apart'unchecked_Access) = 71,                  "whose members C++ reads where Ada wrote them");
+   end Its_ABI_and_its_weak_symbols;
 
 
    What_is_told_of_the_compiler :
