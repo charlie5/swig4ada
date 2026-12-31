@@ -538,6 +538,11 @@ is
    --  Whether a class derived from it may use its unused tail.
    --
    is
+      --  Whether the compiler which built the tool has a class which is derived from one with a constructor that is left
+      --  to the compiler, or deleted, begin in the tail of that base where it compiles them as C++20: GCC did up to 15,
+      --  and from 16 it lays such a class out at every standard as it does at C++17 ('layout_rules.cxx', which asks it).
+      --
+      function tail_is_freed_in_Cpp_20 return C.int     with Import, Convention => C, External_Name => "swig4ada_tail_is_freed_in_cpp_20";
    begin
       --  Note whether the class is more than a plain structure, as C++ lays one out. A class derived from one which
       --  is may have members in its unused tail, where one derived from a plain structure begins after the whole of it.
@@ -574,9 +579,11 @@ is
                   is_Given    : constant Boolean := Attribute (the_Child, "value") not in "default" | "delete";     -- Not left to the compiler.
 
                   --  A constructor which the class declares, or a template of one: the core adds those which the compiler provides.
-                  --  One which is left to the compiler, or deleted, counts where it is 'explicit', and whatever it is in C++20,
-                  --  as G++ has it: the class is then no aggregate. (Until 2026-12-20 a copy constructor which is left to the
-                  --  compiler counted always, and the others of these not at all, as did a template.)
+                  --  One which is left to the compiler, or deleted, counts where it is 'explicit', and whatever it is in C++20
+                  --  where the compiler which built the tool has it so there, as G++ had it up to 15: the class is then no
+                  --  aggregate. (Until 2026-12-20 a copy constructor which is left to the compiler counted always, and the
+                  --  others of these not at all, as did a template. Until 2027-01-01 it counted in C++20 whatever the compiler,
+                  --  and the wrapper which G++ 16 compiles refused the layout of a class that is derived from such a one.)
                   --
                   is_a_Constructor : constant Boolean :=          (the_Kind = "constructor" or else Attribute (the_Child, "templatetype") = "constructor")
                                                          and then not is_Extended
@@ -586,7 +593,7 @@ is
                begin
                   if    (         is_a_Constructor
                          and then (        is_Given
-                                   or else Self.is_of_Cpp_20
+                                   or else (Self.is_of_Cpp_20 and then tail_is_freed_in_Cpp_20 /= 0)
                                    or else ada.Strings.fixed.Index (Attribute (the_Child, "storage"), "explicit") /= 0))
 
                      or (         the_Kind = "destructor"                                 -- Likewise.

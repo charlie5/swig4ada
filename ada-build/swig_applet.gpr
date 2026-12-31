@@ -59,6 +59,11 @@ is
                                         "-I../../Source/Modules",
                                         "-I../../Source/CParse",
                                         "-I../../Source/Doxygen");
+
+      -- 'layout_rules.cxx' asks the compiler how it lays out a class where the rule is one of C++20, so it is
+      -- compiled as that, whatever standard the compiler has by default (C++17 for GCC up to 15).
+      --
+      for Switches ("layout_rules.cxx") use Compiler'Default_Switches ("C++") & ("-std=c++20");
    end Compiler;
 
 
