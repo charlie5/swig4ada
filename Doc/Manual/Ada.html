@@ -403,8 +403,10 @@ result on before C++17.</td>
 <td>-compiler-macros</td>
 <td>Define the macros by which GCC tells what it is (<tt>__GNUC__</tt>,
 <tt>__GNUC_MINOR__</tt>, and in C++ <tt>__EXCEPTIONS</tt>, <tt>__GXX_RTTI</tt> and
-<tt>_GNU_SOURCE</tt>), and those of <tt>-platform-macros</tt>, each as the compiler which built
-SWIG has it, and answer the operators of GCC's own (<tt>__has_attribute</tt>,
+<tt>_GNU_SOURCE</tt>), what it has for atomic operations (<tt>__ATOMIC_RELAXED</tt>,
+<tt>__GCC_ATOMIC_INT_LOCK_FREE</tt>) and the version of its ABI of C++
+(<tt>__GXX_ABI_VERSION</tt>), and those of <tt>-platform-macros</tt>, each as the compiler
+which built SWIG has it, and answer the operators of GCC's own (<tt>__has_attribute</tt>,
 <tt>__has_builtin</tt>, <tt>__has_feature</tt>, <tt>__has_extension</tt>).
 By default none is defined.</td>
 </tr>
@@ -499,6 +501,31 @@ was asked at each standard.
 </p>
 
 <p>
+With <tt>-compiler-macros</tt> the module also defines what GCC has for atomic operations: the
+orders of memory which its builtins take (<tt>__ATOMIC_RELAXED</tt> to
+<tt>__ATOMIC_SEQ_CST</tt>), which of its types are free of locks
+(<tt>__GCC_ATOMIC_INT_LOCK_FREE</tt> and its like, and
+<tt>__GCC_ATOMIC_TEST_AND_SET_TRUEVAL</tt>) and which widths its older builtins swap
+(<tt>__GCC_HAVE_SYNC_COMPARE_AND_SWAP_1</tt> to <tt>_8</tt>).
+A header which chooses its atomic type by one
+(<tt>#if defined (__GNUC__) &amp;&amp; defined (__ATOMIC_RELAXED)</tt>, where it takes the
+builtins of the compiler, and a lock otherwise) is then bound as GCC compiles it, and an
+enumeration or a constant which is numbered by one has its value.
+It defines the version of GCC's ABI of C++ too (<tt>__GXX_ABI_VERSION</tt>), the two sizes by
+which GCC keeps the objects of two threads apart or together
+(<tt>__GCC_DESTRUCTIVE_SIZE</tt>, <tt>__GCC_CONSTRUCTIVE_SIZE</tt>), and in C++ that GCC has
+weak symbols (<tt>__GXX_WEAK__</tt>).
+None of these follows an option which the wrapper file is ordinarily compiled with.
+Not defined are the macros which do follow one, as the module is not told how the wrapper file
+is compiled: <tt>__OPTIMIZE__</tt> and <tt>__NO_INLINE__</tt> (<tt>-O2</tt>),
+<tt>__DEPRECATED</tt>, <tt>__GCC_IEC_559</tt> (<tt>-ffast-math</tt>), <tt>__PIC__</tt>,
+<tt>__FLT_EVAL_METHOD__</tt>, <tt>__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16</tt>
+(<tt>-mcx16</tt>, <tt>-march</tt>) and those of what the processor has (<tt>__SSE2__</tt>,
+<tt>__AVX__</tt>).
+<tt>-D</tt> defines one (<tt>-D__SSE2__=1</tt>).
+</p>
+
+<p>
 A header may ask what the C++ library of the compiler has, by the macros which that library
 defines (<tt>__cpp_lib_optional</tt>, <tt>__cpp_lib_ranges</tt>).
 GCC predefines none of them: each header of its library defines those of what it declares,
@@ -535,10 +562,13 @@ A macro which is given to the compiler to change the library
 (<tt>-D_GLIBCXX_USE_CXX11_ABI=0</tt>, <tt>-D_GLIBCXX_DEBUG</tt>) is given to the module by
 <tt>-D</tt> too, and is left as it is given; the other macros of the library which it changes
 are as they are without it.
-A macro of the library is defined as the library defines it, and a few of them by a macro which
-the module does not have: <tt>_GLIBCXX_USE_WEAK_REF</tt> is <tt>__GXX_WEAK__</tt>, which GCC
-predefines and <tt>-compiler-macros</tt> does not define, so a conditional which asks its
-value has 0 where G++ has 1, and <tt>-D__GXX_WEAK__=1</tt> gives it.
+A macro of the library is defined as the library defines it, and a few of them by something
+which the module does not have: <tt>_GLIBCXX_BUFSIZ</tt> is <tt>BUFSIZ</tt>, of
+<tt>&lt;stdio.h&gt;</tt>, which the module has only where that header is read, and
+<tt>_GLIBCXX_HAS_BUILTIN</tt> is <tt>__has_builtin</tt>, which the module answers within a
+conditional alone.
+One which names a macro that GCC predefines (<tt>_GLIBCXX_USE_WEAK_REF</tt> is
+<tt>__GXX_WEAK__</tt>) stands for what GCC has.
 These macros are those of one build of the library (its date, and what was found of the system
 when it was built), where those above are of a version of GCC: the module defines them only
 where the compiler which built the module has that very library, and none of them otherwise.
