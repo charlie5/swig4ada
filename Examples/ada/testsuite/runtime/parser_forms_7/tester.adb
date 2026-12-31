@@ -201,7 +201,9 @@ begin
    begin
       check (size_on_both = C.int (100 * (On_left_to_it.Item'Object_Size / 8) + On_not_copied.Item'Object_Size / 8),
                                                                  "classes of C++20, derived from ones whose constructors are left to the compiler");
-      check (the_Left.d = 'd',                                   "and a member of one, in the tail of its base");
+      check (the_Left.d = 'd',                                   "and a member of one, where its class has it");
+      check ((size_on_both = 808) = (the_tail_is_freed_by_the_abi = 1),
+                                                                 "they begin in the tail of their base where the ABI of the compiler is one before that of GCC 16, and not else");
    end Constructors_left_to_the_compiler;
 
 

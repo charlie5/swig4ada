@@ -998,7 +998,6 @@ is
                   &          (if Also_Link   = "" then "" else " -XLINK="        & as_Switches (Also_Link))
                   &          (if Cxx_Options = "" then "" else " -XCXX_OPTIONS=" & Cxx_Options)
                   &          (if Ada_Options = "" then "" else " -XADA_OPTIONS=" & Ada_Options)
-                  &          (if Index (Options, "-compiler-macros") = 0 then "" else " -XWRAPPER_COMPILER=" & (if use_CPP then "g++" else "gcc"))     -- The compiler which built the tool, whose macros the binding was made by.
                   & " && echo 'Running.'"
                   & " && ./tester"
                   & (if not the_Job.check_Classes then ""
@@ -2769,7 +2768,8 @@ begin
       run ("virtual_bases");       -- Classes with no virtual function which inherit a base class virtually.
       run ("declaration_order");   -- Classes which are used ahead of their definition, and instances which are named after their use.
       run ("inherited");           -- What a class has from its bases: inherited constructors, places which a base holds, and rings through a base.
-      run ("typed_constants");     -- Constants, literals and default arguments whose values depend on the types of C.
+      run ("typed_constants",      -- Constants, literals and default arguments whose values depend on the types of C. The tool is given no standard, and so reads
+           Cxx_Options => "-std=c++17");     -- the header as one before C++20, where 'u8' gives a 'char': the compiler is told so, as that of GCC 16 has C++20 by default.
       run ("hidden_names");        -- Classes and an enumeration whose name a function, a variable or a member of their scope hides.
       run ("standard_arrays");     -- Members and variables which are a 'std::array', each bound as the array which it is laid out as.
       run ("standard_array_functions");     -- Functions which take or return a 'std::array': by a pointer to its first element, and a result by a parameter.

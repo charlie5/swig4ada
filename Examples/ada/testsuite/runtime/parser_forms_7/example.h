@@ -232,8 +232,10 @@ inline int size_of_parts ()                     { return (int) (100 * sizeof (fi
 inline int sum_of_parts  (const second_part &p) { return 10 * p.n + p.m; }
 
 
-/* Constructors which are left to the compiler, or deleted: in C++20 a class which declares one is no plain structure, and a derived class
-   begins in its tail. */
+/* Constructors which are left to the compiler, or deleted. From C++20 a class which declares one is no aggregate, and GCC up to 15 then had
+   a class which is derived from it begin in its tail (8 bytes here, where C++17 has 12). From its ABI of version 21 (GCC 16) it lays such a
+   class out at every standard as at C++17, as Clang does. The tool has the rule of the compiler which built it (2027-01-01; until then that
+   of GCC 15, whatever the compiler), and that compiler compiles this wrapper. */
 
 struct Left_to_it    { Left_to_it () = default;   int n;   char c; };
 struct Not_copied    { Not_copied (const Not_copied &) = delete;   Not_copied () = default;   int n;   char c; };
@@ -242,6 +244,15 @@ struct On_left_to_it : Left_to_it  { char d = 'd'; };
 struct On_not_copied : Not_copied  { char d = 'e'; };
 
 inline int size_on_both ()  { return (int) (100 * sizeof (On_left_to_it) + sizeof (On_not_copied)); }
+
+inline int the_tail_is_freed_by_the_abi ()
+{
+#if defined (__GNUC__) && !defined (__clang__) && __GXX_ABI_VERSION < 1021
+  return 1;
+#else
+  return 0;
+#endif
+}
 
 
 /* A character of UTF-8 has no sign in C++20, where it is a 'char8_t' ('typed_constants' has it of C++17, where it is a 'char'). */

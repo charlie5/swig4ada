@@ -6,10 +6,6 @@
 --  the switches of '-XLINK', by commas, where the library is several ('-XLINK=-lBulletCollision,-lLinearMath').
 --  '-XCXX_OPTIONS' gives further switches of the compiler of the wrapper, C++ or C, by commas ('-XCXX_OPTIONS=-I/usr/include/bullet').
 --  '-XADA_OPTIONS' gives further switches of the compiler of the specs and the tester, by commas ('-XADA_OPTIONS=-gnatec=<file>').
---  '-XWRAPPER_COMPILER' names the compiler of the wrapper ('g++', 'gcc'), where it must be the one of the path, which
---  built the tool: a case which is generated with '-compiler-macros' is bound for that compiler, and asks what it
---  and its library have (2026-12-30). With none, gprbuild chooses the compiler, as it always did (beside a 'g++' of
---  GCC 16 it chooses '/usr/bin/g++-14').
 --
 project Runtime_Test is
 
@@ -20,7 +16,6 @@ project Runtime_Test is
    Link     := external_as_list ("LINK", ",");
    Cxx      := external_as_list ("CXX_OPTIONS", ",");
    Ada      := external_as_list ("ADA_OPTIONS", ",");
-   Driver   := external ("WRAPPER_COMPILER", "");
 
    for Languages   use ("Ada", Lang);
    for Main        use ("tester.adb");
@@ -41,12 +36,15 @@ project Runtime_Test is
       for Executable ("tester.adb") use "tester";
    end Builder;
 
+   --  The wrapper is compiled by the compiler of the path ('g++', 'gcc'), which is the one that built the tool: the
+   --  tool lays out a record as that compiler lays out the class, and with '-compiler-macros' says its version and
+   --  what its library has (2027-01-01, by the user's go-ahead). Until then gprbuild chose the compiler by itself,
+   --  and beside a 'g++' of GCC 16 it chose '/usr/bin/g++-14', whose default standard and whose layout of a class
+   --  in C++20 are not those of GCC 16: two cases passed which fail with the compiler that built the tool.
+   --
    package Compiler is
-      case Driver is
-         when ""     => null;
-         when others => for Driver ("c++") use Driver;
-                        for Driver ("c")   use Driver;     -- A case has one of the two languages.
-      end case;
+      for Driver ("c++") use "g++";
+      for Driver ("c")   use "gcc";
 
       for Default_Switches ("ada") use ("-g", "-gnat2022", "-gnata", "-fsanitize=address") & Ada;
       for Default_Switches ("c++") use ("-g", "-fno-access-control", "-fsanitize=address", "-fno-omit-frame-pointer",
