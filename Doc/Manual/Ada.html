@@ -134,7 +134,9 @@ Ada cannot override so (see <a href="#Ada_directors">Directors</a>).
 <li>A declaration which uses a type that SWIG has not been shown is left out of the
 binding, with a warning. So is one of a type which the compiler has of itself, and
 which no header declares (<tt>_Float128</tt>, <tt>double _Complex</tt>,
-<tt>__builtin_va_list</tt>), and one of a typedef of such a type. (<tt>_Float32</tt>,
+<tt>__builtin_va_list</tt>), and one of a typedef of such a type; and one of a vector type
+of the compiler (<tt>typedef float v4sf __attribute__ ((vector_size (16)));</tt>, see
+<a href="#Ada_variables">Variables and constants</a>). (<tt>_Float32</tt>,
 <tt>_Float64</tt>, <tt>_Float32x</tt> and <tt>_Float64x</tt> are bound, as the numbers of C
 which they are laid out as, and <tt>__int128</tt> and <tt>unsigned __int128</tt> as numbers
 of their own.)
@@ -230,8 +232,8 @@ has it), <tt>__typeof_unqual__</tt> (which takes the qualifiers off its type, as
 are the keywords which they stand for; <tt>__asm__ ("label")</tt> and
 <tt>__attribute__ ((...))</tt> are passed over wherever they stand, the attribute being
 read for the layout of a structure (see
-<a href="#Ada_structures">Structures and unions</a>) and the label for the symbol of a
-variable (see <a href="#Ada_variables">Variables and constants</a>); and <tt>_Atomic</tt> is passed over, so
+<a href="#Ada_structures">Structures and unions</a>) and for a vector type, and the label
+for the symbol of a variable (see <a href="#Ada_variables">Variables and constants</a>); and <tt>_Atomic</tt> is passed over, so
 that an atomic member is bound as the type which it is of.
 A member which is an atomic structure (<tt>_Atomic struct eight t;</tt>), or of a typedef
 of one, is aligned by the compiler as the structure is not: a warning says so, and the
@@ -1586,6 +1588,43 @@ GNAT has on each machine of 64 bits.
 A <tt>#define</tt> whose value casts to one (<tt>#define WIDE ((__int128) 1)</tt>,
 <tt>((unsigned __int128) -1)</tt>, <tt>((__uint128_t) 1 &lt;&lt; 127)</tt>) is a constant of
 that type.
+</p>
+
+<p>
+A vector type of GCC and Clang, which an attribute makes of a number
+(<tt>typedef float v4sf __attribute__ ((vector_size (16)));</tt>, as the <tt>__m128</tt> of
+the compiler's own headers is declared), is a type which is not known. It is of 16 bytes
+or more, aligned to as many, and the compiler passes it in a register of its own: Ada has
+no type which is laid out and passed so.
+A typedef or an alias of one is left out, with a warning which says why:
+</p>
+
+<div class="shell"><pre>
+example.h:1: Warning 861: Unable to bind the type 'v4sf', which is a vector type of the compiler, for which Ada has no type.
+</pre></div>
+
+<p>
+So is what is of it. A function which takes or returns one, or a pointer or a reference to
+one, is left out, and so is a variable of one. A member of one is left out, and its class
+is then one which C, or C++, alone makes: Ada has a pointer to an object of it, and reaches
+its other members by functions (see <a href="#Ada_structures">Structures and unions</a>).
+A member which is a pointer to one keeps its storage, and its class its record.
+The attribute is read wherever it stands in a typedef (after the name, ahead of the type,
+between the two; <tt>vector_size</tt> or <tt>__vector_size__</tt>), in an alias of C++
+(<tt>using v4 = float __attribute__ ((vector_size (16)));</tt>) and in the form of the
+standard (<tt>[[gnu::vector_size (16)]]</tt>), and it is of the name which it follows where
+a typedef declares several: of <tt>typedef short v8hi __attribute__ ((vector_size (16))),
+plain;</tt> the second name is a <tt>short</tt>.
+A declaration which states it of itself, and is no typedef (<tt>float v __attribute__
+((vector_size (16)));</tt>, of a variable, of a member, or of a parameter or the result of a
+function or of a constructor), is left out in the same way.
+An alias which is a template (<tt>template &lt;class T&gt; using Vec = T __attribute__
+((vector_size (16)));</tt>) is of its element, as G++ has it, which drops the attribute of
+a type that depends on a parameter.
+(Until 2027-01-01 the attribute was passed over: such a typedef was a subtype of its
+element, with no warning, a function which took one had a wrapper function which did not
+compile, and a union which held one beside an array of its size had a component of four
+bytes where C has sixteen.)
 </p>
 
 <p>
@@ -6411,7 +6450,8 @@ they are about, and may be turned off like any other (<tt>-w861</tt>,
 <tr>
 <td>861</td>
 <td><tt>SWIGWARN_ADA_NOT_BOUND</tt></td>
-<td>A declaration is left out of the binding: a type is not known, a value cannot be
+<td>A declaration is left out of the binding: a type is not known, or is one for which Ada
+has no type (a vector type of the compiler), a value cannot be
 stated in Ada, an overload cannot be told apart, or a class is defined again. With
 <tt>-cpp-exceptions</tt>, a class which is thrown is given no exception.</td>
 </tr>
