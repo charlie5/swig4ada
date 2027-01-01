@@ -46,14 +46,16 @@ Installs to /usr/local.
 
 With Alire: the repository is the crate 'swig4ada' ('alire.toml'), which builds the same project. The crate depends on
 Alire's 'libgmp', on the PCRE2 library ('libpcre2') and on the crates 'cbound_gmp' (cBound's 'gmp') and
-'swig4ada_support'. The last three are submitted to Alire's community index and are not in it yet (2026-12-30): until
-they are, Alire says that they are missing, and builds where the PCRE2 library and the two projects are found as
-above. The crate is declared for Linux, where it has been built (Arch, Debian 13 and Ubuntu); cBound's 'gmp' needs GMP
-6.3.0 or later, which Fedora 40 and CentOS Stream 10 have not.
+'swig4ada_support'. All of them, and the crate itself, are in Alire's community index (since 2026-12-31), so Alire
+fetches the two crates and takes the two libraries from the packages of the system: nothing of cBound need be on the
+machine. The crate is declared for Linux, where it has been built (Arch, Debian 13 and Ubuntu); cBound's 'gmp' needs
+GMP 6.3.0 or later, which Fedora 40 and CentOS Stream 10 have not. The release of the index, 1.0.0, is the tool as it
+was on 2026-12-30.
 
-- $ alr build                                 ~ Builds 'ada-build/swig4ada', with GNAT 12 or later.
+- $ alr install swig4ada                      ~ Installs the release of the index, with no clone of this repository.
+- $ alr build                                 ~ Here: builds 'ada-build/swig4ada', with GNAT 12 or later.
 - $ alr exec -- swig4ada -ada -c++ foo.i      ~ Runs it, here or in a crate which depends on this one.
-- $ alr install                               ~ Installs the tool to '~/.alire/bin' and the library of SWIG
+- $ alr install                               ~ Here: installs the tool to '~/.alire/bin' and the library of SWIG
                                                 to '~/.alire/share/swig/4.5.1' ('--prefix=<folder>' for another place).
 
 The tool finds its library beside its own executable: '../share/swig/4.5.1' from it where it is installed, under any

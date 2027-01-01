@@ -735,13 +735,14 @@ linked with the shared library of GCC's unwinder. A binding which is generated w
 
 <p>
 The folder is a crate of <a href="https://alire.ada.dev">Alire</a> as well, by its
-<tt>alire.toml</tt>, so a program which Alire builds may depend on it. Until the crate is in
-an index, it is named by its folder:
+<tt>alire.toml</tt>, so a program which Alire builds may depend on it. The crate is in Alire's
+community index (1.0.0, since 2026-12-31), and the folder of a clone is named by its path:
 </p>
 
 <div class="code">
 <pre>
-$ alr with swig4ada_support --use=path/to/swig4ada/swig4ada_support
+$ alr with swig4ada_support                                             # the release of the index
+$ alr with swig4ada_support --use=path/to/swig4ada/swig4ada_support     # or the folder of a clone
 </pre>
 </div>
 
